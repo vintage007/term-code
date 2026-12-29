@@ -31,14 +31,14 @@ describe('szukanie w pliku', { concurrency: 4 }, () => {
 			{ 'a.txt': TEXT },
 			async app => {
 				await app.until('Ln 1, Col 1');
-				const plain = app.color(12, 5).bg;
+				const plain = app.color(12, 6).bg;
 				await app.press(KEY.ctrl('f') + 'kot', '1 of 4');
 				// Okno szukania zajmuje wiersz nad treścią, więc plik zaczyna się w czwartym.
-				const [current, other] = [app.color(11, 3).bg, app.color(17, 3).bg];
+				const [current, other] = [app.color(11, 4).bg, app.color(17, 4).bg];
 				assert.notEqual(current, other);
 				assert.notEqual(other, plain);
 				await app.press('x', 'No results');
-				await app.until(() => app.color(17, 3).bg === plain, 'bez trafień nie ma wyróżnień');
+				await app.until(() => app.color(17, 4).bg === plain, 'bez trafień nie ma wyróżnień');
 			},
 			target,
 		));
@@ -89,7 +89,7 @@ describe('szukanie w pliku', { concurrency: 4 }, () => {
 				await app.press(KEY.down.repeat(2) + KEY.ctrl('f'), /pies +Aa.*1 of 1/, 'słowo pod kursorem');
 				await app.press(KEY.ctrl('c') + KEY.end + KEY.ctrl('v'), /piespies +Aa.*No results/, 'kopiowanie i wklejanie w polu');
 				await app.press(KEY.ctrl('z') + KEY.home + KEY.backspace, /pies +Aa.*1 of 1/);
-				assert.match(app.screen[0]!, /a\.txt ×/, 'plik bez zmian');
+				assert.match(app.tabs, /a\.txt ×/, 'plik bez zmian');
 			},
 			target,
 		));

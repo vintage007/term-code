@@ -47,7 +47,7 @@ describe('terminal', { concurrency: 4 }, () => {
 			await open(app);
 			await app.press(KEY.showExplorer + KEY.down + KEY.enter, /1 {2}dwa/);
 			await app.press(KEY.ctrlJ + 'echo z po""wrotem' + KEY.enter, 'z powrotem', 'panel zostaje, a pisanie trafia do powłoki');
-			assert.match(app.screen[0]!, /b\.txt ×/, 'plik bez zmian');
+			assert.match(app.tabs, /b\.txt ×/, 'plik bez zmian');
 			await app.press(KEY.ctrlJ, hasNot(app, 'TERMINAL'), 'drugie naciśnięcie chowa panel');
 			await app.press(KEY.ctrl('w'), 'Show All Commands', 'Ctrl+W zamyka kartę pliku');
 		}));
@@ -122,12 +122,12 @@ describe('terminal', { concurrency: 4 }, () => {
 	it('dopasowuje rozmiar i działa w najmniejszym oknie', () =>
 		withApp(files, async app => {
 			await open(app);
-			await app.press(KEY.f1 + 'toggle maximized' + KEY.enter, () => app.screen[0]!.includes('TERMINAL'), 'panel na całą wysokość');
-			await app.press(run('stty size'), /│28 66/);
+			await app.press(KEY.f1 + 'toggle maximized' + KEY.enter, () => app.tabs.includes('TERMINAL'), 'panel na całą wysokość');
+			await app.press(run('stty size'), /│27 66/);
 			app.resize(30, 8);
 			// Nowy układ, a nie tylko nowy rozmiar emulatora: dopiero wtedy program wie o zmianie.
 			await app.until(/EXPLORER │ TERMINAL/);
-			await app.press(run('stty size'), /│6 15/);
+			await app.press(run('stty size'), /│5 15/);
 			await app.press(KEY.f6 + KEY.f6, 'Show All', 'fokus w edytorze przywraca układ');
 		}));
 

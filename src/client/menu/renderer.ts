@@ -1,0 +1,100 @@
+import { fit, type Row, type Span } from '../terminal/screen.js';
+import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
+import type { Theme } from '../theme.js';
+import { scrollTopFor } from '../workbench/views.js';
+
+export interface MenuEntry {
+	readonly id: string;
+	readonly label: string;
+	/** Położenie podkreślonej litery, która wybiera pozycję; -1, gdy jej nie ma. */
+	readonly mnemonic: number;
+	readonly keyLabel: string;
+	readonly isEnabled: boolean;
+	/** Nad pozycją jest linia. */
+	readonly startsGroup: boolean;
+}
+
+export const TITLE_BAR_ROWS = 1;
+const MENU_NAME = 'File';
+const BORDER = '│',
+	LINE = '─';
+/** Odstęp między najdłuższą nazwą a skrótem. */
+const GAP = 3;
+
+/** Pasek na górze okna: menu, a na środku nazwa pliku i katalogu. */
+export function titleBar(theme: Theme, width: number, title: string, isMenuOpen: boolean): Row {
+	const bg = theme.color('titleBar.activeBackground'),
+		fg = theme.color('titleBar.activeForeground');
+	const menu = isMenuOpen
+		? {
+				fg: theme.color('menubar.selectionForeground'),
+				bg: theme.color('menubar.selectionBackground', 'titleBar.activeBackground'),
+				selected: true,
+			}
+		: { fg, bg };
+	const name = highlightMnemonic(` ${MENU_NAME} `, 1, menu),
+		nameWidth = MENU_NAME.length + 2,
+		// Tyle samo miejsca po obu stronach, żeby tytuł był na środku okna.
+		text = ellipsize(sanitize(title), Math.max(0, width - nameWidth * 2)),
+		before = Math.max(0, Math.floor((width - cellWidth(text)) / 2) - nameWidth);
+	return fit([...name, { text: ' '.repeat(before) + text, fg, bg }], width, bg);
+}
+
+/** Lista pozycji w ramce. W niskim oknie pokazuje `maxRows` wierszy od `scrollTop`. */
+export function menu(
+	theme: Theme,
+	{
+		entries,
+		focused,
+		maxRows,
+		scrollTop,
+	}: { entries: readonly MenuEntry[]; focused: MenuEntry | undefined; maxRows: number; scrollTop: number },
+): { readonly rows: Row[]; readonly scrollTop: number } {
+	const bg = theme.color('menu.background'),
+		border = theme.color('menu.border', 'menu.background'),
+		labelWidth = Math.max(...entries.map(({ label }) => cellWidth(label))),
+		keyWidth = Math.max(...entries.map(({ keyLabel }) => cellWidth(keyLabel))),
+		innerWidth = labelWidth + GAP + keyWidth + 2;
+	const edge = (left: string, right: string): Row => [{ text: left + LINE.repeat(innerWidth) + right, fg: border, bg }];
+	let focusedRow = 0;
+	const lines = entries.flatMap((entry, i): Row[] => {
+		const isFocused = entry === focused,
+			row = entryRow(theme, entry, isFocused, labelWidth, innerWidth);
+		if (isFocused) {
+			focusedRow = i + entries.slice(0, i + 1).filter(({ startsGroup }) => startsGroup).length;
+		}
+		const side: Span = { text: BORDER, fg: border, bg };
+		return [...(entry.startsGroup ? [edge('├', '┤')] : []), [side, ...row, side]];
+	});
+	const visible = Math.min(lines.length, Math.max(1, maxRows - 2)),
+		top = scrollTopFor(focusedRow, scrollTop, visible, lines.length);
+	return { rows: [edge('┌', '┐'), ...lines.slice(top, top + visible), edge('└', '┘')], scrollTop: top };
+}
+
+function entryRow(theme: Theme, entry: MenuEntry, isFocused: boolean, labelWidth: number, width: number): Row {
+	const bg = isFocused ? theme.color('menu.selectionBackground', 'menu.background') : theme.color('menu.background'),
+		fg = entry.isEnabled
+			? theme.color(isFocused ? 'menu.selectionForeground' : 'menu.foreground')
+			: theme.color('disabledForeground', 'menu.background');
+	const style = { fg, bg, selected: isFocused, dim: !entry.isEnabled },
+		padding = ' '.repeat(labelWidth - cellWidth(entry.label) + GAP);
+	return fit(
+		[
+			{ text: ' ', ...style },
+			...highlightMnemonic(entry.label, entry.isEnabled ? entry.mnemonic : -1, style),
+			{ text: `${padding}${entry.keyLabel} `, ...style },
+		],
+		width,
+		bg,
+	).map(span => ({ ...span, selected: isFocused }));
+}
+
+function highlightMnemonic(text: string, index: number, style: Omit<Span, 'text'>): Span[] {
+	return index < 0
+		? [{ ...style, text }]
+		: [
+				{ ...style, text: text.slice(0, index) },
+				{ ...style, text: text[index]!, underline: true },
+				{ ...style, text: text.slice(index + 1) },
+			];
+}

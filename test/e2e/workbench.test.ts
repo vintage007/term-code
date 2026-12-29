@@ -85,7 +85,7 @@ describe('okno', { concurrency: 4 }, () => {
 			await app.press('\x1d', /1 {2}AAA/, 'Ctrl+] następna karta');
 			await app.press('\x1b2', /1 {2}BBB/, 'Alt+2 druga karta');
 			await app.press(KEY.ctrl('w'), /1 {2}AAA/, 'po zamknięciu wraca poprzednia');
-			await app.press(KEY.ctrl('b'), () => !app.screen[0]!.includes('EXPLORER'), 'Ctrl+B ukrywa pasek boczny');
+			await app.press(KEY.ctrl('b'), () => !app.tabs.includes('EXPLORER'), 'Ctrl+B ukrywa pasek boczny');
 		}));
 
 	it('Ctrl+] i Ctrl+[ przechodzą po kartach w pętli i nie zmieniają pliku', () =>
@@ -97,7 +97,7 @@ describe('okno', { concurrency: 4 }, () => {
 			await app.press(KEY.previousTab, 'BBB');
 			await app.press('\x1b[27;5;91~', 'AAA', 'ten sam skrót w tmux i xterm');
 			await app.press('\x1b[5;5~', 'CCC', 'Ctrl+PageUp robi to samo');
-			assert.doesNotMatch(app.screen[0]!, /●/);
+			assert.doesNotMatch(app.tabs, /●/);
 		}));
 
 	it('Ctrl+K S zapisuje wszystko i nie dopisuje litery', () =>
@@ -129,7 +129,7 @@ describe('okno', { concurrency: 4 }, () => {
 			await app.press(' ', () => !app.screen.join('').includes('x.txt'), 'zwija katalog');
 			// Bez czekania: druga spacja dotyczy następnego pliku, choć pierwszy jeszcze się wczytuje.
 			await app.press(KEY.down + ' ' + KEY.down + ' ', /1 {2}BBB/);
-			assert.match(app.screen[0]!, /a\.txt × .b\.txt ×/);
+			assert.match(app.tabs, /a\.txt × .b\.txt ×/);
 			await app.press(KEY.up + KEY.enter + 'X', /1 {2}XAAA/, 'dopiero Enter przenosi do pliku');
 		}));
 
@@ -140,7 +140,7 @@ describe('okno', { concurrency: 4 }, () => {
 			await app.press(KEY.showExplorer + KEY.showExplorer + 'X', /1 {2}XBBB/, 'drugie naciśnięcie wraca');
 			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(0) + KEY.up + KEY.enter, /1 {2}AAA/, 'Ctrl+0 nie przełącza');
 			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(1) + 'Y', /1 {2}YAAA/);
-			await app.press(KEY.ctrl('b'), () => !app.screen[0]!.includes('EXPLORER'));
+			await app.press(KEY.ctrl('b'), () => !app.tabs.includes('EXPLORER'));
 			await app.press(KEY.ctrlDigit(0), 'EXPLORER', 'Ctrl+0 pokazuje ukryty pasek');
 		}));
 
@@ -148,13 +148,13 @@ describe('okno', { concurrency: 4 }, () => {
 		withApp({ 'zly\x1b[2J.txt': 'przed\x1b[2J\x1b]52;c;eA==\x07po' }, async app => {
 			await app.until('zly␛[2J.txt');
 			await app.press(KEY.enter, 'przed␛[2J␛]52;c;eA==␇po');
-			assert.match(app.screen[0]!, /EXPLORER/);
+			assert.match(app.tabs, /EXPLORER/);
 		}));
 
 	it('złożone emoji nie psują układu', () =>
 		withApp({ 'a.txt': 'a👩‍💻b 🇵🇱 世界\ndrugi\n' }, async app => {
 			await app.press(KEY.enter, 'drugi');
-			for (const line of app.screen.slice(0, 20)) {
+			for (const line of app.screen.slice(1, 20)) {
 				assert.equal(line[33], '│', line);
 			}
 		}));
@@ -178,7 +178,7 @@ describe('okno', { concurrency: 4 }, () => {
 				fs.chmodSync(file('a.txt'), 0o444);
 				await app.press('X' + KEY.ctrl('s'), "Failed to save 'a.txt'");
 				await app.press(KEY.escape, () => !app.screen.join('').includes('Failed to save'));
-				assert.match(app.screen[0]!, /●/, 'zmiany zostają w edytorze');
+				assert.match(app.tabs, /●/, 'zmiany zostają w edytorze');
 			},
 			{ target: 'a.txt' },
 		),

@@ -7,7 +7,7 @@ export { IPCServer, type ClientConnectionEvent, type IServerChannel } from 'vs/b
 export type { IMessagePassingProtocol } from 'vs/base/parts/ipc/common/ipc.js';
 export { IConfigurationService } from 'vs/platform/configuration/common/configuration.js';
 export { IEnvironmentService, INativeEnvironmentService } from 'vs/platform/environment/common/environment.js';
-export type { IFileChange, IFileWriteOptions, IWatchOptions } from 'vs/platform/files/common/files.js';
+export type { IFileChange, IFileDeleteOptions, IFileWriteOptions, IWatchOptions } from 'vs/platform/files/common/files.js';
 export { DiskFileSystemProvider } from 'vs/platform/files/node/diskFileSystemProvider.js';
 export {
 	AbstractDiskFileSystemProviderChannel,

@@ -51,6 +51,7 @@ const labelOnlyAccessor = new QuickPickItemScorerAccessor({ skipDescription: tru
 export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 	private picker: Picker | undefined;
 	private fileList: FileQueryCacheState | undefined;
+	private listedFolder: string | undefined;
 	private scores: FuzzyScorerCache = {};
 	/** Filtr, którego pełne wyniki są już na liście. */
 	private shownFilter: string | undefined;
@@ -99,11 +100,14 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 
 	/** Lista plików wczytuje się raz na otwarcie. Dopóki nowa nie jest gotowa, działa poprzednia. */
 	private loadFileList(folder: URI): FileQueryCacheState {
+		// Lista innego katalogu wskazywałaby pliki, których w tym nie ma.
+		const previous = this.listedFolder === folder.path ? this.fileList : undefined;
+		this.listedFolder = folder.path;
 		return new FileQueryCacheState(
 			cacheKey => ({ type: QueryType.File, folderQueries: [{ folder }], cacheKey }),
 			({ cacheKey }) => this.host.search(folder, '', cacheKey!).catch(error => this.host.reportError(error.message)),
 			cacheKey => this.host.forget(cacheKey),
-			this.fileList,
+			previous,
 		).load();
 	}
 

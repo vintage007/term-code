@@ -18,6 +18,13 @@ export interface RecoveryChannelCommands {
 	preserve: { args: { readonly file: string; readonly content: string }; result: void };
 }
 
+export const ENVIRONMENT_CHANNEL = 'termCodeEnvironment';
+
+export interface EnvironmentChannelCommands {
+	/** Katalog domowy użytkownika na serwerze. */
+	userHome: { args: undefined; result: string };
+}
+
 export const SEARCH_CHANNEL = 'termCodeSearch';
 
 export interface FileSearchQuery {

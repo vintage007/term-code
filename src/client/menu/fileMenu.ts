@@ -1,0 +1,56 @@
+import { MenuId, MenuRegistry } from '../../upstream/commands.js';
+import { ContextKeyExpr, type ContextKeyExpression } from '../../upstream/editor.js';
+
+/** Stan okna, od którego zależy dostępność pozycji menu. Ustawia go okno programu przed każdym poleceniem. */
+export const MenuContext = {
+	hasFolder: ContextKeyExpr.equals('workbenchState', 'folder'),
+	hasEditor: ContextKeyExpr.has('editorIsOpen'),
+	hasFile: ContextKeyExpr.has('fileIsOpen'),
+	hasUnsavedFiles: ContextKeyExpr.has('dirtyWorkingCopies'),
+	/** Aktywny plik ma wersję na dysku. */
+	canRevert: ContextKeyExpr.has('activeEditorCanRevert'),
+	/** Zaznaczono pozycję w eksploratorze albo aktywny plik leży w otwartym katalogu. */
+	hasSelectedItem: ContextKeyExpr.has('explorerItemSelected'),
+} as const;
+
+/** `&&` stoi przed literą, która wybiera pozycję, jak w VS Code. */
+type MenuItem = readonly [id: string, title: string, isEnabled?: ContextKeyExpression];
+
+/**
+ * Menu „File”: nazwy, kolejność i litery są z VS Code. „New Folder”, „Rename” i „Delete Permanently” VS Code ma tylko
+ * w menu pod prawym przyciskiem myszy.
+ */
+const GROUPS: Readonly<Record<string, readonly MenuItem[]>> = {
+	'1_new': [
+		['workbench.action.files.newUntitledFile', '&&New Text File'],
+		['explorer.newFile', 'New F&&ile...'],
+		['explorer.newFolder', 'New Fold&&er...', MenuContext.hasFolder],
+	],
+	'2_open': [
+		['workbench.action.files.openFileFolder', '&&Open...'],
+		['workbench.action.files.openFolder', 'Open &&Folder...'],
+	],
+	'4_save': [
+		['workbench.action.files.save', '&&Save', MenuContext.hasFile],
+		['workbench.action.files.saveAs', 'Save &&As...', MenuContext.hasFile],
+		['workbench.action.files.saveAll', 'Save A&&ll', MenuContext.hasUnsavedFiles],
+	],
+	'5_modification': [
+		['renameFile', '&&Rename...', MenuContext.hasSelectedItem],
+		['deleteFile', '&&Delete Permanently', MenuContext.hasSelectedItem],
+	],
+	'6_close': [
+		['workbench.action.files.revert', 'Re&&vert File', MenuContext.canRevert],
+		['workbench.action.closeActiveEditor', '&&Close Editor', MenuContext.hasEditor],
+		['workbench.action.closeFolder', 'Close &&Folder', MenuContext.hasFolder],
+	],
+	z_Exit: [['workbench.action.quit', 'E&&xit']],
+};
+
+export function registerFileMenu(): void {
+	for (const [group, items] of Object.entries(GROUPS)) {
+		items.forEach(([id, title, precondition], order) =>
+			MenuRegistry.appendMenuItem(MenuId.MenubarFileMenu, { group, order, command: { id, title, precondition } }),
+		);
+	}
+}

@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: menu File, eksplorator z tworzeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -26,6 +26,10 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | Skrót | Działanie |
 |---|---|
 | `F1` | paleta poleceń |
+| `F10`, `Alt+F` | menu File: wszystkie działania na plikach i katalogach |
+| `Ctrl+O` | otwórz katalog, repozytorium albo plik |
+| `Ctrl+N`, `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik bez nazwy, nowy plik w katalogu, nowy katalog |
+| `F2`, `Delete` w eksploratorze | zmień nazwę, usuń na stałe po potwierdzeniu |
 | `Ctrl+P` | otwórz plik po nazwie; `nazwa:12` przechodzi do wiersza |
 | `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
 | `Ctrl+Shift+F`, `Ctrl+Shift+H` | szukaj, zamień w projekcie; bez rozszerzonych klawiszy: `F1` i „Find in Files” |
@@ -67,6 +71,7 @@ Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. 
 - Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka.
 - Treść plików trafia na ekran tylko po zamianie znaków sterujących na widoczne. Komunikaty bibliotek są wyciszone, dopóki program zajmuje ekran.
 - Program nie zbiera telemetrii i nie łączy się z siecią.
+- Usuwanie jest trwałe, bo serwer nie ma kosza, i zawsze wymaga potwierdzenia. Pliki znikają od razu, bez kopii w `/tmp`, a z dowiązania znika tylko ono.
 - Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
 - Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
 - Własne skróty (`User/keybindings.json`), dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Program nie czyta ustawień zainstalowanego VS Code. Inny katalog ustawia `TERM_CODE_DATA_DIR`.

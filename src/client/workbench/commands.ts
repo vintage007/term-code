@@ -17,6 +17,7 @@ import {
 } from '../../upstream/keybindings.js';
 import { QuickPickFocus } from '../../upstream/quickInput.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
+import { registerFileMenu } from '../menu/fileMenu.js';
 import type { Workbench } from './workbench.js';
 
 export const COMMAND_PALETTE_PREFIX = '>';
@@ -43,6 +44,51 @@ type Definition = readonly [
 
 /** Polecenia okna. Identyfikatory, nazwy i skróty są z VS Code; odstępstwa opisuje `docs/differences.md`. */
 const COMMANDS: readonly Definition[] = [
+	// `Alt+F` zajmuje w VS Code litera menu. Oba skróty dostaje w terminalu powłoka, więc `mc` i `htop` mają swój `F10`.
+	[
+		'workbench.actions.menubar.focus',
+		'Focus Application Menu',
+		w => w.openMenu(),
+		[KeyCode.F10, KeyMod.Alt | KeyCode.KeyF, KeyMod.Alt | KeyCode.F10],
+	],
+	['workbench.action.files.newUntitledFile', 'File: New Untitled Text File', w => w.newUntitledFile(), [KeyMod.CtrlCmd | KeyCode.KeyN]],
+	// VS Code nie ma skrótów do tych dwóch poleceń. Zaczynają się od `Ctrl+K`, więc działają wszędzie, także z terminala.
+	[
+		'explorer.newFile',
+		'File: New File...',
+		w => w.navigate(w.fileOperations.create(false)),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyN)],
+	],
+	[
+		'explorer.newFolder',
+		'File: New Folder...',
+		w => w.navigate(w.fileOperations.create(true)),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.Shift | KeyCode.KeyN)],
+	],
+	// Jedno okno dla plików i katalogów, jak w VS Code na macOS.
+	['workbench.action.files.openFileFolder', 'File: Open...', w => w.openFileOrFolderDialog(), [KeyMod.CtrlCmd | KeyCode.KeyO]],
+	[
+		'workbench.action.files.openFolder',
+		'File: Open Folder...',
+		w => w.openFolderDialog(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyO)],
+	],
+	[
+		'workbench.action.closeFolder',
+		'Workspaces: Close Workspace',
+		w => w.closeFolder(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyF)],
+	],
+	['workbench.action.files.saveAs', 'File: Save As...', w => w.saveAs(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyS]],
+	['renameFile', 'File: Rename...', w => w.navigate(w.fileOperations.rename()), [KeyCode.F2], inExplorer],
+	// Klawiatura Apple nie ma osobnego Delete.
+	[
+		'deleteFile',
+		'File: Delete Permanently',
+		w => w.fileOperations.delete(),
+		[KeyCode.Delete, KeyCode.Backspace, KeyMod.Shift | KeyCode.Delete],
+		inExplorer,
+	],
 	['workbench.action.files.save', 'File: Save', w => w.save(), [KeyMod.CtrlCmd | KeyCode.KeyS]],
 	['workbench.action.files.saveAll', 'File: Save All', w => w.saveAll(), [KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyS)]],
 	['workbench.action.files.revert', 'File: Revert File', w => w.revert()],
@@ -406,6 +452,7 @@ const EDITOR_KEYS = [
 export const COMMANDS_SKIPPING_SHELL: ReadonlySet<string> = new Set([...DEFAULT_COMMANDS_TO_SKIP_SHELL, 'workbench.action.quit']);
 
 export function registerWorkbenchCommands(workbench: Workbench): void {
+	registerFileMenu();
 	for (const [id, title, run, keys = [], when] of COMMANDS) {
 		CommandsRegistry.registerCommand(id, () => run(workbench));
 		if (title) {
