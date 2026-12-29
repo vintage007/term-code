@@ -10,7 +10,10 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 |---|---|---|---|
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | zwinięcie i rozwinięcie kodu | strona w górę, strona w dół | klawiatura Apple nie ma osobnych PageUp i PageDown |
 | `Ctrl+]`, `Ctrl+[` | zwiększenie i zmniejszenie wcięcia wiersza | następna i poprzednia karta | `Ctrl+PageDown` i `Ctrl+PageUp` wymagają brakujących klawiszy; wcięcie zmieniają `Tab` i `Shift+Tab` |
+| `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
+
+``Ctrl+` `` klasyczny terminal wysyła tak samo jak `Ctrl+Spacja`, dlatego terminal otwiera zawsze działający `Ctrl+J`.
 
 `Ctrl+Shift+P`, `Ctrl+Shift+F`, `Ctrl+Shift+H` i `Shift+Enter` w oknie szukania docierają tylko z terminali z rozszerzonymi klawiszami (niżej). Zawsze działają `F1`, a w nim „Find in Files” i „Replace in Files”, oraz `Shift+F3`.
 
@@ -36,6 +39,9 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Schowek | `Ctrl+V` wkleja tekst skopiowany w programie; tekst z komputera wkleja skrót terminala | program nie odczytuje schowka użytkownika |
 | Okno szukania | zajmuje wiersz nad treścią, zamiast ją przykrywać | w wąskim terminalu zasłaniałoby trafienia |
 | Pole szukania | jeden wiersz, bez historii pod strzałkami | jeszcze niezrobione; nowy wiersz znajdzie `\n` w wyrażeniu regularnym |
+| Terminal | karty terminali są w nagłówku panelu; bez podziału na okna, zaznaczania, linków i integracji z powłoką | zaznaczanie dojdzie razem z myszą; do tego czasu działa zaznaczanie w Twoim terminalu |
+| Powłoka w terminalu | nie widzi zmiennych Twojego terminala, np. `TMUX` | działa w innym terminalu, więc programy dostałyby błędne informacje |
+| Koniec programu | kończy też powłoki i to, co w nich działa; zadania w tle (`&`) zależą od powłoki, jak przy zamknięciu każdego terminala | serwer kończy się razem z klientem |
 | Szukanie w projekcie | wyniki jako lista plików, bez drzewa katalogów, edytora wyników i szukania tylko w otwartych plikach | jeszcze niezrobione |
 | Strzałki w polach szukania w projekcie | przechodzą do następnego pola i do wyników | pola mają jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS |
 | Podgląd zamiany w projekcie | na liście wyników, bez porównania plików obok siebie | nie ma jeszcze widoku porównania |

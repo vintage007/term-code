@@ -6,6 +6,7 @@ export interface Span {
 	readonly fg: string;
 	readonly bg: string;
 	readonly bold?: boolean;
+	readonly dim?: boolean;
 	readonly italic?: boolean;
 	readonly underline?: boolean;
 	readonly strikethrough?: boolean;
@@ -18,9 +19,11 @@ const BOLD = 1,
 	ITALIC = 2,
 	UNDERLINE = 4,
 	REVERSE = 8,
-	STRIKETHROUGH = 16;
+	STRIKETHROUGH = 16,
+	DIM = 32;
 const ATTRIBUTE_CODES = [
 	[BOLD, '1'],
+	[DIM, '2'],
 	[ITALIC, '3'],
 	[UNDERLINE, '4'],
 	[REVERSE, '7'],
@@ -69,6 +72,7 @@ export class Screen {
 		for (const span of row) {
 			const attributes =
 				(span.bold ? BOLD : 0) |
+				(span.dim ? DIM : 0) |
 				(span.italic ? ITALIC : 0) |
 				(span.underline ? UNDERLINE : 0) |
 				(span.strikethrough ? STRIKETHROUGH : 0) |

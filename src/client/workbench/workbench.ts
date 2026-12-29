@@ -26,6 +26,7 @@ import { carryFind } from '../editor/find.js';
 import { Languages } from '../editor/languages.js';
 import type { RenderedView } from '../editor/renderer.js';
 import { createEditorServices, type EditorServices } from '../editor/services.js';
+import { TerminalPanel } from '../panel/terminalPanel.js';
 import { SearchView } from '../search/searchView.js';
 import { TextSearch } from '../search/textSearch.js';
 import { characterKey, type InputEvent, type KeyEvent } from '../terminal/input.js';
@@ -33,7 +34,7 @@ import type { Row } from '../terminal/screen.js';
 import type { Terminal } from '../terminal/terminal.js';
 import { Theme } from '../theme.js';
 import { CommandPalette } from './commandPalette.js';
-import { COMMAND_PALETTE_PREFIX, registerWorkbenchCommands } from './commands.js';
+import { COMMAND_PALETTE_PREFIX, COMMANDS_SKIPPING_SHELL, registerWorkbenchCommands } from './commands.js';
 import { Explorer } from './explorer.js';
 import { Keybindings } from './keybindings.js';
 import type { ListView } from './list.js';
@@ -46,6 +47,8 @@ const MIN_SIDE_WIDTH = 30,
 	SIDE_SHARE = 0.25,
 	/** W wąskim terminalu edytor zawsze ma więcej miejsca niż pasek boczny. */
 	MAX_SIDE_SHARE = 0.38;
+const MIN_PANEL_ROWS = 5,
+	PANEL_SHARE = 0.35;
 const EDITOR_HEADER_ROWS = 2,
 	STATUS_ROWS = 1;
 const MIN_COLUMNS = 30,
@@ -58,7 +61,7 @@ const MAX_RECENT_FILES = 200;
 const MAX_NOTIFICATION_WIDTH = 60,
 	MAX_DIALOG_WIDTH = 64;
 
-type Part = 'editor' | 'sideBar';
+type Part = 'editor' | 'panel' | 'sideBar';
 type SideBarView = 'explorer' | 'search';
 const ACTIVITY_ICONS: Record<SideBarView, string> = { explorer: '≡', search: '⌕' };
 interface OpenDialog extends views.DialogState {
@@ -70,6 +73,7 @@ interface OpenDialog extends views.DialogState {
 export class Workbench extends Disposable {
 	explorer: Explorer | undefined;
 	readonly search: SearchView;
+	readonly panel: TerminalPanel;
 
 	private readonly services: EditorServices;
 	private readonly keybindings: Keybindings;
@@ -85,6 +89,8 @@ export class Workbench extends Disposable {
 	private recentFiles: URI[] = [];
 	private focusedPart: Part = 'editor';
 	private isSideBarVisible = false;
+	private isPanelVisible = false;
+	private isPanelMaximized = false;
 	private sideBarView: SideBarView = 'explorer';
 	private explorerScrollTop = 0;
 	private dialog: OpenDialog | undefined;
@@ -119,6 +125,14 @@ export class Workbench extends Disposable {
 		this._register(this.registerQuickAccess());
 		this.search = this._register(this.createSearch());
 		this._register(this.search.onDidChange(() => this.requestRender()));
+		this.panel = this._register(
+			new TerminalPanel(theme, connection, {
+				folder: () => this.explorer?.root.uri.path,
+				reportError: message => this.fail(message),
+				closed: () => this.hidePanel(),
+			}),
+		);
+		this._register(this.panel.onDidChange(() => this.requestRender()));
 		terminal.onInput = events => {
 			this.inputQueue.push(...events);
 			void this.drainInput();
@@ -155,6 +169,9 @@ export class Workbench extends Disposable {
 	}
 	private get hasSideBarFocus(): boolean {
 		return this.focusedPart === 'sideBar' && !this.dialog && !this.quickInput.isVisible;
+	}
+	private get hasPanelFocus(): boolean {
+		return this.focusedPart === 'panel' && !this.dialog && !this.quickInput.isVisible;
 	}
 	private get hasSearchFocus(): boolean {
 		return this.hasSideBarFocus && this.sideBarView === 'search';
@@ -315,11 +332,22 @@ export class Workbench extends Disposable {
 			this.setFocus('editor');
 		}
 	}
-	focusOtherPart(): void {
-		if (this.focusedPart === 'sideBar') {
-			this.focusEditor();
-		} else {
+	/** Obchodzi widoczne części okna w kolejności z VS Code. Gdy widać tylko edytor, pokazuje pasek boczny. */
+	focusNextPart(delta: 1 | -1): void {
+		const parts: Part[] = ['editor'];
+		if (this.isPanelVisible) {
+			parts.push('panel');
+		}
+		if (this.isSideBarVisible || parts.length === 1) {
+			parts.push('sideBar');
+		}
+		const next = parts[(parts.indexOf(this.focusedPart) + delta + parts.length) % parts.length];
+		if (next === 'sideBar') {
 			this.focusSideBar();
+		} else if (next === 'panel') {
+			this.showPanel();
+		} else {
+			this.focusEditor();
 		}
 	}
 
@@ -354,6 +382,74 @@ export class Workbench extends Disposable {
 		}
 		this.exit();
 	}
+
+	//#region Panel z terminalem
+	showPanel(): void {
+		this.isPanelVisible = true;
+		this.layoutPanel();
+		this.panel.ensureTerminal();
+		this.setFocus('panel');
+	}
+	private hidePanel(): void {
+		this.isPanelVisible = false;
+		this.isPanelMaximized = false;
+		if (this.focusedPart === 'panel') {
+			this.setFocus('editor');
+		}
+		this.requestRender();
+	}
+	togglePanel(): void {
+		if (this.isPanelVisible) {
+			this.hidePanel();
+		} else {
+			this.showPanel();
+		}
+	}
+	/** Jak w VS Code: widoczny terminal bez fokusu najpierw go dostaje. */
+	toggleTerminal(): void {
+		if (this.hasPanelFocus) {
+			this.hidePanel();
+		} else {
+			this.showPanel();
+		}
+	}
+	toggleMaximizedPanel(): void {
+		this.isPanelMaximized = !this.isPanelMaximized;
+		this.showPanel();
+	}
+	createTerminal(): void {
+		this.isPanelVisible = true;
+		this.layoutPanel();
+		this.panel.create();
+		this.setFocus('panel');
+	}
+	/** Wkleja tekst skopiowany w programie. */
+	pasteIntoTerminal(): void {
+		this.showPanel();
+		this.panel.paste(this.clipboard);
+	}
+	private get panelRows(): number {
+		if (!this.isPanelVisible) {
+			return 0;
+		}
+		if (this.isPanelMaximized) {
+			return this.bodyRows;
+		}
+		return Math.min(this.bodyRows - EDITOR_HEADER_ROWS - 1, Math.max(MIN_PANEL_ROWS, Math.floor(this.bodyRows * PANEL_SHARE)));
+	}
+	private get sideWidth(): number {
+		const { columns } = this.terminal;
+		return this.isSideBarVisible
+			? Math.min(Math.max(MIN_SIDE_WIDTH, Math.floor(columns * SIDE_SHARE)), Math.floor(columns * MAX_SIDE_SHARE))
+			: 0;
+	}
+	private get editorX(): number {
+		return views.ACTIVITY_WIDTH + this.sideWidth;
+	}
+	private layoutPanel(): void {
+		this.panel.layout(this.terminal.columns - this.editorX, this.panelRows);
+	}
+	//#endregion
 
 	//#region Wyszukiwanie w projekcie
 	/** Szukany tekst zaczyna od zaznaczenia w edytorze, jak w VS Code. */
@@ -583,6 +679,8 @@ export class Workbench extends Disposable {
 
 	/** Przeniesienie fokusu zamyka listę wyboru, jak w VS Code. */
 	private setFocus(part: Part): void {
+		// Powiększony panel zasłania edytor, więc fokus w edytorze przywraca zwykły układ.
+		this.isPanelMaximized &&= part !== 'editor';
 		this.quickInput.cancel(QuickInputHideReason.Blur);
 		this.focusedPart = part;
 		this.requestRender();
@@ -684,6 +782,11 @@ export class Workbench extends Disposable {
 			this.requestRender();
 		} else if (this.hasSearchFocus && !this.keybindings.isChordPending && this.search.handleInput(event)) {
 			this.requestRender();
+		} else if (this.hasPanelFocus && event.type === 'text' && !this.keybindings.isChordPending) {
+			this.panel.type(event.text);
+		} else if (this.hasPanelFocus && event.type === 'paste') {
+			this.keybindings.cancelChord();
+			this.panel.paste(event.text);
 		} else if (event.type === 'key') {
 			this.handleKey(event);
 		} else if (event.type === 'text' && (this.keybindings.isChordPending || !this.focusedInput)) {
@@ -714,11 +817,16 @@ export class Workbench extends Disposable {
 		this.updateContextKeys();
 		const resolution = this.keybindings.resolve(event);
 		if (resolution.kind === 'command') {
+			if (this.hasPanelFocus && !COMMANDS_SKIPPING_SHELL.has(resolution.id) && this.panel.sendKey(event)) {
+				return;
+			}
 			void this.executeCommand(resolution.id, resolution.args).catch(error => this.fail(error.message));
 		} else if (resolution.kind === 'chord') {
 			this.statusMessage = `(${resolution.label}) was pressed. Waiting for second key of chord...`;
 		} else if (resolution.failedChord) {
 			this.statusMessage = `The key combination (${resolution.failedChord}) is not a command.`;
+		} else if (this.hasPanelFocus) {
+			this.panel.sendKey(event);
 		} else if (event.key === 'enter' && this.focusedInput?.isSimpleWidget === false) {
 			this.focusedInput.trigger('keyboard', 'type', { text: '\n' });
 		}
@@ -762,6 +870,7 @@ export class Workbench extends Disposable {
 		contextKeys.createKey<boolean>('filesExplorerFocus', false).set(isExplorerFocused);
 		contextKeys.createKey<boolean>('listFocus', false).set(isExplorerFocused || (this.hasSearchFocus && !this.search.focusedInput));
 		this.search.updateContextKeys(this.hasSearchFocus);
+		contextKeys.createKey<boolean>('terminalFocus', false).set(this.hasPanelFocus);
 		contextKeys.createKey<boolean>('sideBarVisible', false).set(this.isSideBarVisible);
 		contextKeys.createKey<boolean>('notificationToastsVisible', false).set(this.notifications.length > 0);
 		contextKeys.createKey<boolean>('editorIsOpen', false).set(this.active !== undefined);
@@ -798,12 +907,9 @@ export class Workbench extends Disposable {
 			this.terminal.draw(undefined);
 			return;
 		}
-		const sideWidth = this.isSideBarVisible
-			? Math.min(Math.max(MIN_SIDE_WIDTH, Math.floor(columns * SIDE_SHARE)), Math.floor(columns * MAX_SIDE_SHARE))
-			: 0;
-		const editorX = views.ACTIVITY_WIDTH + sideWidth,
+		const { sideWidth, editorX, panelRows } = this,
 			editorWidth = columns - editorX,
-			editorRows = this.bodyRows - EDITOR_HEADER_ROWS;
+			editorAreaRows = this.bodyRows - panelRows;
 		const activities = Object.entries(ACTIVITY_ICONS).map(([view, icon]) => ({
 			icon,
 			isActive: this.isSideBarVisible && view === this.sideBarView,
@@ -816,7 +922,9 @@ export class Workbench extends Disposable {
 			put(views.ACTIVITY_WIDTH, 0, views.withSideBarBorder(theme, view.rows));
 			cursor = view.cursor && { x: views.ACTIVITY_WIDTH + view.cursor.x, y: view.cursor.y };
 		}
-		if (this.active) {
+		if (!editorAreaRows) {
+			// Powiększony panel zajmuje miejsce edytora.
+		} else if (this.active) {
 			screen.put(
 				editorX,
 				0,
@@ -827,7 +935,7 @@ export class Workbench extends Disposable {
 				),
 			);
 			screen.put(editorX, 1, views.breadcrumbs(theme, editorWidth, this.pathSegments(this.active.uri)));
-			this.active.editor.layout(editorWidth, editorRows);
+			this.active.editor.layout(editorWidth, editorAreaRows - EDITOR_HEADER_ROWS);
 			const view = this.active.editor.render(this.hasEditorFocus);
 			put(editorX, EDITOR_HEADER_ROWS, view.rows);
 			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: EDITOR_HEADER_ROWS + view.cursor.y };
@@ -835,15 +943,22 @@ export class Workbench extends Disposable {
 			put(
 				editorX,
 				0,
-				views.welcome(theme, editorWidth, this.bodyRows, [
+				views.welcome(theme, editorWidth, editorAreaRows, [
 					['Show All Commands', this.keybindings.label('workbench.action.showCommands')],
 					['Go to File', this.keybindings.label('workbench.action.quickOpen')],
 					['Find in Files', this.keybindings.label('workbench.action.findInFiles')],
+					['Toggle Terminal', this.keybindings.label('workbench.action.togglePanel')],
 					['Show Explorer', this.keybindings.label('workbench.view.explorer')],
 					['Toggle Side Bar', this.keybindings.label('workbench.action.toggleSidebarVisibility')],
 					['Quit', this.keybindings.label('workbench.action.quit')],
 				]),
 			);
+		}
+		if (panelRows) {
+			this.layoutPanel();
+			const view = this.panel.render(this.hasPanelFocus);
+			put(editorX, editorAreaRows, view.rows);
+			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: editorAreaRows + view.cursor.y };
 		}
 		screen.put(0, this.bodyRows, views.statusBar(theme, columns, this.statusMessage, this.statusItems()));
 

@@ -91,11 +91,11 @@ export interface Tab {
 export function tabs(theme: Theme, width: number, items: readonly Tab[]): Row {
 	const strip = theme.color('editorGroupHeader.tabsBackground');
 	const labels = items.map(tab => `${sanitize(tab.name)} ${tab.isDirty ? DIRTY : CLOSE} `);
-	const active = items.findIndex(tab => tab.isActive);
-	let first = 0;
-	while (first < active && labels.slice(first, active + 1).reduce((sum, label) => sum + cellWidth(label) + 1, 0) > width) {
-		first++;
-	}
+	const first = firstVisible(
+		labels,
+		items.findIndex(tab => tab.isActive),
+		width,
+	);
 	return fit(
 		items.slice(first).flatMap((tab, i): Row => {
 			const bg = theme.color(tab.isActive ? 'tab.activeBackground' : 'tab.inactiveBackground');
@@ -111,6 +111,37 @@ export function tabs(theme: Theme, width: number, items: readonly Tab[]): Row {
 		}),
 		width,
 		strip,
+	);
+}
+
+/** Od tej karty zaczyna się pasek, żeby aktywna się na nim zmieściła. */
+function firstVisible(labels: readonly string[], active: number, width: number): number {
+	let first = 0;
+	while (first < active && labels.slice(first, active + 1).reduce((sum, label) => sum + cellWidth(label) + 1, 0) > width) {
+		first++;
+	}
+	return first;
+}
+
+/** Nagłówek panelu: nazwa widoku i karty otwartych terminali. */
+export function panelHeader(theme: Theme, width: number, title: string, names: readonly string[], active: number): Row {
+	const bg = theme.color('panel.background'),
+		heading = ` ${title}  `,
+		labels = names.map((name, i) => ` ${i + 1}: ${sanitize(name)} `),
+		first = firstVisible(labels, active, width - cellWidth(heading));
+	return fit(
+		[
+			{ text: heading, fg: theme.color('panelTitle.activeForeground'), bg, bold: true },
+			...labels.slice(first).flatMap((text, i): Row => {
+				const isActive = first + i === active;
+				return [
+					{ text: isActive ? ACTIVE_MARK : ' ', fg: theme.color('panelTitle.activeBorder'), bg },
+					{ text, fg: theme.color(isActive ? 'panelTitle.activeForeground' : 'panelTitle.inactiveForeground'), bg, selected: isActive },
+				];
+			}),
+		],
+		width,
+		bg,
 	);
 }
 

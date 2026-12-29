@@ -3,7 +3,7 @@
  * rozszerzeniami. Tu są tylko usługi, których używa term-code; kolejne kanały dochodzą razem z funkcjami.
  */
 import * as path from 'node:path';
-import { RECOVERY_CHANNEL, SEARCH_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
+import { RECOVERY_CHANNEL, SEARCH_CHANNEL, TERMINAL_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
 import {
 	Emitter,
 	Event,
@@ -36,6 +36,7 @@ import { FileSystemChannel, RecoverableFileSystemProvider } from './files.js';
 import { FileLogger } from './log.js';
 import { RecoveryStore } from './recovery.js';
 import { SearchChannel } from './searchChannel.js';
+import { TerminalChannel } from './terminal.js';
 
 export class SocketServer<TContext = string> extends IPCServer<TContext> {
 	private readonly didConnect: Emitter<ClientConnectionEvent>;
@@ -89,6 +90,7 @@ export async function setupServerServices(
 	socketServer.registerChannel(REMOTE_FILE_SYSTEM_CHANNEL_NAME, disposables.add(new FileSystemChannel(files, log, environment)));
 	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
 	socketServer.registerChannel(SEARCH_CHANNEL, new SearchChannel());
+	socketServer.registerChannel(TERMINAL_CHANNEL, new TerminalChannel(log, productService));
 	return { socketServer, instantiationService };
 }
 

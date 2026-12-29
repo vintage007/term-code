@@ -46,5 +46,16 @@ export const MAX_SEARCH_GLOBS = 1_000;
 /** Dłuższy podgląd wiersza tylko zajmowałby pamięć. Tyle samo wysyła VS Code, gdy zamiana używa grup wyrażenia. */
 export const MAX_PREVIEW_CHARS = 10_000;
 
+/** Tyle terminali naraz może otworzyć jeden klient. */
+export const MAX_TERMINALS = 20;
+
+/** Dłuższe wklejenie klient dzieli na części. */
+export const MAX_TERMINAL_INPUT_LENGTH = 64 * 1024;
+
+export const MAX_TERMINAL_SIDE = 1_000;
+
+/** Tyle przewiniętych wierszy pamięta terminal, jak w VS Code. */
+export const TERMINAL_SCROLLBACK_ROWS = 1_000;
+
 /** Dowiązanie do gniazda musi zmieścić się w `sockaddr_un`; mniejszy limit ma macOS. */
 export const MAX_SOCKET_PATH_BYTES = 103;

@@ -5,3 +5,4 @@ export type { ExtensionData, IThemeExtensionPoint } from 'vs/workbench/services/
 // Rejestrują domyślne kolory, których motyw nie podaje.
 import 'vs/editor/common/core/editorColorRegistry.js';
 import 'vs/workbench/common/theme.js';
+import 'vs/workbench/contrib/terminal/common/terminalColorRegistry.js';

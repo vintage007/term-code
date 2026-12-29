@@ -8,19 +8,19 @@
 	"type": "module",
 	"dependencies": {
 		"@vscode/ripgrep-universal": "1.18.0",
+		"@xterm/addon-unicode11": "0.10.0-beta.331",
+		"@xterm/headless": "6.1.0-beta.335",
 		"cookie": "0.7.2",
 		"minimist": "1.2.8",
+		"node-pty": "1.2.0-beta.19",
 		"vscode-oniguruma": "1.7.0",
 		"vscode-regexpp": "3.1.0",
 		"vscode-textmate": "9.4.1"
 	},
 	"devDependencies": {
 		"@types/node": "24.19.5",
-		"@xterm/addon-unicode11": "0.10.0-beta.331",
-		"@xterm/headless": "6.1.0-beta.335",
 		"esbuild": "0.28.1",
 		"eslint": "10.17.0",
-		"node-pty": "1.2.0-beta.19",
 		"prettier": "3.10.3",
 		"typescript": "npm:@typescript/typescript6@6.0.2",
 		"typescript-eslint": "8.79.0"

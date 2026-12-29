@@ -4,9 +4,12 @@ import {
 	RECOVERY_CHANNEL,
 	REMOTE_AUTHORITY,
 	SEARCH_CHANNEL,
+	TERMINAL_CHANNEL,
 	type RecoveryChannelCommands,
 	type SearchChannelCommands,
 	type SearchChannelEvents,
+	type TerminalChannelCommands,
+	type TerminalChannelEvents,
 } from '../shared/protocol.js';
 import {
 	connectRemoteAgentManagement,
@@ -54,6 +57,11 @@ export interface ServerConnection {
 		event: K,
 		args: SearchChannelEvents[K]['args'],
 	): Event<SearchChannelEvents[K]['event']>;
+	terminal<K extends keyof TerminalChannelCommands>(command: K, args: TerminalChannelCommands[K]['args']): Promise<void>;
+	onTerminalEvent<K extends keyof TerminalChannelEvents>(
+		event: K,
+		args: TerminalChannelEvents[K]['args'],
+	): Event<TerminalChannelEvents[K]['event']>;
 	dispose(): void;
 }
 
@@ -129,6 +137,8 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 		recovery: (command, args) => channel(RECOVERY_CHANNEL).call(command, args),
 		search: (command, args, token) => channel(SEARCH_CHANNEL).call(command, args, token),
 		onSearchEvent: (event, args) => channel(SEARCH_CHANNEL).listen(event, args),
+		terminal: (command, args) => channel(TERMINAL_CHANNEL).call(command, args),
+		onTerminalEvent: (event, args) => channel(TERMINAL_CHANNEL).listen(event, args),
 		dispose: () => {
 			files.dispose();
 			connection.dispose();
