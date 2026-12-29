@@ -8,6 +8,7 @@ export interface Span {
 	readonly bold?: boolean;
 	readonly italic?: boolean;
 	readonly underline?: boolean;
+	readonly strikethrough?: boolean;
 	/** Zaznaczenie: w terminalu bez kolorów pokazuje je odwrócenie barw. */
 	readonly selected?: boolean;
 }
@@ -16,12 +17,14 @@ export type Row = readonly Span[];
 const BOLD = 1,
 	ITALIC = 2,
 	UNDERLINE = 4,
-	REVERSE = 8;
+	REVERSE = 8,
+	STRIKETHROUGH = 16;
 const ATTRIBUTE_CODES = [
 	[BOLD, '1'],
 	[ITALIC, '3'],
 	[UNDERLINE, '4'],
 	[REVERSE, '7'],
+	[STRIKETHROUGH, '9'],
 ] as const;
 const CONTINUATION = '';
 const BEGIN_FRAME = '\x1b[?2026h\x1b[?25l',
@@ -68,6 +71,7 @@ export class Screen {
 				(span.bold ? BOLD : 0) |
 				(span.italic ? ITALIC : 0) |
 				(span.underline ? UNDERLINE : 0) |
+				(span.strikethrough ? STRIKETHROUGH : 0) |
 				(this.mode === 'none' && span.selected ? REVERSE : 0);
 			for (const { text, width } of graphemes(span.text)) {
 				if (width === 0 || x + width > this.columns) {

@@ -31,5 +31,20 @@ export const MAX_FILE_RESULTS = 512;
 
 export const MAX_FILE_PATTERN_LENGTH = 4096;
 
+/** Tyle trafień obejmuje wyszukiwanie w projekcie, jak w VS Code. */
+export const MAX_TEXT_MATCHES = 20_000;
+
+/** Po tym czasie wyszukiwanie w projekcie kończy się z tym, co znalazło. Katalogiem może być nawet `/`. */
+export const TEXT_SEARCH_TIMEOUT_MS = 5 * 60_000;
+
+/** Linux nie przyjmuje argumentu programu dłuższego niż 128 KB, a znak UTF-8 zajmuje do 4 bajtów. */
+export const MAX_TEXT_PATTERN_LENGTH = 30_000;
+
+/** Tyle wzorców włączających lub wykluczających może mieć jedno zapytanie. */
+export const MAX_SEARCH_GLOBS = 1_000;
+
+/** Dłuższy podgląd wiersza tylko zajmowałby pamięć. Tyle samo wysyła VS Code, gdy zamiana używa grup wyrażenia. */
+export const MAX_PREVIEW_CHARS = 10_000;
+
 /** Dowiązanie do gniazda musi zmieścić się w `sockaddr_un`; mniejszy limit ma macOS. */
 export const MAX_SOCKET_PATH_BYTES = 103;

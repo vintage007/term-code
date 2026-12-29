@@ -6,6 +6,7 @@ import {
 	SEARCH_CHANNEL,
 	type RecoveryChannelCommands,
 	type SearchChannelCommands,
+	type SearchChannelEvents,
 } from '../shared/protocol.js';
 import {
 	connectRemoteAgentManagement,
@@ -23,6 +24,7 @@ import {
 	URI,
 	WebSocketRemoteConnection,
 	type CancellationToken,
+	type Event,
 	type IChannel,
 	type IFileService,
 	type ISocket,
@@ -47,6 +49,11 @@ export interface ServerConnection {
 		args: SearchChannelCommands[K]['args'],
 		token?: CancellationToken,
 	): Promise<SearchChannelCommands[K]['result']>;
+	/** Praca na serwerze trwa od pierwszego nasłuchu do wyrejestrowania ostatniego. */
+	onSearchEvent<K extends keyof SearchChannelEvents>(
+		event: K,
+		args: SearchChannelEvents[K]['args'],
+	): Event<SearchChannelEvents[K]['event']>;
 	dispose(): void;
 }
 
@@ -121,6 +128,7 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 		files,
 		recovery: (command, args) => channel(RECOVERY_CHANNEL).call(command, args),
 		search: (command, args, token) => channel(SEARCH_CHANNEL).call(command, args, token),
+		onSearchEvent: (event, args) => channel(SEARCH_CHANNEL).listen(event, args),
 		dispose: () => {
 			files.dispose();
 			connection.dispose();

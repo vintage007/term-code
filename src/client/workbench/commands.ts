@@ -1,11 +1,14 @@
 import { KeybindingsRegistry, KeybindingWeight, KeyChord, KeyCode, KeyMod, MenuId, MenuRegistry } from '../../upstream/commands.js';
 import { CommandsRegistry, ContextKeyExpr, EditorContextKeys, type ContextKeyExpression } from '../../upstream/editor.js';
 import { QuickPickFocus } from '../../upstream/quickInput.js';
+import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
 import type { Workbench } from './workbench.js';
 
 export const COMMAND_PALETTE_PREFIX = '>';
 
 const inExplorer = ContextKeyExpr.has('filesExplorerFocus'),
+	inList = ContextKeyExpr.has('listFocus'),
+	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
 	inTextInput = EditorContextKeys.textInputFocus,
 	inQuickInput = ContextKeyExpr.has('inQuickOpen'),
 	inFilePicker = ContextKeyExpr.and(inQuickInput, ContextKeyExpr.has('inFilesPicker'));
@@ -58,8 +61,9 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.CtrlCmd | KeyCode.KeyB],
 	],
 	// Jak w VS Code, z eksploratora ten sam skrót wraca do edytora.
-	['workbench.view.explorer', 'View: Show Explorer', w => w.focusOtherPart(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE]],
-	['workbench.action.focusSideBar', 'View: Focus into Primary Side Bar', w => w.focusExplorer(), [KeyMod.CtrlCmd | KeyCode.Digit0]],
+	['workbench.view.explorer', 'View: Show Explorer', w => w.toggleExplorerFocus(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE]],
+	['workbench.view.search', 'View: Show Search', w => w.showSearch()],
+	['workbench.action.focusSideBar', 'View: Focus into Primary Side Bar', w => w.focusSideBar(), [KeyMod.CtrlCmd | KeyCode.Digit0]],
 	['workbench.action.focusActiveEditorGroup', 'View: Focus Active Editor Group', w => w.focusEditor()],
 	['workbench.action.focusFirstEditorGroup', 'View: Focus First Editor Group', w => w.focusEditor(), [KeyMod.CtrlCmd | KeyCode.Digit1]],
 	['workbench.action.focusNextPart', 'View: Focus Next Part', w => w.focusOtherPart(), [KeyCode.F6]],
@@ -85,16 +89,115 @@ const COMMANDS: readonly Definition[] = [
 	['editor.action.clipboardCutAction', 'Cut', w => w.cut(), [KeyMod.CtrlCmd | KeyCode.KeyX], inTextInput],
 	['editor.action.clipboardPasteAction', 'Paste', w => w.paste(), [KeyMod.CtrlCmd | KeyCode.KeyV], inTextInput],
 
-	['list.focusDown', undefined, w => w.explorer?.move(1), [KeyCode.DownArrow], inExplorer],
-	['list.focusUp', undefined, w => w.explorer?.move(-1), [KeyCode.UpArrow], inExplorer],
-	['list.focusPageDown', undefined, w => w.explorer?.move(w.explorerRows), PAGE_DOWN, inExplorer],
-	['list.focusPageUp', undefined, w => w.explorer?.move(-w.explorerRows), PAGE_UP, inExplorer],
-	['list.focusFirst', undefined, w => w.explorer?.move(-Infinity), [KeyCode.Home], inExplorer],
-	['list.focusLast', undefined, w => w.explorer?.move(Infinity), [KeyCode.End], inExplorer],
-	['list.collapse', undefined, w => w.explorer?.collapseOrFocusParent(), [KeyCode.LeftArrow], inExplorer],
-	['list.expand', undefined, w => w.expandFocused(), [KeyCode.RightArrow], inExplorer],
+	['workbench.action.findInFiles', 'Search: Find in Files', w => w.findInFiles(false), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyF]],
+	['workbench.action.replaceInFiles', 'Search: Replace in Files', w => w.findInFiles(true), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyH]],
+	[
+		'filesExplorer.findInFolder',
+		'Search: Find in Folder...',
+		w => w.findInFolder(),
+		[KeyMod.Shift | KeyMod.Alt | KeyCode.KeyF],
+		inExplorer,
+	],
+	['search.action.focusNextSearchResult', 'Search: Focus Next Search Result', w => w.openSearchResult(1), [KeyCode.F4]],
+	[
+		'search.action.focusPreviousSearchResult',
+		'Search: Focus Previous Search Result',
+		w => w.openSearchResult(-1),
+		[KeyMod.Shift | KeyCode.F4],
+	],
+	['search.action.focusSearchList', 'Search: Focus List', w => w.focusSearchResults()],
+	['search.action.refreshSearchResults', 'Search: Refresh', w => w.search.search()],
+	['search.action.clearSearchResults', 'Search: Clear Search Results', w => w.search.clear()],
+	['search.action.collapseSearchResults', 'Search: Collapse All', w => w.search.setAllExpanded(false)],
+	['search.action.expandSearchResults', 'Search: Expand All', w => w.search.setAllExpanded(true)],
+	[
+		'workbench.action.search.toggleQueryDetails',
+		'Search: Toggle Query Details',
+		w => w.search.toggleDetails(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyJ],
+		inSearchView,
+	],
+	['toggleSearchCaseSensitive', undefined, w => w.search.toggle('matchCase'), [KeyMod.Alt | KeyCode.KeyC], inSearchView],
+	['toggleSearchWholeWord', undefined, w => w.search.toggle('wholeWord'), [KeyMod.Alt | KeyCode.KeyW], inSearchView],
+	['toggleSearchRegex', undefined, w => w.search.toggle('isRegex'), [KeyMod.Alt | KeyCode.KeyR], inSearchView],
+	['toggleSearchPreserveCase', undefined, w => w.search.toggle('preserveCase'), [KeyMod.Alt | KeyCode.KeyP], inSearchView],
+	[
+		'closeReplaceInFilesWidget',
+		undefined,
+		w => w.search.toggleReplace(false),
+		[KeyCode.Escape],
+		ContextKeyExpr.and(inSearchView, SearchContext.ReplaceInputBoxFocusedKey),
+	],
+	[
+		'search.action.cancel',
+		undefined,
+		w => w.search.cancel(),
+		[KeyCode.Escape],
+		ContextKeyExpr.and(inSearchView, SearchStateKey.isEqualTo(SearchUIState.Idle).negate()),
+	],
+	// Zwykłe strzałki, bo pola mają jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS.
+	[
+		'search.focus.nextInputBox',
+		undefined,
+		w => w.navigate(w.search.focusNextInput()),
+		[KeyMod.CtrlCmd | KeyCode.DownArrow, KeyCode.DownArrow],
+		SearchContext.InputBoxFocusedKey,
+	],
+	[
+		'search.focus.previousInputBox',
+		undefined,
+		w => w.search.focusPreviousInput(),
+		[KeyMod.CtrlCmd | KeyCode.UpArrow, KeyCode.UpArrow],
+		ContextKeyExpr.and(SearchContext.InputBoxFocusedKey, SearchContext.SearchInputBoxFocusedKey.toNegated()),
+	],
+	[
+		'search.action.focusSearchFromResults',
+		undefined,
+		w => w.search.focusPreviousInput(),
+		[KeyMod.CtrlCmd | KeyCode.UpArrow, KeyCode.UpArrow],
+		SearchContext.FirstMatchFocusKey,
+	],
+	['search.action.openResult', undefined, w => w.openSearchItem(true), [KeyCode.Enter], SearchContext.FileMatchOrMatchFocusKey],
+	// Klawiatura Apple nie ma osobnego Delete.
+	[
+		'search.action.remove',
+		'Search: Dismiss',
+		w => w.search.dismiss(),
+		[KeyCode.Delete, KeyCode.Backspace],
+		SearchContext.FileMatchOrMatchFocusKey,
+	],
+	[
+		'search.action.replace',
+		'Search: Replace',
+		w => w.replaceSearchItem(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Digit1],
+		ContextKeyExpr.and(isReplaceActive, SearchContext.MatchFocusKey),
+	],
+	[
+		'search.action.replaceAllInFile',
+		undefined,
+		w => w.replaceSearchItem(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Digit1, KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Enter],
+		ContextKeyExpr.and(isReplaceActive, SearchContext.FileFocusKey),
+	],
+	[
+		'search.action.replaceAll',
+		'Search: Replace All',
+		w => w.search.replaceAll(),
+		[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Enter],
+		ContextKeyExpr.and(isReplaceActive, inSearchView),
+	],
+
+	['list.focusDown', undefined, w => w.list?.move(1), [KeyCode.DownArrow], inList],
+	['list.focusUp', undefined, w => w.list?.move(-1), [KeyCode.UpArrow], inList],
+	['list.focusPageDown', undefined, w => w.list?.move(w.list.pageSize), PAGE_DOWN, inList],
+	['list.focusPageUp', undefined, w => w.list?.move(-w.list.pageSize), PAGE_UP, inList],
+	['list.focusFirst', undefined, w => w.list?.move(-Infinity), [KeyCode.Home], inList],
+	['list.focusLast', undefined, w => w.list?.move(Infinity), [KeyCode.End], inList],
+	['list.collapse', undefined, w => w.list?.collapseOrFocusParent(), [KeyCode.LeftArrow], inList],
+	['list.expand', undefined, w => w.expandInList(), [KeyCode.RightArrow], inList],
 	['list.select', undefined, w => w.openFocused(true), [KeyCode.Enter], inExplorer],
-	['list.toggleExpand', undefined, w => w.openFocused(false), [KeyCode.Space], inExplorer],
+	['list.toggleExpand', undefined, w => w.previewInList(), [KeyCode.Space], inList],
 
 	['quickInput.next', undefined, w => w.moveInQuickInput(QuickPickFocus.Next), [KeyCode.DownArrow], inQuickInput],
 	['quickInput.previous', undefined, w => w.moveInQuickInput(QuickPickFocus.Previous), [KeyCode.UpArrow], inQuickInput],
