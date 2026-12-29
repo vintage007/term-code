@@ -17,5 +17,19 @@ export const MAX_TERMINAL_CLIPBOARD_BYTES = 1024 * 1024;
 
 export const MAX_LOG_FILES = 10;
 
+/** Tyle plików przeszukuje szybkie otwieranie. Lista jest w pamięci serwera, a katalogiem może być nawet `/`. */
+export const MAX_LISTED_FILES = 300_000;
+
+/** Po tym czasie szybkie otwieranie korzysta z plików znalezionych do tej pory. */
+export const FILE_LISTING_TIMEOUT_MS = 30_000;
+
+/** Druga lista pozwala korzystać z poprzedniej, dopóki nowa się wczytuje. */
+export const MAX_FILE_LISTS = 2;
+
+/** Tyle najlepszych wyników pokazuje szybkie otwieranie, jak w VS Code. */
+export const MAX_FILE_RESULTS = 512;
+
+export const MAX_FILE_PATTERN_LENGTH = 4096;
+
 /** Dowiązanie do gniazda musi zmieścić się w `sockaddr_un`; mniejszy limit ma macOS. */
 export const MAX_SOCKET_PATH_BYTES = 103;

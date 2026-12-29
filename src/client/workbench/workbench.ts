@@ -1,17 +1,39 @@
 import { MAX_TERMINAL_CLIPBOARD_BYTES, PRESERVE_TIMEOUT_MS } from '../../shared/limits.js';
-import { CommandsRegistry, Disposable, toDisposable, type IDisposable, type URI } from '../../upstream/editor.js';
+import {
+	CommandsRegistry,
+	Disposable,
+	EditorContextKeys,
+	EditorOption,
+	toDisposable,
+	type IDialogService,
+	type IDisposable,
+	type URI,
+} from '../../upstream/editor.js';
+import {
+	QuickInputHideReason,
+	type ICommandService,
+	type IKeybindingService,
+	type IRange,
+	type QuickPickFocus,
+} from '../../upstream/quickInput.js';
 import type { FileChangesEvent } from '../../upstream/remote.js';
 import { serverUri, type ServerConnection } from '../connection.js';
+import type { TerminalCodeEditor } from '../editor/codeEditor.js';
 import { SaveConflictError, TextDocument } from '../editor/document.js';
+import { carryFind } from '../editor/find.js';
 import { Languages } from '../editor/languages.js';
 import { createEditorServices, type EditorServices } from '../editor/services.js';
 import type { InputEvent, KeyEvent } from '../terminal/input.js';
 import type { Row } from '../terminal/screen.js';
 import type { Terminal } from '../terminal/terminal.js';
 import { Theme } from '../theme.js';
-import { registerWorkbenchCommands } from './commands.js';
+import { CommandPalette } from './commandPalette.js';
+import { COMMAND_PALETTE_PREFIX, registerWorkbenchCommands } from './commands.js';
 import { Explorer } from './explorer.js';
 import { Keybindings } from './keybindings.js';
+import { registerQuickAccess } from './quickAccess.js';
+import { QuickInput } from './quickInput.js';
+import { QuickOpen } from './quickOpen.js';
 import * as views from './views.js';
 
 const MAX_SIDE_WIDTH = 30,
@@ -23,6 +45,8 @@ const MIN_COLUMNS = 30,
 const NOTIFICATION_MS = 10_000;
 /** Dłużej nawigacja nie wstrzymuje klawiszy, żeby zawieszony dysk nie zablokował programu. */
 const NAVIGATION_WAIT_MS = 1_000;
+/** Tyle ostatnio otwartych plików pamięta szybkie otwieranie, jak w VS Code. */
+const MAX_RECENT_FILES = 200;
 const MAX_NOTIFICATION_WIDTH = 60,
 	MAX_DIALOG_WIDTH = 64;
 
@@ -38,12 +62,15 @@ export class Workbench extends Disposable {
 
 	private readonly services: EditorServices;
 	private readonly keybindings: Keybindings;
+	private readonly quickInput: QuickInput;
 	private languages!: Languages;
 	private readonly documents: TextDocument[] = [];
 	private readonly opening = new Map<string, Promise<TextDocument | undefined>>();
 	private readonly fileWatchers = new Map<TextDocument, IDisposable>();
 	/** Od ostatnio używanego; po zamknięciu karty wraca się do poprzedniej, jak w VS Code. */
 	private history: TextDocument[] = [];
+	/** Od ostatnio używanego, razem z zamkniętymi. */
+	private recentFiles: URI[] = [];
 	private focusedPart: Part = 'editor';
 	private isSideBarVisible = false;
 	private explorerScrollTop = 0;
@@ -64,13 +91,19 @@ export class Workbench extends Disposable {
 		private readonly exit: () => void,
 	) {
 		super();
-		this.services = createEditorServices(
-			theme,
-			() => this.active && { editor: this.active.editor.asCodeEditor, focused: this.hasEditorFocus },
-			message => this.notify('info', message),
-		);
+		this.services = createEditorServices(theme, {
+			activeEditor: () => this.active?.editor,
+			focusedInput: () => this.focusedInput,
+			focusEditor: () => this.setFocus('editor'),
+			quickInput: () => this.quickInput.service,
+			notify: message => this.notify('info', message),
+			showStatus: message => this.showStatus(message),
+		});
 		registerWorkbenchCommands(this);
 		this.keybindings = new Keybindings(this.services.contextKeys);
+		this.quickInput = this._register(new QuickInput(this.services));
+		this._register(this.quickInput.onDidChange(() => this.requestRender()));
+		this._register(this.registerQuickAccess());
 		terminal.onInput = events => {
 			this.inputQueue.push(...events);
 			void this.drainInput();
@@ -100,8 +133,16 @@ export class Workbench extends Disposable {
 	get explorerRows(): number {
 		return Math.max(1, this.bodyRows - views.SIDE_BAR_HEADER_ROWS);
 	}
+	/** Klawisze trafiają do edytora albo do jego okna szukania. */
 	private get hasEditorFocus(): boolean {
-		return this.focusedPart === 'editor' && !this.dialog;
+		return this.focusedPart === 'editor' && !this.dialog && !this.quickInput.isVisible;
+	}
+	/** Edytor albo pole tekstowe, do którego trafia pisanie. */
+	private get focusedInput(): TerminalCodeEditor | undefined {
+		if (this.dialog) {
+			return undefined;
+		}
+		return this.quickInput.focusedInput ?? (this.focusedPart === 'editor' ? this.active?.editor.focusedInput : undefined);
 	}
 	private get bodyRows(): number {
 		return this.terminal.rows - STATUS_ROWS;
@@ -119,7 +160,7 @@ export class Workbench extends Disposable {
 			this.explorer = this._register(new Explorer(uri, this.connection.files, error => this.notify('error', error.message)));
 			this._register(this.explorer.onDidChange(() => this.requestRender()));
 			this.isSideBarVisible = true;
-			this.focusedPart = 'explorer';
+			this.setFocus('explorer');
 			await this.explorer.expand(this.explorer.root);
 		} else {
 			await this.openFile(uri);
@@ -186,13 +227,14 @@ export class Workbench extends Disposable {
 		}
 		this.documents.splice(this.documents.indexOf(document), 1);
 		this.history = this.history.filter(candidate => candidate !== document);
+		carryFind(document.editor, this.active?.editor);
+		if (this.active) {
+			this.rememberFile(this.active.uri);
+		}
 		this.fileWatchers.get(document)?.dispose();
 		this.fileWatchers.delete(document);
 		document.dispose();
-		if (!this.documents.length && this.isSideBarVisible) {
-			this.focusedPart = 'explorer';
-		}
-		this.requestRender();
+		this.setFocus(!this.documents.length && this.isSideBarVisible ? 'explorer' : this.focusedPart);
 		return true;
 	}
 
@@ -214,20 +256,21 @@ export class Workbench extends Disposable {
 			return;
 		}
 		this.isSideBarVisible = !this.isSideBarVisible;
-		this.focusedPart = this.isSideBarVisible ? 'explorer' : 'editor';
-		this.requestRender();
+		this.setFocus(this.isSideBarVisible ? 'explorer' : 'editor');
 	}
 
 	focusExplorer(): void {
 		if (this.explorer) {
 			this.isSideBarVisible = true;
-			this.focusedPart = 'explorer';
-			this.requestRender();
+			this.setFocus('explorer');
 		}
 	}
 	focusEditor(): void {
-		this.focusedPart = 'editor';
-		this.requestRender();
+		if (this.active) {
+			this.active.editor.focus();
+		} else {
+			this.setFocus('editor');
+		}
 	}
 	focusOtherPart(): void {
 		if (this.focusedPart === 'explorer') {
@@ -267,27 +310,54 @@ export class Workbench extends Disposable {
 		this.exit();
 	}
 
+	//#region Lista wyboru
+	/** Otwiera listę dla podanego przedrostka, np. `>` dla palety poleceń. */
+	showQuickAccess(prefix: string): void {
+		this.quickInput.quickAccess.show(prefix);
+	}
+	moveInQuickInput(focus: QuickPickFocus): Promise<void> {
+		return this.navigate(this.quickInput.focus(focus));
+	}
+	acceptQuickInput(): Promise<void> {
+		return this.navigate(this.quickInput.accept());
+	}
+	closeQuickInput(): void {
+		this.quickInput.cancel();
+	}
+	//#endregion
+
+	/** Kopiuje z edytora albo pola tekstowego. Z palety poleceń dotyczy aktywnej karty. */
 	copy(): void {
-		if (!this.active) {
+		const editor = this.clipboardTarget;
+		if (!editor) {
 			return;
 		}
-		const { viewModel } = this.active.editor;
-		const { sourceText } = viewModel.getPlainTextToCopy(viewModel.getSelections(), true, false);
-		this.clipboard = Array.isArray(sourceText) ? sourceText.join('\n') : sourceText;
+		const { viewModel } = editor,
+			copiesWholeLine = editor.getOption(EditorOption.emptySelectionClipboard);
+		const { sourceText } = viewModel.getPlainTextToCopy(viewModel.getSelections(), copiesWholeLine, false);
+		const text = Array.isArray(sourceText) ? sourceText.join('\n') : sourceText;
+		if (!text) {
+			return;
+		}
+		this.clipboard = text;
 		if (Buffer.byteLength(this.clipboard) > MAX_TERMINAL_CLIPBOARD_BYTES) {
 			this.notify('info', 'The selection is too large for the terminal clipboard. You can still paste it inside term-code.');
-		} else if (this.clipboard) {
+		} else {
 			this.terminal.copyToClipboard(this.clipboard);
 		}
 	}
 
 	cut(): void {
 		this.copy();
-		this.active!.editor.trigger('keyboard', 'cut', undefined);
+		this.clipboardTarget?.trigger('keyboard', 'cut', undefined);
 	}
 
 	paste(text = this.clipboard): void {
-		this.active?.editor.trigger('keyboard', 'paste', { text });
+		this.clipboardTarget?.trigger('keyboard', 'paste', { text });
+	}
+
+	private get clipboardTarget(): TerminalCodeEditor | undefined {
+		return this.focusedInput ?? this.active?.editor;
 	}
 
 	hideNotification(): void {
@@ -356,6 +426,28 @@ export class Workbench extends Disposable {
 		});
 	}
 
+	/** Otwiera plik wybrany z listy; ta mogła powstać, zanim ktoś go usunął. */
+	private async openListedFile(uri: URI, range: IRange | undefined): Promise<void> {
+		if (!(await this.isFile(uri))) {
+			this.recentFiles = this.recentFiles.filter(file => file.path !== uri.path);
+			this.fail(`Unable to open '${uri.path.slice(uri.path.lastIndexOf('/') + 1)}': File not found`);
+			return;
+		}
+		await this.openFile(uri);
+		if (range && this.active?.uri.path === uri.path) {
+			const { editor } = this.active,
+				target = editor.model.validateRange(range);
+			editor.setSelection(target);
+			editor.revealRangeInCenter(target);
+		}
+	}
+
+	private async isFile(uri: URI): Promise<boolean> {
+		const stat = await this.connection.files.stat(uri).catch(() => undefined);
+		// Otwarty plik mógł jeszcze nie powstać na dysku.
+		return stat ? stat.isFile : this.documents.some(document => document.uri.path === uri.path);
+	}
+
 	private async openFile(uri: URI, moveFocus = true): Promise<void> {
 		const key = uri.toString();
 		let document = this.documents.find(candidate => candidate.uri.toString() === key);
@@ -372,7 +464,6 @@ export class Workbench extends Disposable {
 	private async loadDocument(uri: URI): Promise<TextDocument | undefined> {
 		try {
 			const document = await TextDocument.open(uri, this.connection.files, this.services, this.languages);
-			document.editor.hasTextFocus = () => this.hasEditorFocus && this.active === document;
 			document.editor.onDidChange(() => this.requestRender());
 			document.onDidChangeState(() => this.requestRender());
 			this.fileWatchers.set(document, this.connection.files.watch(uri, { recursive: false, excludes: [] }));
@@ -386,12 +477,64 @@ export class Workbench extends Disposable {
 	}
 
 	private activate(document: TextDocument, moveFocus: boolean): void {
+		const previous = this.active;
 		this.history = [document, ...this.history.filter(candidate => candidate !== document)];
+		this.rememberFile(document.uri);
+		if (previous && previous !== document) {
+			carryFind(previous.editor, document.editor);
+		}
 		if (moveFocus) {
-			this.focusedPart = 'editor';
+			document.editor.focus();
 		}
 		void this.explorer?.reveal(document.uri);
 		this.requestRender();
+	}
+
+	/** Przeniesienie fokusu zamyka listę wyboru, jak w VS Code. */
+	private setFocus(part: Part): void {
+		this.quickInput.cancel(QuickInputHideReason.Blur);
+		this.focusedPart = part;
+		this.requestRender();
+	}
+
+	private registerQuickAccess(): IDisposable {
+		const { services, connection } = this;
+		const commands = {
+			executeCommand: (id: string, ...args: unknown[]) => this.executeCommand(id, ...args),
+		} as unknown as ICommandService;
+		const keybindings = { lookupKeybinding: (id: string) => this.keybindings.lookup(id) } as unknown as IKeybindingService;
+		const dialogs = { error: async (message: string, detail?: string) => this.fail(detail ? `${message}: ${detail}` : message) };
+		const palette = this._register(new CommandPalette(services, keybindings, commands, dialogs as unknown as IDialogService));
+		const quickOpen = this._register(
+			new QuickOpen({
+				folder: () => this.explorer?.root.uri,
+				recentFiles: () => this.recentFiles,
+				open: (file, range) => void this.navigate(this.openListedFile(file, range)).catch(error => this.fail(error.message)),
+				isFile: path => this.isFile(serverUri(path)),
+				fileUri: serverUri,
+				search: (folder, pattern, cacheKey, token) => connection.search('files', { folder: folder.path, pattern, cacheKey }, token),
+				forget: cacheKey => connection.search('forgetFiles', cacheKey).catch(() => undefined),
+				reportError: message => this.fail(message),
+			}),
+		);
+		return registerQuickAccess([
+			{
+				prefix: COMMAND_PALETTE_PREFIX,
+				contextKey: 'inCommandsPicker',
+				placeholder: 'Type the name of a command to run.',
+				provider: palette,
+			},
+			{
+				prefix: '',
+				contextKey: 'inFilesPicker',
+				placeholder: 'Search files by name (append : to go to line or > to run a command)',
+				provider: quickOpen,
+			},
+		]);
+	}
+
+	private rememberFile(uri: URI): void {
+		this.recentFiles = [uri, ...this.recentFiles.filter(file => file.path !== uri.path)].slice(0, MAX_RECENT_FILES);
 	}
 
 	private refreshDocuments(event: FileChangesEvent): void {
@@ -412,10 +555,14 @@ export class Workbench extends Disposable {
 			return;
 		}
 		while (this.inputQueue.length) {
-			if (this.navigation) {
+			// Zatwierdzenie pozycji listy może zacząć następną nawigację, np. otwieranie pliku.
+			while (this.navigation) {
+				const { navigation } = this;
 				this.isWaiting = true;
-				await Promise.race([this.navigation, new Promise(resolve => setTimeout(resolve, NAVIGATION_WAIT_MS))]);
-				this.navigation = undefined;
+				await Promise.race([navigation, new Promise(resolve => setTimeout(resolve, NAVIGATION_WAIT_MS))]);
+				if (this.navigation === navigation) {
+					this.navigation = undefined;
+				}
 				this.isWaiting = false;
 			}
 			this.handleInput(this.inputQueue.shift()!);
@@ -440,18 +587,19 @@ export class Workbench extends Disposable {
 			if (event.type === 'key') {
 				this.handleDialogKey(event);
 			}
+		} else if (this.hasEditorFocus && this.active?.editor.header?.handleInput(event)) {
+			this.keybindings.cancelChord();
+			this.requestRender();
 		} else if (event.type === 'key') {
 			this.handleKey(event);
 		} else if (event.type === 'text' || event.type === 'paste') {
 			this.keybindings.cancelChord();
-			if (!this.hasEditorFocus) {
-				return;
-			}
+			const { focusedInput } = this;
 			// Terminal wysyła wklejone końce linii jako powrót karetki.
 			if (event.type === 'paste') {
-				this.paste(event.text.replace(/\r\n?/g, '\n'));
+				focusedInput?.trigger('keyboard', 'paste', { text: event.text.replace(/\r\n?/g, '\n') });
 			} else {
-				this.active?.editor.trigger('keyboard', 'type', { text: event.text });
+				focusedInput?.trigger('keyboard', 'type', { text: event.text });
 			}
 		}
 	}
@@ -460,23 +608,29 @@ export class Workbench extends Disposable {
 		this.updateContextKeys();
 		const resolution = this.keybindings.resolve(event);
 		if (resolution.kind === 'command') {
-			this.runCommand(resolution.id, resolution.args);
+			void this.executeCommand(resolution.id, resolution.args).catch(error => this.fail(error.message));
 		} else if (resolution.kind === 'chord') {
 			this.statusMessage = `(${resolution.label}) was pressed. Waiting for second key of chord...`;
-		} else if (!resolution.wasChord && event.key === 'enter' && this.hasEditorFocus) {
-			this.active?.editor.trigger('keyboard', 'type', { text: '\n' });
+		} else if (!resolution.wasChord && event.key === 'enter' && this.focusedInput?.isSimpleWidget === false) {
+			this.focusedInput.trigger('keyboard', 'type', { text: '\n' });
 		}
 	}
 
-	private runCommand(id: string, args: unknown): void {
+	/** Wykonuje polecenie ze skrótu albo z palety. */
+	private async executeCommand(id: string, ...args: unknown[]): Promise<void> {
 		const command = CommandsRegistry.getCommand(id);
 		if (!command) {
 			return;
 		}
-		try {
-			void Promise.resolve(this.services.instantiation.invokeFunction(command.handler, args)).catch(error => this.fail(error.message));
-		} catch (error) {
-			this.fail(error.message);
+		// Z palety: jej zamknięcie zmieniło fokus, a od niego zależą warunki polecenia.
+		this.updateContextKeys();
+		const result: unknown = this.services.instantiation.invokeFunction(command.handler, ...args);
+		if (result instanceof Promise) {
+			// Szukanie przenosi fokus asynchronicznie, choć na nic nie czeka. Następny klawisz ma trafić już w nowe miejsce.
+			if (!this.navigation) {
+				void this.navigate(Promise.race([result, new Promise(resolve => setImmediate(resolve))])).catch(() => undefined);
+			}
+			await result;
 		}
 	}
 
@@ -496,18 +650,25 @@ export class Workbench extends Disposable {
 
 	private updateContextKeys(): void {
 		const { contextKeys } = this.services,
-			isExplorerFocused = this.focusedPart === 'explorer';
+			isExplorerFocused = this.focusedPart === 'explorer' && !this.quickInput.isVisible;
 		contextKeys.createKey<boolean>('filesExplorerFocus', false).set(isExplorerFocused);
 		contextKeys.createKey<boolean>('listFocus', false).set(isExplorerFocused);
 		contextKeys.createKey<boolean>('sideBarVisible', false).set(this.isSideBarVisible);
 		contextKeys.createKey<boolean>('notificationToastsVisible', false).set(this.notifications.length > 0);
+		contextKeys.createKey<boolean>('editorIsOpen', false).set(this.active !== undefined);
+		EditorContextKeys.textInputFocus.bindTo(contextKeys).set(this.focusedInput !== undefined);
+		this.quickInput.updateContextKeys();
 		if (this.active) {
 			this.active.editor.updateContextKeys(this.hasEditorFocus);
 		} else {
-			for (const key of ['editorTextFocus', 'editorFocus', 'textInputFocus']) {
-				contextKeys.createKey<boolean>(key, false).set(false);
-			}
+			EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(false);
+			EditorContextKeys.focus.bindTo(contextKeys).set(false);
 		}
+	}
+
+	private showStatus(message: string): void {
+		this.statusMessage = message;
+		this.requestRender();
 	}
 	//#endregion
 
@@ -558,6 +719,8 @@ export class Workbench extends Disposable {
 				editorX,
 				0,
 				views.welcome(theme, editorWidth, this.bodyRows, [
+					['Show All Commands', this.keybindings.label('workbench.action.showCommands')],
+					['Go to File', this.keybindings.label('workbench.action.quickOpen')],
 					['Show Explorer', this.keybindings.label('workbench.view.explorer')],
 					['Toggle Side Bar', this.keybindings.label('workbench.action.toggleSidebarVisibility')],
 					['Quit', this.keybindings.label('workbench.action.quit')],
@@ -572,6 +735,11 @@ export class Workbench extends Disposable {
 				box = views.notification(theme, width, severity, message);
 			put(columns - width - 1, this.bodyRows - box.length, box);
 		}
+		const quickInput = this.quickInput.render(columns, rows);
+		if (quickInput) {
+			put(quickInput.x, 0, quickInput.rows);
+			cursor = quickInput.cursor && { x: quickInput.x + quickInput.cursor.x, y: quickInput.cursor.y };
+		}
 		if (this.dialog) {
 			const width = Math.min(MAX_DIALOG_WIDTH, columns - 4),
 				box = views.dialog(theme, width, this.dialog);
@@ -582,18 +750,14 @@ export class Workbench extends Disposable {
 
 	private renderSideBar(explorer: Explorer, width: number): Row[] {
 		const { items, focused } = explorer,
-			index = items.indexOf(focused!),
-			visible = this.explorerRows;
-		if (index >= 0) {
-			this.explorerScrollTop = Math.min(index, Math.max(this.explorerScrollTop, index - visible + 1));
-		}
-		this.explorerScrollTop = Math.max(0, Math.min(this.explorerScrollTop, items.length - visible));
+			index = items.indexOf(focused!);
+		this.explorerScrollTop = views.scrollTopFor(index, this.explorerScrollTop, this.explorerRows, items.length);
 		return views.sideBar(this.theme, this.bodyRows, width, {
 			title: explorer.root.name,
 			items,
 			focusedItem: focused,
 			activePath: this.active?.uri.path,
-			hasFocus: this.focusedPart === 'explorer' && !this.dialog,
+			hasFocus: this.focusedPart === 'explorer' && !this.dialog && !this.quickInput.isVisible,
 			scrollTop: this.explorerScrollTop,
 		});
 	}

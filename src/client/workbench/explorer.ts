@@ -1,8 +1,8 @@
+import { EXCLUDED_NAMES } from '../../shared/exclude.js';
 import { Disposable, DisposableStore, Emitter, type IDisposable, type URI } from '../../upstream/editor.js';
 import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
 
-/** Domyślne `files.exclude` z VS Code. */
-const EXCLUDED = new Set(['.git', '.svn', '.hg', '.jj', '.sl', '.DS_Store', 'Thumbs.db']);
+const EXCLUDED = new Set(EXCLUDED_NAMES);
 
 export interface ExplorerItem {
 	readonly uri: URI;

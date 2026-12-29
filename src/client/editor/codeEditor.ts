@@ -2,12 +2,16 @@ import {
 	CommandsRegistry,
 	Disposable,
 	EditorContextKeys,
+	EditorExtensionsRegistry,
 	EditorOption,
 	EditSources,
 	Emitter,
+	Event,
 	Handler,
+	InternalEditorAction,
 	IThemeService,
 	MonospaceLineBreaksComputerFactory,
+	OutgoingViewModelEventKind,
 	Range,
 	ScrollType,
 	Selection,
@@ -19,45 +23,93 @@ import {
 	type FindComputedEditorOptionValueById,
 	type ICodeEditor,
 	type ICommand,
+	type ICursorPositionChangedEvent,
+	type ICursorSelectionChangedEvent,
 	type ICursorStateComputer,
+	type IDisposable,
+	type IEditorAction,
+	type IEditorContribution,
+	type IEditorOptions,
 	type IIdentifiedSingleEditOperation,
+	type IModelDecorationsChangeAccessor,
 	type Position,
 	type ServicesAccessor,
 	type TextModel,
 	type ViewRevealRangeRequestEvent,
 } from '../../upstream/editor.js';
+import type { InputEvent } from '../terminal/input.js';
 import type { Row } from '../terminal/screen.js';
 import { TerminalEditorConfiguration } from './configuration.js';
-import { measure, renderEditor } from './renderer.js';
+import { measure, renderEditor, type RenderedView } from './renderer.js';
 import type { EditorServices } from './services.js';
 
 let nextId = 1;
+/** Oznacza dekoracje edytora w modelu. Każdy model ma u nas jeden edytor, więc wystarczy stała. */
+const DECORATION_OWNER = 1;
+
+const LINE_BREAKS = /[\r\n]+/g;
+
+export interface EditorSettings {
+	/** Kolor tła z motywu. */
+	readonly background?: string;
+	readonly options?: IEditorOptions;
+	/** Jednowierszowe pole tekstowe, a nie edytor pliku. */
+	readonly isSimpleWidget?: boolean;
+	/** Edytor, do którego należy pole. Polecenia wydane w polu szukania dotyczą szukania w tym edytorze. */
+	readonly owner?: TerminalCodeEditor;
+}
+
+/** Pasek nad treścią edytora. W VS Code odpowiada mu widżet nałożony na treść. */
+export interface EditorHeader {
+	/** Liczba wierszy; zero, gdy pasek jest ukryty. */
+	readonly height: number;
+	readonly hasFocus: boolean;
+	/** Pole, do którego trafia pisanie. Nie ma go, gdy fokus jest na przycisku. */
+	readonly focusedInput: TerminalCodeEditor | undefined;
+	blur(): void;
+	updateContextKeys(isEditorFocused: boolean): void;
+	/** Zwraca `true`, gdy zdarzenie zostało obsłużone i nie trafia do skrótów ani do edytora. */
+	handleInput(event: InputEvent): boolean;
+	render(width: number, isEditorFocused: boolean): RenderedView;
+}
 
 /**
  * Edytor VS Code bez warstwy DOM: model widoku, kursory i polecenia są oryginalne, a zawartość rysuje terminal.
- * Klasa ma tylko te metody `ICodeEditor`, których używają wczytane polecenia (`src/upstream/commands.ts`).
+ * Klasa ma tylko te metody `ICodeEditor`, których używają wczytane polecenia i szukanie (`src/upstream/commands.ts`).
  */
 export class TerminalCodeEditor extends Disposable {
 	readonly viewModel: ViewModel;
-	readonly configuration = this._register(new TerminalEditorConfiguration());
-	hasTextFocus: () => boolean = () => false;
+	readonly configuration: TerminalEditorConfiguration;
+	readonly background: string;
+	readonly isSimpleWidget: boolean;
+	header: EditorHeader | undefined;
 
 	private readonly id = `term-code:${nextId++}`;
 	private readonly didChange = this._register(new Emitter<void>());
 	/** Zmieniło się coś, co widać: treść, kursor, przewinięcie albo kolory. */
 	readonly onDidChange = this.didChange.event;
+	private readonly didChangeCursorPosition = this._register(new Emitter<ICursorPositionChangedEvent>());
+	private readonly didChangeCursorSelection = this._register(new Emitter<ICursorSelectionChangedEvent>());
+	private readonly contributions = new Map<string, IEditorContribution>();
+	private readonly owner: TerminalCodeEditor | undefined;
+	private width = 0;
 
 	constructor(
 		readonly model: TextModel,
-		private readonly services: EditorServices,
+		readonly services: EditorServices,
+		{ background = 'editor.background', options, isSimpleWidget = false, owner }: EditorSettings = {},
 	) {
 		super();
+		this.background = background;
+		this.isSimpleWidget = isSimpleWidget;
+		this.owner = owner;
+		this.configuration = this._register(new TerminalEditorConfiguration(options));
 		const attachedView = model.onBeforeAttached();
 		this._register(toDisposable(() => model.onBeforeDetached(attachedView)));
 		const lineBreaks = MonospaceLineBreaksComputerFactory.create(this.configuration.options);
 		this.viewModel = this._register(
 			new ViewModel(
-				1,
+				DECORATION_OWNER,
 				this.configuration,
 				model,
 				lineBreaks,
@@ -72,7 +124,25 @@ export class TerminalCodeEditor extends Disposable {
 				{ batchChanges: callback => callback() },
 			),
 		);
-		this._register(this.viewModel.onEvent(() => this.didChange.fire()));
+		this._register(
+			this.viewModel.onEvent(event => {
+				if (event.kind === OutgoingViewModelEventKind.CursorStateChanged) {
+					const { selections, reason, source } = event,
+						[position, ...secondaryPositions] = selections.map(selection => selection.getPosition());
+					this.didChangeCursorPosition.fire({ position: position!, secondaryPositions, reason, source });
+					this.didChangeCursorSelection.fire({
+						selection: selections[0]!,
+						secondarySelections: selections.slice(1),
+						modelVersionId: event.modelVersionId,
+						oldSelections: event.oldSelections,
+						oldModelVersionId: event.oldModelVersionId,
+						source,
+						reason,
+					});
+				}
+				this.didChange.fire();
+			}),
+		);
 		const events = new RevealHandler(
 			event => this.reveal(event),
 			() => this.didChange.fire(),
@@ -86,28 +156,61 @@ export class TerminalCodeEditor extends Disposable {
 		return this as unknown as ICodeEditor;
 	}
 
-	layout(width: number, height: number): void {
-		this.configuration.observeContainer({ width, height });
+	override dispose(): void {
+		// Usuwają dekoracje z modelu widoku, więc muszą zniknąć przed nim.
+		for (const contribution of this.contributions.values()) {
+			contribution.dispose();
+		}
+		super.dispose();
 	}
 
-	render(focused: boolean): { rows: Row[]; cursor: { x: number; y: number } | undefined } {
-		return renderEditor(this, this.services.theme, focused);
+	/** Pole, do którego trafia pisanie: sam edytor albo pole okna szukania. */
+	get focusedInput(): TerminalCodeEditor | undefined {
+		return this.header?.hasFocus ? this.header.focusedInput : this;
+	}
+
+	layout(width: number, height: number): void {
+		this.width = width;
+		this.configuration.observeContainer({ width, height: Math.max(1, height - (this.header?.height ?? 0)) });
+	}
+
+	/** `focused` oznacza, że klawisze trafiają do edytora albo jego okna szukania. */
+	render(focused: boolean): RenderedView {
+		const view = renderEditor(this, this.services.theme, focused && this.focusedInput === this);
+		if (!this.header?.height) {
+			return view;
+		}
+		const header = this.header.render(this.width, focused),
+			rows: Row[] = [...header.rows, ...view.rows];
+		return { rows, cursor: header.cursor ?? (view.cursor && { x: view.cursor.x, y: view.cursor.y + header.rows.length }) };
 	}
 
 	updateContextKeys(focused: boolean): void {
 		const { contextKeys } = this.services,
 			selections = this.getSelections();
-		EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(focused);
+		EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(focused && this.focusedInput === this);
 		EditorContextKeys.focus.bindTo(contextKeys).set(focused);
-		EditorContextKeys.textInputFocus.bindTo(contextKeys).set(focused);
 		EditorContextKeys.hasNonEmptySelection.bindTo(contextKeys).set(selections.some(selection => !selection.isEmpty()));
 		EditorContextKeys.hasMultipleSelections.bindTo(contextKeys).set(selections.length > 1);
 		EditorContextKeys.languageId.bindTo(contextKeys).set(this.model.getLanguageId());
 		EditorContextKeys.canUndo.bindTo(contextKeys).set(this.model.canUndo());
 		EditorContextKeys.canRedo.bindTo(contextKeys).set(this.model.canRedo());
+		this.header?.updateContextKeys(focused);
+	}
+
+	/** Zmieniło się okno szukania, a nie treść. */
+	requestRender(): void {
+		this.didChange.fire();
 	}
 
 	//#region ICodeEditor
+	readonly onDidChangeCursorPosition = this.didChangeCursorPosition.event;
+	readonly onDidChangeCursorSelection = this.didChangeCursorSelection.event;
+	/** Każda karta ma własny edytor, więc jego model się nie zmienia. */
+	readonly onDidChangeModel = Event.None;
+	onDidChangeModelContent(...args: Parameters<TextModel['onDidChangeContent']>): IDisposable {
+		return this.model.onDidChangeContent(...args);
+	}
 	getId(): string {
 		return this.id;
 	}
@@ -120,11 +223,60 @@ export class TerminalCodeEditor extends Disposable {
 	_getViewModel(): ViewModel {
 		return this.viewModel;
 	}
-	hasWidgetFocus(): boolean {
-		return this.hasTextFocus();
+	hasTextFocus(): boolean {
+		return this.services.host.focusedInput() === this;
 	}
-	getContribution(): null {
-		return null;
+	hasWidgetFocus(): boolean {
+		return this.hasTextFocus() || (this.header?.hasFocus ?? false);
+	}
+	focus(): void {
+		this.header?.blur();
+		this.services.host.focusEditor();
+	}
+	addOverlayWidget(header: EditorHeader): void {
+		this.header = header;
+	}
+	/** Dodatki edytora VS Code, np. szukanie, powstają przy pierwszym użyciu. */
+	getContribution(id: string): IEditorContribution | null {
+		if (this.owner) {
+			return this.owner.getContribution(id);
+		}
+		const existing = this.contributions.get(id);
+		if (existing || this.isSimpleWidget) {
+			return existing ?? null;
+		}
+		const [description] = EditorExtensionsRegistry.getSomeEditorContributions([id]);
+		if (!description) {
+			return null;
+		}
+		const contribution = this.services.instantiation.createInstance(description.ctor, this.asCodeEditor);
+		this.contributions.set(id, contribution);
+		return contribution;
+	}
+	getSupportedActions(): IEditorAction[] {
+		return Array.from(EditorExtensionsRegistry.getEditorActions())
+			.map(
+				action =>
+					new InternalEditorAction(
+						action.id,
+						action.label,
+						action.alias,
+						action.metadata,
+						action.precondition,
+						async args => this.invokeWithinContext(accessor => action.runEditorCommand(accessor, this.asCodeEditor, args)),
+						this.services.contextKeys,
+					),
+			)
+			.filter(action => action.isSupported());
+	}
+	getLayoutInfo(): FindComputedEditorOptionValueById<EditorOption.layoutInfo> {
+		return this.getOption(EditorOption.layoutInfo);
+	}
+	changeDecorations<T>(callback: (accessor: IModelDecorationsChangeAccessor) => T): T | null {
+		return this.model.changeDecorations(callback, DECORATION_OWNER);
+	}
+	removeDecorations(ids: string[]): void {
+		this.changeDecorations(accessor => accessor.deltaDecorations(ids, []));
 	}
 	getOption<T extends EditorOption>(id: T): FindComputedEditorOptionValueById<T> {
 		return this.configuration.options.get(id);
@@ -148,13 +300,13 @@ export class TerminalCodeEditor extends Disposable {
 		this.viewModel.setSelections(source, selections);
 	}
 	revealPosition(position: Position): void {
-		this.viewModel.revealRange(
-			'api',
-			true,
-			this.toViewRange(Range.fromPositions(position)),
-			VerticalRevealType.Simple,
-			ScrollType.Immediate,
-		);
+		this.revealRange(Range.fromPositions(position), VerticalRevealType.Simple);
+	}
+	revealRangeInCenter(range: Range): void {
+		this.revealRange(range, VerticalRevealType.Center);
+	}
+	revealRangeInCenterIfOutsideViewport(range: Range): void {
+		this.revealRange(range, VerticalRevealType.CenterIfOutsideViewport);
 	}
 	revealAllCursors(revealHorizontal: boolean, minimalReveal?: boolean): void {
 		this.viewModel.revealAllCursors('api', revealHorizontal, minimalReveal);
@@ -208,7 +360,7 @@ export class TerminalCodeEditor extends Disposable {
 				}
 				return;
 			case Handler.Paste:
-				this.viewModel.paste(text, pasteOnNewLine, multicursorText, source);
+				this.viewModel.paste(this.isSimpleWidget ? text.replace(LINE_BREAKS, '') : text, pasteOnNewLine, multicursorText, source);
 				return;
 			case Handler.Cut:
 				this.viewModel.cut(source);
@@ -223,8 +375,9 @@ export class TerminalCodeEditor extends Disposable {
 	}
 	//#endregion
 
-	private toViewRange(range: Range): Range {
-		return this.viewModel.coordinatesConverter.convertModelRangeToViewRange(range);
+	private revealRange(range: Range, verticalType: VerticalRevealType): void {
+		const viewRange = this.viewModel.coordinatesConverter.convertModelRangeToViewRange(range);
+		this.viewModel.revealRange('api', true, viewRange, verticalType, ScrollType.Immediate);
 	}
 
 	/** W przeglądarce tę część wykonuje widok DOM (`viewLines.ts`). Tu ta sama zasada działa w komórkach. */

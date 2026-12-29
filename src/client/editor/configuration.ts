@@ -73,14 +73,15 @@ export class TerminalEditorConfiguration extends Disposable implements IEditorCo
 	readonly onDidChange = this.didChange.event;
 
 	private readonly memory = new ComputeOptionsMemory();
-	private rawOptions: IEditorOptions = TERMINAL_OPTIONS;
+	private rawOptions: IEditorOptions;
 	private size = { width: 80, height: 24 };
 	private modelLineCount = 1;
 	private viewLineCount = 1;
 	private dominatedByLongLines = false;
 
-	constructor() {
+	constructor(options: IEditorOptions = {}) {
 		super();
+		this.rawOptions = { ...TERMINAL_OPTIONS, ...options };
 		this.options = this.compute();
 	}
 

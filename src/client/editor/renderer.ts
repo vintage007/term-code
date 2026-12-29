@@ -1,4 +1,4 @@
-import { EditorOption, Position, TokenizationRegistry, type ViewModel } from '../../upstream/editor.js';
+import { EditorOption, Position, Range, TokenizationRegistry, type ViewModel } from '../../upstream/editor.js';
 import type { Row, Span } from '../terminal/screen.js';
 import { cellWidth, graphemes, sanitize } from '../terminal/text.js';
 import { toHex, type Theme } from '../theme.js';
@@ -10,13 +10,22 @@ const BRACKET_COLORS = 6;
 
 type Cell = { -readonly [K in keyof Span]: Span[K] };
 
+export interface RenderedView {
+	readonly rows: Row[];
+	readonly cursor: { readonly x: number; readonly y: number } | undefined;
+}
+
+/** Wyróżnienia szukania według klasy CSS z VS Code, od najniższej warstwy. */
+const FIND_LAYERS = [
+	{ className: 'findScope', color: 'editor.findRangeHighlightBackground' },
+	{ className: 'rangeHighlight', color: 'editor.rangeHighlightBackground' },
+	{ className: 'findMatch', color: 'editor.findMatchHighlightBackground' },
+	{ className: 'currentFindMatch', color: 'editor.findMatchBackground' },
+] as const;
+
 /** Rysuje widoczną część edytora: numery linii, kolorowanie, zaznaczenia, prowadnice wcięć i nawiasy. */
-export function renderEditor(
-	editor: TerminalCodeEditor,
-	theme: Theme,
-	focused: boolean,
-): { rows: Row[]; cursor: { x: number; y: number } | undefined } {
-	const { viewModel } = editor,
+export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: boolean): RenderedView {
+	const { viewModel, background } = editor,
 		{ width, height, contentLeft, contentWidth, lineNumbersWidth } = editor.getOption(EditorOption.layoutInfo);
 	const top = Math.floor(viewModel.viewLayout.getCurrentScrollTop()),
 		left = Math.floor(viewModel.viewLayout.getCurrentScrollLeft());
@@ -28,14 +37,15 @@ export function renderEditor(
 
 	const states = viewModel.getCursorStates().map(state => state.viewState),
 		primary = states[0]!;
-	const highlightLine = states.every(state => state.selection.isEmpty());
+	const highlightLine = editor.getOption(EditorOption.renderLineHighlight) !== 'none' && states.every(state => state.selection.isEmpty());
+	const paintFindMatches = findMatchPainter(editor, theme, new Range(firstLine, 1, lastLine, viewModel.getLineMaxColumn(lastLine)));
 	const guides = viewModel.getLinesIndentGuides(firstLine, lastLine),
 		activeGuide = viewModel.getActiveIndentGuide(primary.position.lineNumber, firstLine, lastLine);
 	const { indentSize } = viewModel.model.getOptions();
 	const rows: Row[] = [];
 	for (let line = firstLine; line < firstLine + height; line++) {
 		const isCurrent = line === primary.position.lineNumber;
-		const bg = theme.color(isCurrent && highlightLine ? 'editor.lineHighlightBackground' : 'editor.background');
+		const bg = theme.color(isCurrent && highlightLine ? 'editor.lineHighlightBackground' : background, background);
 		if (line > lastLine) {
 			rows.push([{ text: ' '.repeat(width), fg: bg, bg }]);
 			continue;
@@ -50,7 +60,7 @@ export function renderEditor(
 			cell.text = INDENT_GUIDE;
 			cell.fg = theme.color(level + 1 === active ? 'editorIndentGuide.activeBackground1' : 'editorIndentGuide.background1');
 		}
-		for (const { selection, position } of states) {
+		for (const { selection } of states) {
 			if (!selection.isEmpty() && selection.startLineNumber <= line && line <= selection.endLineNumber) {
 				const from = line === selection.startLineNumber ? editor.cellOffset(line, selection.startColumn) : 0;
 				// Zaznaczony koniec linii widać jako jedną dodatkową komórkę.
@@ -58,12 +68,12 @@ export function renderEditor(
 					line === selection.endLineNumber
 						? editor.cellOffset(line, selection.endColumn)
 						: editor.cellOffset(line, viewModel.getLineMaxColumn(line)) + 1;
-				const color = theme.color(focused ? 'editor.selectionBackground' : 'editor.inactiveSelectionBackground');
-				for (let x = Math.max(0, from - left); x < Math.min(contentWidth, to - left); x++) {
-					cells[x]!.bg = color;
-					cells[x]!.selected = true;
-				}
+				const color = theme.color(focused ? 'editor.selectionBackground' : 'editor.inactiveSelectionBackground', background);
+				paint(cells, from - left, to - left, color, true);
 			}
+		}
+		paintFindMatches(cells, line, left);
+		for (const { position } of states) {
 			// Terminal ma jeden kursor, więc pozostałe rysujemy sami.
 			const extra =
 				position !== primary.position && position.lineNumber === line ? cells[editor.cellOffset(line, position.column) - left] : undefined;
@@ -81,6 +91,36 @@ export function renderEditor(
 	return { rows, cursor: focused && x >= 0 && x < contentWidth && y >= 0 && y < height ? { x: contentLeft + x, y } : undefined };
 }
 
+function paint(cells: Cell[], from: number, to: number, bg: string, isSelected: boolean): void {
+	for (let x = Math.max(0, from); x < Math.min(cells.length, to); x++) {
+		cells[x]!.bg = bg;
+		cells[x]!.selected ||= isSelected;
+	}
+}
+
+/** Jak w VS Code, znalezione fragmenty przykrywają zaznaczenie. */
+function findMatchPainter(editor: TerminalCodeEditor, theme: Theme, viewport: Range): (cells: Cell[], line: number, left: number) => void {
+	const decorations = editor.viewModel.getDecorationsInViewport(viewport);
+	const layers = FIND_LAYERS.map(({ className, color }) => ({
+		isCurrent: className === 'currentFindMatch',
+		color,
+		decorations: decorations.filter(({ options }) => options.className === className),
+	})).filter(layer => layer.decorations.length);
+	return (cells, line, left) => {
+		for (const { isCurrent, color, decorations: layerDecorations } of layers) {
+			for (const { range, options } of layerDecorations) {
+				if (line < range.startLineNumber || line > range.endLineNumber) {
+					continue;
+				}
+				const from = options.isWholeLine || line > range.startLineNumber ? 0 : editor.cellOffset(line, range.startColumn) - left;
+				const to = options.isWholeLine || line < range.endLineNumber ? cells.length : editor.cellOffset(line, range.endColumn) - left;
+				// Bez kolorów widać tylko bieżące trafienie: odwrócenie barw jest jedynym dostępnym wyróżnieniem.
+				paint(cells, from, to, theme.color(color, editor.background), isCurrent);
+			}
+		}
+	};
+}
+
 function gutter(
 	viewModel: ViewModel,
 	line: number,
@@ -91,7 +131,7 @@ function gutter(
 	theme: Theme,
 ): Span {
 	const model = viewModel.coordinatesConverter.convertViewPositionToModelPosition(new Position(line, 1));
-	const text = model.column === 1 ? String(model.lineNumber) : '';
+	const text = numberWidth && model.column === 1 ? String(model.lineNumber) : '';
 	return {
 		text: text.padStart(numberWidth).padEnd(width),
 		fg: theme.color(isCurrent ? 'editorLineNumber.activeForeground' : 'editorLineNumber.foreground'),

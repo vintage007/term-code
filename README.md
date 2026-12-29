@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych. W kolejności powstaną: paleta poleceń, wyszukiwanie, terminal i Git.
+Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku. W kolejności powstaną: wyszukiwanie w projekcie, terminal i Git.
 
 ## Uruchomienie
 
@@ -25,6 +25,10 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 | Skrót | Działanie |
 |---|---|
+| `F1` | paleta poleceń |
+| `Ctrl+P` | otwórz plik po nazwie; `nazwa:12` przechodzi do wiersza |
+| `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
+| `Tab`, `Spacja` w oknie szukania | przejdź do opcji, włącz lub wyłącz |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
 | `Ctrl+]`, `Alt+1`…`Alt+9` | następna karta, karta o numerze |
@@ -46,6 +50,9 @@ Klient (interfejs) i serwer (pliki) to dwa procesy połączone gniazdem Unix. Ro
 | `src/shared` | umowa między klientem a serwerem, limity |
 | `src/upstream` | jedyne miejsce, które importuje moduły VS Code |
 | `lib/vscode` | źródła VS Code przypięte do wydania |
+| `licenses` | licencje dołączanych programów, których nie ma w ich pakietach |
+
+Listę plików dla szybkiego otwierania tworzy na serwerze `ripgrep`, ten sam co w VS Code. Pomija pliki z `.gitignore` i katalogi takie jak `node_modules`.
 
 ## Bezpieczeństwo i dane
 

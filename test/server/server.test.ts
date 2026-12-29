@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { startLocalServer, type LocalServer } from '../../src/cli/serverProcess.js';
 import { connect, serverUri, type ServerConnection } from '../../src/client/connection.js';
+import type { FileSearchQuery } from '../../src/shared/protocol.js';
 import { FileOperationError, FileOperationResult, VSBuffer } from '../../src/upstream/remote.js';
 
 const SERVER = path.resolve('out/server.mjs');
@@ -123,6 +124,70 @@ describe('serwer', () => {
 		assert.deepEqual(await client.recovery('take', undefined), []);
 		client.dispose();
 		await second.stop();
+	});
+
+	describe('wyszukiwanie plików', () => {
+		const folder = (): string => file('szukane');
+		let nextList = 1;
+		const find = async (pattern: string, cacheKey = `test-${nextList++}`): Promise<string[]> => {
+			// Pierwsze zapytanie tylko wczytuje listę, tak jak szybkie otwieranie.
+			await connection.search('files', { folder: folder(), pattern: '', cacheKey });
+			return (await connection.search('files', { folder: folder(), pattern, cacheKey })).paths;
+		};
+
+		before(() => {
+			for (const [name, content] of Object.entries({
+				'.gitignore': 'wynik/\n',
+				'src/panel.ts': '',
+				'src/panele/lista.ts': '',
+				'dokumentacja/plan.md': '',
+				'wynik/panel.ts': '',
+				'node_modules/panel/index.js': '',
+				'.git/panel': '',
+				'src/zły\x1b[2J.ts': '',
+			})) {
+				fs.mkdirSync(path.dirname(path.join(folder(), name)), { recursive: true });
+				fs.writeFileSync(path.join(folder(), name), content);
+			}
+			fs.symlinkSync('..', path.join(folder(), 'src/petla'));
+		});
+
+		it('dopasowuje w przybliżeniu, zaczyna od najlepszych i pomija wykluczone', async () => {
+			assert.deepEqual(await find('panel'), ['src/panel.ts', 'src/panele/lista.ts']);
+			assert.deepEqual(await find('pnl'), ['src/panel.ts', 'src/panele/lista.ts']);
+			assert.deepEqual(await find('doku/plan'), ['dokumentacja/plan.md']);
+			assert.deepEqual(await find('nie ma takiego'), []);
+		});
+
+		it('przekazuje nazwę ze znakami sterującymi bez zmian', async () => assert.deepEqual(await find('zły'), ['src/zły\x1b[2J.ts']));
+
+		it('korzysta z wczytanej listy, dopóki klient jej nie zwolni', async () => {
+			assert.deepEqual(await find('nowszy', 'lista'), []);
+			fs.writeFileSync(path.join(folder(), 'nowszy.txt'), '');
+			assert.deepEqual(await find('nowszy', 'lista'), []);
+			await connection.search('forgetFiles', 'lista');
+			assert.deepEqual(await find('nowszy', 'lista'), ['nowszy.txt']);
+		});
+
+		it('pomija katalog bez prawa odczytu', { skip: process.getuid?.() === 0 }, async () => {
+			const locked = path.join(folder(), 'zamkniety');
+			fs.mkdirSync(locked, { mode: 0o000 });
+			try {
+				assert.deepEqual(await find('panel', 'zamkniety'), ['src/panel.ts', 'src/panele/lista.ts']);
+			} finally {
+				fs.rmdirSync(locked);
+			}
+		});
+
+		for (const [name, query] of [
+			['względny katalog', { folder: 'src', pattern: '', cacheKey: 'a' }],
+			['za długi wzorzec', { folder: '/', pattern: 'x'.repeat(5000), cacheKey: 'a' }],
+			['niepoprawny klucz', { folder: '/', pattern: '', cacheKey: '../a' }],
+			['brak pól', {}],
+			['brak danych', undefined],
+		] as const) {
+			it(`odrzuca zapytanie: ${name}`, () => assert.rejects(connection.search('files', query as unknown as FileSearchQuery), /Niepoprawn/));
+		}
 	});
 
 	it('kończy pracę i sprząta, gdy klient zniknie', async () => {

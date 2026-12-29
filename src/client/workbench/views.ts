@@ -2,6 +2,7 @@ import type { Span, Row } from '../terminal/screen.js';
 import { fit } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
 import type { Theme } from '../theme.js';
+import type { IMatch, IQuickPickItem } from '../../upstream/quickInput.js';
 import type { ExplorerItem } from './explorer.js';
 
 export const ACTIVITY_WIDTH = 4;
@@ -196,6 +197,77 @@ export function dialog(theme: Theme, width: number, { message, detail, buttons, 
 		];
 	});
 	return box(theme, width, bg, [[], ...text(message, true), [], ...text(detail, false), [], row, []]);
+}
+
+export interface QuickPickRow {
+	readonly item: IQuickPickItem;
+	/** Nazwa grupy, która zaczyna się od tej pozycji, np. „recently used”. */
+	readonly group: string | undefined;
+}
+export interface QuickPickState {
+	readonly input: Row;
+	readonly message: string | undefined;
+	readonly rows: readonly QuickPickRow[];
+	readonly activeItem: IQuickPickItem | undefined;
+	readonly isLoading: boolean;
+}
+
+/** Położenie pola tekstowego w ramce listy wyboru. */
+export const QUICK_PICK_INPUT_X = 2;
+/** Ramka i pole tekstowe. */
+export const QUICK_PICK_FRAME_ROWS = 3;
+const QUICK_PICK_BACKGROUND = 'quickInput.background';
+
+export function quickPick(theme: Theme, width: number, { input, message, rows, activeItem, isLoading }: QuickPickState): Row[] {
+	const bg = theme.color(QUICK_PICK_BACKGROUND),
+		innerWidth = width - 2;
+	const note = (text: string, color: string): Row => [{ text: ellipsize(` ${text}`, innerWidth), fg: theme.color(color), bg }];
+	return box(theme, width, bg, [
+		[{ text: ' ', fg: bg, bg }, ...input],
+		...(message ? [note(message, 'editorWarning.foreground')] : []),
+		...(isLoading ? [note('Searching...', 'descriptionForeground')] : []),
+		...rows.map(row => quickPickRow(theme, innerWidth, row, row.item === activeItem)),
+	]);
+}
+
+function quickPickRow(theme: Theme, width: number, { item, group }: QuickPickRow, isActive: boolean): Row {
+	const bg = theme.color(isActive ? 'quickInputList.focusBackground' : QUICK_PICK_BACKGROUND, QUICK_PICK_BACKGROUND),
+		fg = theme.color(isActive ? 'quickInputList.focusForeground' : 'quickInput.foreground'),
+		dim = isActive ? fg : theme.color('descriptionForeground', QUICK_PICK_BACKGROUND),
+		matchColor = theme.color(isActive ? 'list.focusHighlightForeground' : 'list.highlightForeground', QUICK_PICK_BACKGROUND);
+	const span = (text: string, color: string): Span => ({ text, fg: color, bg, selected: isActive });
+	const right = [item.keybinding?.getLabel(), group].filter(Boolean).join('  ');
+	const leftWidth = Math.max(0, width - cellWidth(right) - 2);
+	const left = [
+		span(' ', fg),
+		...highlight(item.label, item.highlights?.label, span('', fg), matchColor),
+		...(item.description ? [span('  ', dim), ...highlight(item.description, item.highlights?.description, span('', dim), matchColor)] : []),
+	];
+	const isCut = left.reduce((sum, { text }) => sum + cellWidth(text), 0) > leftWidth;
+	return [
+		...(isCut
+			? [...fit(left, leftWidth - 1, bg), span('…', dim)]
+			: fit(left, leftWidth, bg).map(part => ({ ...part, selected: isActive }))),
+		span(` ${right} `, dim),
+	];
+}
+
+/** Wyróżnia dopasowane znaki. Filtr znaków sterujących nie zmienia długości tekstu, więc położenia zostają poprawne. */
+function highlight(text: string, matches: readonly IMatch[] = [], style: Span, matchColor: string): Span[] {
+	const clean = sanitize(text),
+		spans: Span[] = [];
+	let offset = 0;
+	for (const { start, end } of matches) {
+		spans.push({ ...style, text: clean.slice(offset, start) }, { ...style, text: clean.slice(start, end), fg: matchColor, bold: true });
+		offset = end;
+	}
+	return [...spans, { ...style, text: clean.slice(offset) }].filter(span => span.text);
+}
+
+/** Przewija listę tylko tyle, żeby pozycja `index` była widoczna. */
+export function scrollTopFor(index: number, scrollTop: number, visible: number, count: number): number {
+	const top = index < 0 ? scrollTop : Math.min(index, Math.max(scrollTop, index - visible + 1));
+	return Math.max(0, Math.min(top, count - visible));
 }
 
 function box(theme: Theme, width: number, bg: string, content: readonly Row[]): Row[] {
