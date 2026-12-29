@@ -1,4 +1,5 @@
-/** Zamienia bajty z terminala na zdarzenia klawiatury: klasyczne kody xterm, protokół kitty i `modifyOtherKeys`. */
+/** Zamienia bajty z terminala na zdarzenia klawiatury i myszy: klasyczne kody xterm, protokół kitty i `modifyOtherKeys`. */
+import { decodeMouse, type MouseEvent, type WheelEvent } from './mouse.js';
 
 export interface KeyEvent {
 	readonly type: 'key';
@@ -11,6 +12,8 @@ export interface KeyEvent {
 }
 export type InputEvent =
 	| KeyEvent
+	| MouseEvent
+	| WheelEvent
 	| { readonly type: 'text' | 'paste'; readonly text: string }
 	/** Odpowiedź terminala, że zna protokół klawiatury kitty. */
 	| { readonly type: 'extendedKeys' }
@@ -95,8 +98,11 @@ const SHIFTED = new Map(Array.from('~!@#$%^&*()_+{}|:"<>?', (c, i) => [c, "`1234
 // Pełne i urwane sekwencje. Urwaną zatrzymujemy, bo sieć mogła podzielić ją na porcje.
 const CSI = /^\x1b\[([<=>?]?)([\d;:]*)([ -/]*)([@-~])/;
 const SS3 = /^\x1bO([A-Za-z])/;
+/** Stary zapis myszy: po kodzie są trzy znaki. Bez rozpoznania trafiłyby do dokumentu jako tekst. */
+const LEGACY_MOUSE = /^\x1b\[M([^])([^])([^])/;
+const LEGACY_MOUSE_OFFSET = 32;
 const STRING_SEQUENCE = /^\x1b[\]P_^X][^\x07\x1b]*(?:\x07|\x1b\\)/;
-const INCOMPLETE = /^\x1b(?:\x1b?(?:\[[0-?]*[ -/]*|O)?|[\]P_^X][^\x07\x1b]*\x1b?)$/;
+const INCOMPLETE = /^\x1b(?:\x1b?(?:\[[0-?]*[ -/]*|O)?|\[M[^]{0,2}|[\]P_^X][^\x07\x1b]*\x1b?)$/;
 const PRINTABLE = /^[^\x00-\x1f\x7f-\x9f]+/;
 
 export class InputDecoder {
@@ -160,6 +166,11 @@ export class InputDecoder {
 		if (input[0] !== '\x1b') {
 			return [controlKey(input.charCodeAt(0)), 1];
 		}
+		const mouse = LEGACY_MOUSE.exec(input);
+		if (mouse) {
+			const [code, column, row] = mouse.slice(1).map(char => char.charCodeAt(0) - LEGACY_MOUSE_OFFSET);
+			return [decodeMouse(code!, column!, row!, false), mouse[0].length];
+		}
 		const csi = CSI.exec(input);
 		if (csi) {
 			const event = decodeCsi(csi[1]!, csi[2]!, csi[4]!);
@@ -207,6 +218,10 @@ export function characterKey(char: string, modifiers: Modifiers = NO_MODIFIERS):
 function decodeCsi(prefix: string, parameters: string, final: string): InputEvent | undefined {
 	if (prefix === '?') {
 		return final === 'u' ? { type: 'extendedKeys' } : final === 'c' ? { type: 'deviceAttributes' } : undefined;
+	}
+	if (prefix === '<' && (final === 'M' || final === 'm')) {
+		const [code, column, row] = parameters.split(';').map(Number);
+		return decodeMouse(code ?? NaN, column ?? NaN, row ?? NaN, final === 'm');
 	}
 	if (prefix) {
 		return undefined;

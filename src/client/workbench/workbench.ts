@@ -1,5 +1,5 @@
 import { MAX_TERMINAL_CLIPBOARD_BYTES, PRESERVE_TIMEOUT_MS } from '../../shared/limits.js';
-import { getSelectionSearchString } from '../../upstream/commands.js';
+import { getSelectionSearchString, MenuId } from '../../upstream/commands.js';
 import {
 	CommandsRegistry,
 	Disposable,
@@ -33,12 +33,13 @@ import { TerminalPanel } from '../panel/terminalPanel.js';
 import { SearchView } from '../search/searchView.js';
 import { TextSearch } from '../search/textSearch.js';
 import { characterKey, type InputEvent, type KeyEvent } from '../terminal/input.js';
-import type { Row } from '../terminal/screen.js';
+import { MouseDispatcher, type MouseEvent, type MouseHit, type MouseTarget, type Point, type WheelEvent } from '../terminal/mouse.js';
+import { rowWidth, withTarget, type Row } from '../terminal/screen.js';
 import type { Terminal } from '../terminal/terminal.js';
 import { Theme } from '../theme.js';
 import { CommandPalette } from './commandPalette.js';
 import { COMMAND_PALETTE_PREFIX, COMMANDS_SKIPPING_SHELL, registerWorkbenchCommands } from './commands.js';
-import { Explorer, isInFolder } from './explorer.js';
+import { Explorer, isInFolder, type ExplorerItem } from './explorer.js';
 import { Keybindings } from './keybindings.js';
 import type { ListView } from './list.js';
 import { registerQuickAccess } from './quickAccess.js';
@@ -76,8 +77,23 @@ interface OpenDialog extends views.DialogState {
 	readonly answer: (button: string | undefined) => void;
 }
 
+/** Coś, co zasłania okno: lista wyboru, menu albo pytanie. */
+interface Overlay {
+	readonly origin: Point;
+	readonly width: number;
+	readonly height: number;
+	/** Kliknięto obok. Zwraca `true`, gdy kliknięcie dotyczy też tego, co jest pod spodem. */
+	readonly dismiss: () => boolean;
+	readonly scroll?: (lines: number) => void;
+}
+
+/** Tyle wierszy przewija jeden krok kółka. */
+const WHEEL_LINES = 3;
+
 const APPLICATION_NAME = 'term-code';
 
+const isInside = ({ origin, width, height }: Overlay, { x, y }: Point): boolean =>
+	x >= origin.x && x < origin.x + width && y >= origin.y && y < origin.y + height;
 const isDocument = (tab: Tab): tab is TextDocument => tab instanceof TextDocument;
 const parentOf = (uri: URI): URI => URI.joinPath(uri, '..');
 
@@ -113,8 +129,12 @@ export class Workbench extends Disposable {
 	private isPanelVisible = false;
 	private isPanelMaximized = false;
 	private sideBarView: SideBarView = 'explorer';
-	private explorerScrollTop = 0;
 	private dialog: OpenDialog | undefined;
+	/** To, co jest na wierzchu w narysowanej klatce. */
+	private overlay: Overlay | undefined;
+	private readonly mouse = new MouseDispatcher(point => this.targetAt(point));
+	/** Tu ostatnio naciśnięto przycisk myszy. */
+	private mousePosition: Point = { x: 0, y: 0 };
 	private notifications: { readonly severity: views.Severity; readonly message: string }[] = [];
 	private notificationTimer: NodeJS.Timeout | undefined;
 	private statusMessage = '';
@@ -139,6 +159,7 @@ export class Workbench extends Disposable {
 			quickInput: () => this.quickInput.service,
 			notify: message => this.notify('info', message),
 			showStatus: message => this.showStatus(message),
+			showEditorMenu: () => this.openContextMenu(MenuId.EditorContext),
 		});
 		registerWorkbenchCommands(this);
 		this.keybindings = this._register(new Keybindings(this.services.contextKeys));
@@ -150,6 +171,7 @@ export class Workbench extends Disposable {
 		this.keybindingsEditing = this._register(this.createKeybindingsEditing());
 		this.quickInput = this._register(new QuickInput(this.services));
 		this._register(this.quickInput.onDidChange(() => this.requestRender()));
+		this._register(this.quickInput.onDidClickItem(item => this.run(this.navigate(this.quickInput.acceptItem(item)))));
 		this.fileDialogs = this.createFileDialogs();
 		this.fileOperations = this.createFileOperations();
 		this.menuBar = new MenuBar({
@@ -157,7 +179,7 @@ export class Workbench extends Disposable {
 			keybindings: this.keybindings.service,
 			commands: this.commands,
 			keyLabel: command => this.keybindings.label(command),
-			run: command => void this.executeCommand(command).catch(error => this.fail(error.message)),
+			run: command => this.run(this.executeCommand(command)),
 		});
 		this._register(this.registerQuickAccess());
 		this.search = this._register(this.createSearch());
@@ -167,6 +189,8 @@ export class Workbench extends Disposable {
 				folder: () => this.explorer?.root.uri.path,
 				reportError: message => this.fail(message),
 				closed: () => this.hidePanel(),
+				focus: () => this.setFocus('panel'),
+				showMenu: () => this.openContextMenu(MenuId.TerminalInstanceContext),
 			}),
 		);
 		this._register(this.panel.onDidChange(() => this.requestRender()));
@@ -180,6 +204,7 @@ export class Workbench extends Disposable {
 			toDisposable(() => {
 				clearImmediate(this.scheduledRender);
 				clearTimeout(this.notificationTimer);
+				this.mouse.cancel();
 			}),
 		);
 	}
@@ -551,6 +576,12 @@ export class Workbench extends Disposable {
 		this.menuBar.open();
 		this.requestRender();
 	}
+	/** Menu w miejscu kliknięcia. Jego pozycje dotyczą tego, co ma teraz fokus. */
+	private openContextMenu(menu: MenuId): void {
+		this.updateContextKeys();
+		this.menuBar.open(menu, this.mousePosition);
+		this.requestRender();
+	}
 
 	//#region Katalog i okna wyboru pliku
 	/** Katalog zastępuje bieżący, a plik otwiera się na karcie. */
@@ -603,7 +634,6 @@ export class Workbench extends Disposable {
 		const explorer = folder && new Explorer(folder, this.connection.files, error => this.notify('error', error.message));
 		this.openedFolder.value = explorer;
 		this.search.clear();
-		this.explorerScrollTop = 0;
 		if (explorer) {
 			explorer.onDidChange(() => this.requestRender());
 			this.showSideBar('explorer');
@@ -710,6 +740,12 @@ export class Workbench extends Disposable {
 		this.showPanel();
 		this.panel.paste(this.clipboard);
 	}
+	copyTerminalSelection(): void {
+		const { selectedText } = this.panel;
+		if (selectedText) {
+			this.copyText(selectedText);
+		}
+	}
 	private get panelRows(): number {
 		if (!this.isPanelVisible) {
 			return 0;
@@ -727,6 +763,10 @@ export class Workbench extends Disposable {
 	}
 	private get editorX(): number {
 		return views.ACTIVITY_WIDTH + this.sideWidth;
+	}
+	/** Pierwszy wiersz panelu; gdy panel jest ukryty, wiersz pod edytorem. */
+	private get panelY(): number {
+		return TITLE_BAR_ROWS + this.bodyRows - this.panelRows;
 	}
 	private layoutPanel(): void {
 		this.panel.layout(this.terminal.columns - this.editorX, this.panelRows);
@@ -773,6 +813,8 @@ export class Workbench extends Disposable {
 			save: async document => document.isUntitled || this.save(document),
 			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
 			reportError: message => this.fail(message),
+			focus: () => this.setFocus('sideBar'),
+			navigate: action => this.navigate(action),
 		});
 	}
 	//#endregion
@@ -892,6 +934,14 @@ export class Workbench extends Disposable {
 					this.requestRender();
 					resolve(button);
 				},
+				buttonTarget: index => ({
+					press: () => {
+						if (this.dialog) {
+							this.dialog.focusedButton = index;
+						}
+					},
+					click: () => this.dialog?.answer(buttons[index]),
+				}),
 			};
 			this.requestRender();
 		});
@@ -1153,6 +1203,16 @@ export class Workbench extends Disposable {
 	}
 
 	private handleInput(event: InputEvent): void {
+		if (event.type === 'mouse') {
+			this.handleMouse(event);
+			return;
+		}
+		if (event.type === 'wheel') {
+			this.handleWheel(event);
+			return;
+		}
+		// Klawisz mógł zamknąć widok, w którym trwało przeciąganie.
+		this.mouse.cancel();
 		this.statusMessage = '';
 		if (this.dialog) {
 			if (event.type === 'key') {
@@ -1307,6 +1367,7 @@ export class Workbench extends Disposable {
 		updateKeybindingsContextKeys(contextKeys, keybindingsEditor);
 		this.search.updateContextKeys(this.hasSearchFocus);
 		contextKeys.createKey<boolean>('terminalFocus', false).set(this.hasPanelFocus);
+		contextKeys.createKey<boolean>('terminalTextSelected', false).set(this.panel.hasSelection);
 		contextKeys.createKey<boolean>('sideBarVisible', false).set(this.isSideBarVisible);
 		contextKeys.createKey<boolean>('notificationToastsVisible', false).set(this.notifications.length > 0);
 		contextKeys.createKey<boolean>('editorIsOpen', false).set(this.activeTab !== undefined);
@@ -1338,6 +1399,114 @@ export class Workbench extends Disposable {
 		this.statusMessage = message;
 		this.requestRender();
 	}
+
+	/** Wykonuje działanie, na które nikt nie czeka. */
+	private run(action: Promise<unknown>): void {
+		void action.catch(error => this.fail(error.message));
+	}
+	//#endregion
+
+	//#region Mysz
+	private handleMouse(event: MouseEvent): void {
+		if (event.action === 'press') {
+			this.statusMessage = '';
+			this.keybindings.cancelChord();
+			this.mousePosition = event;
+			// Cel kliknięcia wyznacza narysowana klatka, a wcześniejsze klawisze mogły już zmienić stan okna.
+			this.renderNow();
+			if (this.overlay && !isInside(this.overlay, event) && !this.overlay.dismiss()) {
+				this.mouse.cancel();
+				this.requestRender();
+				return;
+			}
+		}
+		this.mouse.handle(event);
+		this.requestRender();
+	}
+
+	private handleWheel(event: WheelEvent): void {
+		const lines = event.deltaY * WHEEL_LINES,
+			columns = event.deltaX * WHEEL_LINES;
+		const part = this.partAt(event);
+		if (this.overlay) {
+			this.overlay.scroll?.(lines);
+		} else if (part === 'panel') {
+			this.panel.scroll({ ...event, x: event.x - this.editorX, y: event.y - this.panelY }, lines);
+		} else if (part === 'sideBar') {
+			(this.sideBarView === 'search' ? this.search : this.explorer)?.scroll(lines);
+		} else if (part === 'editor') {
+			// Terminale bez poziomego kółka przewijają w bok z Shiftem, jak przeglądarki.
+			this.active?.editor.scroll(event.shift ? 0 : lines, event.shift ? lines : columns);
+			this.keybindingsEditor?.scroll(lines);
+		}
+		this.requestRender();
+	}
+
+	private targetAt(point: Point): MouseHit | undefined {
+		const hit = this.terminal.screen.targetAt(point),
+			part = this.partAt(point);
+		if (hit || !part || (this.overlay && isInside(this.overlay, point))) {
+			return hit;
+		}
+		// Miejsce, w którym nic nie ma, należy do części okna i przenosi do niej fokus.
+		return { target: { press: () => this.setFocus(part) }, origin: point };
+	}
+
+	private partAt({ x, y }: Point): Part | undefined {
+		if (x < views.ACTIVITY_WIDTH || y < TITLE_BAR_ROWS || y >= TITLE_BAR_ROWS + this.bodyRows) {
+			return undefined;
+		}
+		return x < this.editorX ? 'sideBar' : y >= this.panelY ? 'panel' : 'editor';
+	}
+
+	/** Jak w VS Code: kliknięcie ikony widocznego widoku chowa pasek boczny. */
+	private activityTarget(view: SideBarView): MouseTarget {
+		return {
+			click: () => {
+				if (this.isSideBarVisible && this.sideBarView === view) {
+					this.hideSideBar();
+				} else if (view !== 'explorer' || this.explorer) {
+					this.showSideBar(view);
+				}
+			},
+		};
+	}
+
+	/** Lewy przycisk przechodzi do karty, a środkowy ją zamyka. */
+	private tabTargets(tab: Tab): { readonly target: MouseTarget; readonly closeTarget: MouseTarget } {
+		const close = (): void => this.run(this.closeEditor(tab)),
+			closeWithMiddle = ({ button }: MouseEvent): void => {
+				if (button === 'middle') {
+					close();
+				}
+			};
+		return {
+			target: {
+				press: event => {
+					closeWithMiddle(event);
+					if (event.button === 'left') {
+						this.activate(tab, true);
+					}
+				},
+			},
+			closeTarget: { press: closeWithMiddle, click: close },
+		};
+	}
+
+	/** Jak w VS Code: kliknięcie otwiera plik, a fokus zostaje na liście; podwójne przenosi go do edytora. */
+	private explorerTarget(explorer: Explorer, item: ExplorerItem): MouseTarget {
+		return {
+			press: ({ button }) => {
+				this.fileOperations.cancelEdit();
+				explorer.focus(item);
+				this.setFocus('sideBar');
+				if (button === 'right') {
+					this.openContextMenu(MenuId.ExplorerContext);
+				}
+			},
+			click: ({ clicks }) => this.run(this.openFocused(clicks > 1)),
+		};
+	}
 	//#endregion
 
 	//#region Rysowanie
@@ -1347,11 +1516,17 @@ export class Workbench extends Disposable {
 			this.render();
 		});
 	}
+	private renderNow(): void {
+		clearImmediate(this.scheduledRender);
+		this.scheduledRender = undefined;
+		this.render();
+	}
 
 	private render(): void {
 		const { screen, columns, rows } = this.terminal,
 			{ theme } = this;
 		const put = (x: number, y: number, lines: readonly Row[]): void => lines.forEach((line, i) => screen.put(x, y + i, line));
+		this.overlay = undefined;
 		if (columns < MIN_COLUMNS || rows < MIN_ROWS) {
 			screen.put(0, 0, [{ text: 'Terminal too small', fg: theme.color('editor.foreground'), bg: theme.color('editor.background') }]);
 			this.terminal.draw(undefined);
@@ -1360,11 +1535,12 @@ export class Workbench extends Disposable {
 		const { sideWidth, editorX, panelRows } = this,
 			editorWidth = columns - editorX,
 			editorAreaRows = this.bodyRows - panelRows;
-		const activities = Object.entries(ACTIVITY_ICONS).map(([view, icon]) => ({
-			icon,
+		const activities = (Object.keys(ACTIVITY_ICONS) as SideBarView[]).map(view => ({
+			icon: ACTIVITY_ICONS[view],
 			isActive: this.isSideBarVisible && view === this.sideBarView,
+			target: this.activityTarget(view),
 		}));
-		screen.put(0, 0, titleBar(theme, columns, this.title, this.menuBar.isOpen));
+		screen.put(0, 0, titleBar(theme, columns, this.title, this.menuBar.isFileMenuOpen, { press: () => this.openMenu() }));
 		put(0, TITLE_BAR_ROWS, views.activityBar(theme, this.bodyRows, activities));
 
 		let cursor: { x: number; y: number } | undefined;
@@ -1376,7 +1552,12 @@ export class Workbench extends Disposable {
 		if (!editorAreaRows) {
 			// Powiększony panel zajmuje miejsce edytora.
 		} else if (this.activeTab) {
-			const tabs = this.tabs.map(tab => ({ name: tab.name, isActive: tab === this.activeTab, isDirty: tab.isDirty }));
+			const tabs = this.tabs.map(tab => ({
+				name: tab.name,
+				isActive: tab === this.activeTab,
+				isDirty: tab.isDirty,
+				...this.tabTargets(tab),
+			}));
 			screen.put(editorX, TITLE_BAR_ROWS, views.tabs(theme, editorWidth, tabs));
 			const view = this.renderTab(this.activeTab, editorWidth, editorAreaRows - TAB_ROWS),
 				y = TITLE_BAR_ROWS + TAB_ROWS;
@@ -1402,9 +1583,10 @@ export class Workbench extends Disposable {
 		}
 		if (panelRows) {
 			this.layoutPanel();
-			const view = this.panel.render(this.hasPanelFocus);
-			put(editorX, TITLE_BAR_ROWS + editorAreaRows, view.rows);
-			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: TITLE_BAR_ROWS + editorAreaRows + view.cursor.y };
+			const view = this.panel.render(this.hasPanelFocus),
+				{ panelY } = this;
+			put(editorX, panelY, view.rows);
+			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: panelY + view.cursor.y };
 		}
 		const statusY = TITLE_BAR_ROWS + this.bodyRows;
 		screen.put(0, statusY, views.statusBar(theme, columns, this.statusMessage, this.statusItems()));
@@ -1412,18 +1594,40 @@ export class Workbench extends Disposable {
 		if (this.notifications[0]) {
 			const { severity, message } = this.notifications[0],
 				width = Math.min(MAX_NOTIFICATION_WIDTH, columns - 4),
-				box = views.notification(theme, width, severity, message);
+				close: MouseTarget = { click: () => this.hideNotification() },
+				box = views.notification(theme, width, severity, message).map(row => withTarget(row, close));
 			put(columns - width - 1, statusY - box.length, box);
 		}
 		if (this.menuBar.isOpen) {
-			const { entries, focused, scrollTop } = this.menuBar,
-				view = menu(theme, { entries, focused, maxRows: rows - TITLE_BAR_ROWS, scrollTop });
-			this.menuBar.scrollTop = view.scrollTop;
-			put(0, TITLE_BAR_ROWS, view.rows);
+			const { origin } = this.menuBar,
+				box = menu(theme, this.menuBar, rows - TITLE_BAR_ROWS),
+				width = rowWidth(box[0]!);
+			// Przy krawędzi okna menu przesuwa się tak, żeby było całe widoczne.
+			this.overlay = {
+				origin: { x: Math.max(0, Math.min(origin.x, columns - width)), y: Math.max(0, Math.min(origin.y, rows - box.length)) },
+				width,
+				height: box.length,
+				dismiss: () => {
+					this.menuBar.close();
+					return false;
+				},
+				scroll: lines => this.menuBar.viewport.scroll(lines),
+			};
+			put(this.overlay.origin.x, this.overlay.origin.y, box);
 			cursor = undefined;
 		}
 		const quickInput = this.quickInput.render(columns, rows);
 		if (quickInput) {
+			this.overlay = {
+				origin: { x: quickInput.x, y: 0 },
+				width: rowWidth(quickInput.rows[0]!),
+				height: quickInput.rows.length,
+				dismiss: () => {
+					this.quickInput.cancel(QuickInputHideReason.Blur);
+					return true;
+				},
+				scroll: lines => this.quickInput.scroll(lines),
+			};
 			put(quickInput.x, 0, quickInput.rows);
 			cursor = quickInput.cursor && { x: quickInput.x + quickInput.cursor.x, y: quickInput.cursor.y };
 		}
@@ -1433,6 +1637,18 @@ export class Workbench extends Disposable {
 		if (box) {
 			const x = Math.floor((columns - dialogWidth) / 2),
 				y = Math.max(0, Math.floor((rows - box.length) / 3));
+			this.overlay = {
+				origin: { x, y },
+				width: dialogWidth,
+				height: box.length,
+				dismiss: () => {
+					// Pytanie wymaga odpowiedzi, a nagrywanie skrótu można przerwać.
+					if (!this.dialog) {
+						this.keybindingsEditor?.cancelRecording();
+					}
+					return false;
+				},
+			};
 			put(x, y, box);
 			cursor = recorder ? { x: x + recorder.cursor.x, y: y + recorder.cursor.y } : cursor;
 		}
@@ -1463,10 +1679,8 @@ export class Workbench extends Disposable {
 	}
 
 	private renderExplorer(explorer: Explorer, width: number): RenderedView {
-		const { items, focused, edit } = explorer,
-			index = items.indexOf((edit?.item ?? focused)!);
+		const { items, focused, edit } = explorer;
 		explorer.pageSize = Math.max(1, this.bodyRows - views.SIDE_BAR_HEADER_ROWS);
-		this.explorerScrollTop = views.scrollTopFor(index, this.explorerScrollTop, explorer.pageSize, items.length);
 		return views.sideBar(this.theme, this.bodyRows, width, {
 			title: explorer.root.name,
 			isRootFocused: focused === explorer.root && !edit,
@@ -1474,7 +1688,8 @@ export class Workbench extends Disposable {
 			focusedItem: focused,
 			activePath: this.active?.uri.path,
 			hasFocus: this.hasSideBarFocus,
-			scrollTop: this.explorerScrollTop,
+			scrollTop: explorer.viewport.update(items.indexOf((edit?.item ?? focused)!), explorer.pageSize, items.length),
+			target: item => this.explorerTarget(explorer, item ?? explorer.root),
 			edit: edit && {
 				item: edit.item,
 				problem: edit.visibleProblem,

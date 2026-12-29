@@ -16,10 +16,10 @@ import type { RenderedView } from '../editor/renderer.js';
 import type { EditorServices } from '../editor/services.js';
 import { TextInput } from '../editor/textInput.js';
 import type { InputEvent } from '../terminal/input.js';
-import { fit, type Row } from '../terminal/screen.js';
+import type { MouseTarget } from '../terminal/mouse.js';
+import { fit, withTarget, type Row } from '../terminal/screen.js';
 import { KEYMAP, type Keybindings } from '../workbench/keybindings.js';
-import type { ListView } from '../workbench/list.js';
-import { scrollTopFor } from '../workbench/views.js';
+import { ListViewport, type ListView } from '../workbench/list.js';
 import { isPlainKey, KeyRecorder, pressedKeys } from './keyRecorder.js';
 import { findWhenError } from './keybindingsFile.js';
 import * as renderer from './renderer.js';
@@ -54,7 +54,8 @@ interface Recording {
 
 /**
  * Karta „Keyboard Shortcuts”. Odpowiada `keybindingsEditor.ts` z VS Code: lista, filtrowanie i zapis są oryginalne,
- * a tu jest obsługa klawiatury i rysowanie. Menu pod prawym przyciskiem myszy zastępuje lista działań pod spacją.
+ * a tu jest obsługa klawiatury i myszy oraz rysowanie. Menu pod prawym przyciskiem myszy zastępuje lista działań, którą
+ * otwiera też spacja.
  */
 export class KeybindingsEditor extends Disposable implements ListView {
 	readonly name = 'Keyboard Shortcuts';
@@ -72,7 +73,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	private recording: Recording | undefined;
 	private entries: readonly IKeybindingItemEntry[] = [];
 	private focusedIndex = 0;
-	private scrollTop = 0;
+	private readonly viewport = new ListViewport();
 	private listRows = 1;
 	private refreshing: Promise<void>;
 
@@ -90,11 +91,12 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.search = this._register(new TextInput(services, SEARCH_PLACEHOLDER));
 		this._register(
 			this.search.onDidChange(() => {
-				this.focusedIndex = 0;
+				this.focusIndex(0);
 				this.filter();
 			}),
 		);
 		this._register(this.search.editor.onDidChange(() => this.didChange.fire()));
+		this._register(this.search.onWillFocus(() => this.focusClicked('search')));
 		this._register(keybindings.onDidChange(() => (this.refreshing = this.refresh())));
 		this.refreshing = this.refresh();
 	}
@@ -117,7 +119,15 @@ export class KeybindingsEditor extends Disposable implements ListView {
 			this.focusSearch();
 			return;
 		}
-		this.focusedIndex = Math.max(0, Math.min(this.entries.length - 1, this.focusedIndex + delta));
+		this.focusIndex(Math.max(0, Math.min(this.entries.length - 1, this.focusedIndex + delta)));
+	}
+	scroll(lines: number): void {
+		this.viewport.scroll(lines);
+		this.didChange.fire();
+	}
+	private focusIndex(index: number): void {
+		this.focusedIndex = index;
+		this.viewport.follow();
 		this.didChange.fire();
 	}
 	collapseOrFocusParent(): void {
@@ -140,6 +150,27 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.stop = stop;
 		this.isRecordingSearch &&= stop === 'search';
 		this.didChange.fire();
+	}
+	private focusClicked(stop: Stop): void {
+		this.services.host.focusEditor();
+		this.focusStop(stop);
+	}
+	private buttonTarget(stop: 'record' | 'sort'): MouseTarget {
+		return { press: () => this.focusClicked(stop), click: () => this.press(stop) };
+	}
+	/** Jak w VS Code: podwójne kliknięcie zmienia skrót, a prawy przycisk pokazuje wszystkie działania. */
+	private entryTarget(index: number): MouseTarget {
+		return {
+			press: ({ button, clicks }) => {
+				this.focusIndex(index);
+				this.focusClicked('list');
+				if (button === 'right') {
+					void this.showActions().catch(error => this.host.reportError(error.message));
+				} else if (button === 'left' && clicks === 2) {
+					this.define(false);
+				}
+			},
+		};
 	}
 
 	private async refresh(): Promise<void> {
@@ -283,8 +314,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	private focusEntry(command: string, key?: string): void {
 		const index = this.entries.findIndex(entry => entry.keybindingItem.command === command && (!key || keyOf(entry) === key));
 		if (index >= 0) {
-			this.focusedIndex = index;
-			this.didChange.fire();
+			this.focusIndex(index);
 		}
 	}
 	//#endregion
@@ -368,13 +398,21 @@ export class KeybindingsEditor extends Disposable implements ListView {
 			const stops: readonly Stop[] = ['search', 'record', 'sort', ...(this.entries.length ? (['list'] as const) : [])];
 			this.focusStop(stops[(stops.indexOf(this.stop) + (action === 'next' ? 1 : -1) + stops.length) % stops.length]!);
 		} else if (action === 'press') {
-			if (this.stop === 'record') {
-				this.toggleSearchRecording();
-			} else {
-				this.toggleSortByPrecedence();
-			}
+			this.press(this.stop);
 		}
 		return action !== undefined;
+	}
+
+	private press(stop: Stop): void {
+		if (stop === 'record') {
+			this.toggleSearchRecording();
+		} else if (stop === 'sort') {
+			this.toggleSortByPrecedence();
+		}
+	}
+	cancelRecording(): void {
+		this.recording = undefined;
+		this.didChange.fire();
 	}
 
 	//#region Rysowanie
@@ -389,8 +427,13 @@ export class KeybindingsEditor extends Disposable implements ListView {
 			hasInputFocus: hasFocus && this.stop === 'search',
 			placeholder: this.isRecordingSearch ? RECORDING_PLACEHOLDER : SEARCH_PLACEHOLDER,
 			buttons: [
-				{ label: 'Record', isOn: this.isRecordingSearch, hasFocus: hasFocus && this.stop === 'record' },
-				{ label: 'Sort', isOn: this.isSortedByPrecedence, hasFocus: hasFocus && this.stop === 'sort' },
+				{
+					label: 'Record',
+					isOn: this.isRecordingSearch,
+					hasFocus: hasFocus && this.stop === 'record',
+					target: this.buttonTarget('record'),
+				},
+				{ label: 'Sort', isOn: this.isSortedByPrecedence, hasFocus: hasFocus && this.stop === 'sort', target: this.buttonTarget('sort') },
 			],
 		});
 		const bg = theme.color(BACKGROUND);
@@ -424,16 +467,18 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	private entryRows(width: number, hasFocus: boolean): Row[] {
 		const { theme } = this.services,
 			bg = theme.color(BACKGROUND);
-		this.scrollTop = scrollTopFor(this.focusedIndex, this.scrollTop, this.listRows, this.entries.length);
+		const top = this.viewport.update(this.focusedIndex, this.listRows, this.entries.length);
 		if (!this.entries.length) {
 			const note = renderer.noteRow(theme, width, 'No matching keybindings');
 			return Array.from({ length: this.listRows }, (_, y) => (y ? fit([], width, bg) : note));
 		}
 		return Array.from({ length: this.listRows }, (_, y) => {
-			const entry = this.entries[this.scrollTop + y];
-			return entry
-				? renderer.entryRow(theme, width, entry, { isFocused: entry === this.focused, hasListFocus: hasFocus && this.stop === 'list' })
-				: fit([], width, bg);
+			const entry = this.entries[top + y];
+			if (!entry) {
+				return fit([], width, bg);
+			}
+			const state = { isFocused: entry === this.focused, hasListFocus: hasFocus && this.stop === 'list' };
+			return withTarget(renderer.entryRow(theme, width, entry, state), this.entryTarget(top + y));
 		});
 	}
 

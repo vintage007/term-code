@@ -1,6 +1,7 @@
 import { TextInput } from '../editor/textInput.js';
 import type { EditorServices } from '../editor/services.js';
 import type { Row } from '../terminal/screen.js';
+import { ListViewport } from './list.js';
 import { Disposable, Emitter, Event } from '../../upstream/editor.js';
 import {
 	ItemActivation,
@@ -43,7 +44,7 @@ class TerminalQuickPick extends Disposable {
 	validationMessage: string | undefined;
 	itemActivation = ItemActivation.FIRST;
 	selectedItems: readonly IQuickPickItem[] = [];
-	scrollTop = 0;
+	readonly viewport = new ListViewport();
 	readonly keyMods = NO_KEY_MODS;
 
 	private currentValue = '';
@@ -69,7 +70,7 @@ class TerminalQuickPick extends Disposable {
 	readonly onDidSettle = this.didSettle.event;
 	readonly onDidHide = this.didHideEmitter.event;
 	readonly onDispose = this.didDispose.event;
-	/** Przyciski przy pozycjach wymagają myszy, której program jeszcze nie obsługuje. */
+	/** Przycisków przy pozycjach i w nagłówku okno nie rysuje. */
 	readonly onDidTriggerItemButton = Event.None;
 	readonly onDidTriggerSeparatorButton = Event.None;
 	readonly onDidTriggerButton = Event.None;
@@ -117,7 +118,7 @@ class TerminalQuickPick extends Disposable {
 		}
 		this.allItems = items;
 		const last = this.choices.length - 1;
-		this.scrollTop = 0;
+		this.viewport.reset();
 		this.activate(this.initialIndex(last));
 		this.itemActivation = ItemActivation.FIRST;
 	}
@@ -242,6 +243,7 @@ class TerminalQuickPick extends Disposable {
 
 	private activate(index: number): void {
 		this.activeIndex = index;
+		this.viewport.follow();
 		this.didChangeActive.fire([...this.activeItems]);
 		this.quickInput.update(this);
 	}
@@ -258,6 +260,8 @@ export class QuickInput extends Disposable {
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
 	private readonly didShow = this._register(new Emitter<void>());
+	private readonly didClickItem = this._register(new Emitter<IQuickPickItem>());
+	readonly onDidClickItem = this.didClickItem.event;
 
 	constructor(private readonly services: EditorServices) {
 		super();
@@ -292,12 +296,29 @@ export class QuickInput extends Disposable {
 	}
 	async accept(): Promise<void> {
 		const pick = await this.whenResultsReady();
-		pick?.accept();
-		if (pick?.ok) {
+		if (pick) {
+			await this.acceptIn(pick);
+		}
+	}
+	/** Zatwierdza klikniętą pozycję. Nowe wyniki mogły ją właśnie usunąć z listy. */
+	async acceptItem(item: IQuickPickItem): Promise<void> {
+		const { current } = this;
+		if (current?.choices.some(choice => choice.item === item)) {
+			current.activeItems = [item];
+			await this.acceptIn(current);
+		}
+	}
+	private async acceptIn(pick: TerminalQuickPick): Promise<void> {
+		pick.accept();
+		if (pick.ok) {
 			// Okno sprawdza ścieżkę na serwerze. Następny klawisz dotyczy dopiero tego, co z tego wyniknie.
 			await this.whenIdle(pick);
 			await new Promise(resolve => setImmediate(resolve));
 		}
+	}
+	scroll(lines: number): void {
+		this.current?.viewport.scroll(lines);
+		this.didChange.fire();
 	}
 	/** Kończy się, gdy następna lista jest na ekranie i ma wyniki. */
 	async whenNextReady(): Promise<void> {
@@ -331,7 +352,7 @@ export class QuickInput extends Disposable {
 		const otherRows = views.QUICK_PICK_FRAME_ROWS + titleRows.length + (buttons ? 1 : 0) + (validationMessage ? 1 : 0);
 		this.listRows = Math.max(1, Math.min(MAX_LIST_ROWS, rows - otherRows - ROWS_LEFT_BELOW, choices.length));
 		const active = choices.findIndex(({ item }) => item === current.activeItems[0]);
-		current.scrollTop = views.scrollTopFor(active, current.scrollTop, this.listRows, choices.length);
+		const top = current.viewport.update(active, this.listRows, choices.length);
 		return {
 			x: Math.floor((columns - width) / 2),
 			rows: views.quickPick(this.services.theme, width, {
@@ -339,9 +360,10 @@ export class QuickInput extends Disposable {
 				input: input.row,
 				buttons,
 				message: validationMessage,
-				rows: choices.slice(current.scrollTop, current.scrollTop + this.listRows),
+				rows: choices.slice(top, top + this.listRows),
 				activeItem: current.activeItems[0],
 				isLoading: current.busy && !choices.length,
+				target: item => ({ click: () => this.didClickItem.fire(item) }),
 			}),
 			cursor: input.cursor === undefined ? undefined : { x: views.QUICK_PICK_INPUT_X + input.cursor, y: 1 + titleRows.length },
 		};

@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InputDecoder, type InputEvent } from '../../src/client/terminal/input.js';
 
+const showModifiers = ({ shift, alt, ctrl }: { shift: boolean; alt: boolean; ctrl: boolean }): string =>
+	[ctrl && 'ctrl+', shift && 'shift+', alt && 'alt+'].filter(Boolean).join('');
 const show = (event: InputEvent): string =>
 	event.type === 'key'
 		? [event.ctrl && 'ctrl', event.shift && 'shift', event.alt && 'alt', event.meta && 'meta', event.key].filter(Boolean).join('+')
 		: event.type === 'text' || event.type === 'paste'
 			? `${event.type}:${event.text}`
-			: event.type;
+			: event.type === 'mouse'
+				? `${showModifiers(event)}${event.button} ${event.action} ${event.x},${event.y}`
+				: event.type === 'wheel'
+					? `${showModifiers(event)}wheel ${event.deltaX},${event.deltaY} ${event.x},${event.y}`
+					: event.type;
 
 function decode(...chunks: string[]): string[] {
 	const decoder = new InputDecoder();
@@ -38,6 +44,17 @@ describe('odczyt klawiszy', () => {
 		['xterm: Ctrl+Shift+]', '\x1b[27;6;125~', ['ctrl+shift+]']],
 		['odpowiedzi terminala', '\x1b[?1u\x1b[?62;22c', ['extendedKeys', 'deviceAttributes']],
 		['obce ciągi są pomijane', '\x1b]11;rgb:1/2/3\x07\x1bP1$r0m\x1b\\a', ['text:a']],
+		['mysz: kliknięcie', '\x1b[<0;5;3M\x1b[<0;5;3m', ['left press 4,2', 'left release 4,2']],
+		['mysz: przeciąganie i daleka kolumna', '\x1b[<32;300;1M', ['left drag 299,0']],
+		[
+			'mysz: prawy i środkowy przycisk z modyfikatorami',
+			'\x1b[<6;1;1M\x1b[<25;1;1M',
+			['shift+right press 0,0', 'ctrl+alt+middle press 0,0'],
+		],
+		['mysz: kółko', '\x1b[<64;1;2M\x1b[<65;1;2M\x1b[<67;1;2M', ['wheel 0,-1 0,1', 'wheel 0,1 0,1', 'wheel 1,0 0,1']],
+		['mysz: ruch bez przycisku i przyciski dodatkowe', '\x1b[<35;4;4M\x1b[<128;4;4M', []],
+		['mysz: niepełne i błędne liczby', '\x1b[<0;5M\x1b[<;;M\x1b[<0;0;0M\x1b[<0;1:2;3Ma', ['text:a']],
+		['mysz: stary zapis nie trafia do tekstu', '\x1b[M $#\x1b[M#$#a', ['left press 3,2', 'left release 3,2', 'text:a']],
 		['wklejenie z kodami w środku', '\x1b[200~a\x1b[A\nb\x1b[201~c', ['paste:a\x1b[A\nb', 'text:c']],
 	];
 	for (const [name, input, expected] of cases) {

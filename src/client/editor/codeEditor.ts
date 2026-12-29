@@ -38,9 +38,10 @@ import {
 	type ViewRevealRangeRequestEvent,
 } from '../../upstream/editor.js';
 import type { InputEvent } from '../terminal/input.js';
-import type { Row } from '../terminal/screen.js';
+import { withTarget, type Row } from '../terminal/screen.js';
 import { TerminalEditorConfiguration } from './configuration.js';
-import { measure, renderEditor, type RenderedView } from './renderer.js';
+import { EditorMouse } from './editorMouse.js';
+import { columnAt, measure, renderEditor, type RenderedView } from './renderer.js';
 import type { EditorServices } from './services.js';
 
 let nextId = 1;
@@ -57,6 +58,8 @@ export interface EditorSettings {
 	readonly isSimpleWidget?: boolean;
 	/** Edytor, do którego należy pole. Polecenia wydane w polu szukania dotyczą szukania w tym edytorze. */
 	readonly owner?: TerminalCodeEditor;
+	/** Przenosi fokus do pola klikniętego myszą. Edytor pliku robi to sam. */
+	readonly onMousePress?: () => void;
 }
 
 /** Pasek nad treścią edytora. W VS Code odpowiada mu widżet nałożony na treść. */
@@ -82,6 +85,7 @@ export class TerminalCodeEditor extends Disposable {
 	readonly configuration: TerminalEditorConfiguration;
 	readonly background: string;
 	readonly isSimpleWidget: boolean;
+	readonly mouse: EditorMouse;
 	header: EditorHeader | undefined;
 
 	private readonly id = `term-code:${nextId++}`;
@@ -97,7 +101,7 @@ export class TerminalCodeEditor extends Disposable {
 	constructor(
 		readonly model: TextModel,
 		readonly services: EditorServices,
-		{ background = 'editor.background', options, isSimpleWidget = false, owner }: EditorSettings = {},
+		{ background = 'editor.background', options, isSimpleWidget = false, owner, onMousePress }: EditorSettings = {},
 	) {
 		super();
 		this.background = background;
@@ -149,6 +153,11 @@ export class TerminalCodeEditor extends Disposable {
 		);
 		this.viewModel.addViewEventHandler(events);
 		this._register(toDisposable(() => this.viewModel.removeViewEventHandler(events)));
+		this.mouse = new EditorMouse(this, onMousePress ?? (() => this.focus()));
+	}
+
+	get isDisposed(): boolean {
+		return this._store.isDisposed;
 	}
 
 	/** Ten sam obiekt widziany przez polecenia VS Code. */
@@ -176,13 +185,30 @@ export class TerminalCodeEditor extends Disposable {
 
 	/** `focused` oznacza, że klawisze trafiają do edytora albo jego okna szukania. */
 	render(focused: boolean): RenderedView {
-		const view = renderEditor(this, this.services.theme, focused && this.focusedInput === this);
+		const view = renderEditor(this, this.services.theme, focused && this.focusedInput === this),
+			content = view.rows.map(row => withTarget(row, this.mouse));
 		if (!this.header?.height) {
-			return view;
+			return { ...view, rows: content };
 		}
 		const header = this.header.render(this.width, focused),
-			rows: Row[] = [...header.rows, ...view.rows];
+			rows: Row[] = [...header.rows, ...content];
 		return { rows, cursor: header.cursor ?? (view.cursor && { x: view.cursor.x, y: view.cursor.y + header.rows.length }) };
+	}
+
+	/** Przewija treść bez ruszania kursora. */
+	scroll(lines: number, columns = 0): void {
+		const { viewLayout } = this.viewModel;
+		if (columns) {
+			// VS Code ogranicza przewijanie do najdłuższej linii, a tę zna dopiero po narysowaniu.
+			const first = Math.floor(viewLayout.getCurrentScrollTop()) + 1,
+				last = Math.min(this.viewModel.getLineCount(), first + this.getOption(EditorOption.layoutInfo).height - 1);
+			for (let line = first; line <= last; line++) {
+				const width =
+					this.cellOffset(line, this.viewModel.getLineMaxColumn(line)) + this.getOption(EditorOption.revealHorizontalRightPadding);
+				viewLayout.setMaxLineWidth(Math.max(viewLayout.getScrollWidth(), width));
+			}
+		}
+		viewLayout.deltaScrollNow(columns, lines);
 	}
 
 	updateContextKeys(focused: boolean): void {
@@ -437,6 +463,10 @@ export class TerminalCodeEditor extends Disposable {
 	/** Położenie kolumny w komórkach od początku linii. */
 	cellOffset(viewLine: number, column: number): number {
 		return measure(this.viewModel.getLineContent(viewLine).slice(0, column - 1), this.model.getOptions().tabSize);
+	}
+	/** Kolumna w miejscu komórki, liczonej od początku linii. */
+	columnAt(viewLine: number, cell: number): number {
+		return columnAt(this.viewModel.getLineContent(viewLine), cell, this.model.getOptions().tabSize);
 	}
 }
 

@@ -7,6 +7,9 @@ import 'vs/editor/contrib/linesOperations/browser/linesOperations.js';
 import 'vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import 'vs/editor/contrib/wordPartOperations/browser/wordPartOperations.js';
 
+export { NavigationCommandRevealType } from 'vs/editor/browser/coreCommands.js';
+/** Co zrobi kliknięcie i przeciągnięcie. Moduł nie używa DOM; położenie wskaźnika podaje `EditorMouse`. */
+export { ViewController } from 'vs/editor/browser/view/viewController.js';
 export { CommonFindController, FindStartFocusAction, getSelectionSearchString } from 'vs/editor/contrib/find/browser/findController.js';
 export { MenuId, MenuRegistry } from 'vs/platform/actions/common/actions.js';
 export { MenuService } from 'vs/platform/actions/common/menuService.js';

@@ -16,10 +16,11 @@ import type { RenderedView } from '../editor/renderer.js';
 import type { EditorServices } from '../editor/services.js';
 import { TextInput } from '../editor/textInput.js';
 import type { InputEvent } from '../terminal/input.js';
-import { fit, type Row, type Span } from '../terminal/screen.js';
+import type { MouseTarget } from '../terminal/mouse.js';
+import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
 import { sanitize } from '../terminal/text.js';
-import type { ListView } from '../workbench/list.js';
-import { scrollTopFor, wrap } from '../workbench/views.js';
+import { ListViewport, type ListView } from '../workbench/list.js';
+import { wrap } from '../workbench/views.js';
 import { replaceOnDisk } from './diskReplace.js';
 import { SearchHighlights } from './highlights.js';
 import * as messages from './messages.js';
@@ -60,6 +61,10 @@ export interface SearchViewHost extends TextSearchHost {
 	save(document: TextDocument): Promise<boolean>;
 	ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined>;
 	reportError(message: string): void;
+	/** Przenosi fokus na pasek boczny, bo kliknięto w ten widok. */
+	focus(): void;
+	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
+	navigate<T>(action: Promise<T>): Promise<T>;
 }
 
 /** Widok „Search” na pasku bocznym. Odpowiada `searchView.ts` z VS Code bez drzewa katalogów, edytora wyników i AI. */
@@ -81,7 +86,7 @@ export class SearchView extends Disposable implements ListView {
 	private areDetailsVisible = false;
 	private isVisible = false;
 	private listRows = 1;
-	private scrollTop = 0;
+	private readonly viewport = new ListViewport();
 
 	private results: SearchResults | undefined;
 	/** Szukanie albo zamiana w toku. */
@@ -108,6 +113,7 @@ export class SearchView extends Disposable implements ListView {
 			const input = this.inputs[field];
 			this._register(input.onDidChange(() => (field === 'replace' ? this.updateReplacement() : this.searchSoon())));
 			this._register(input.editor.onDidChange(() => this.didChange.fire()));
+			this._register(input.onWillFocus(() => this.focusClicked(field)));
 		}
 		this.highlights = this._register(new SearchHighlights(() => host.documents()));
 		this._register(host.onDidOpenDocument(document => this.track(document)));
@@ -197,6 +203,16 @@ export class SearchView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
+	/** Kliknięcie samo ustawia kursor w polu, więc nie zaznacza jego treści. */
+	private focusClicked(stop: Stop): void {
+		this.host.focus();
+		this.stop = stop;
+		this.didChange.fire();
+	}
+	private buttonTarget(stop: Stop): MouseTarget {
+		return { press: () => this.focusClicked(stop), click: () => this.press(stop) };
+	}
+
 	/** Fokus nie może zostać na czymś, czego już nie widać. */
 	private keepFocusVisible(): void {
 		if (!this.stops.includes(this.stop)) {
@@ -282,6 +298,10 @@ export class SearchView extends Disposable implements ListView {
 	move(delta: number): void {
 		this.changeList(results => results.move(delta));
 	}
+	scroll(lines: number): void {
+		this.viewport.scroll(lines);
+		this.didChange.fire();
+	}
 	collapseOrFocusParent(): void {
 		this.changeList(results => results.collapseOrFocusParent());
 	}
@@ -325,9 +345,25 @@ export class SearchView extends Disposable implements ListView {
 	private changeList(change: (results: SearchResults) => unknown): void {
 		if (this.results) {
 			change(this.results);
+			this.viewport.follow();
 			this.updateHighlights();
 			this.didChange.fire();
 		}
+	}
+
+	/** Jak w VS Code: kliknięcie pokazuje trafienie, a podwójne przenosi do niego fokus. Plik zwija się i rozwija. */
+	private itemTarget(item: ResultItem): MouseTarget {
+		return {
+			press: () => {
+				this.changeList(results => results.focus(item));
+				this.focusClicked('results');
+			},
+			click: ({ clicks }) => {
+				const isOpening = clicks > 1 && item instanceof Match,
+					action = isOpening ? this.openItem(item, true) : this.toggleOrPreviewFocused();
+				void this.host.navigate(action).catch(error => this.host.reportError(error.message));
+			},
+		};
 	}
 	//#endregion
 
@@ -428,7 +464,7 @@ export class SearchView extends Disposable implements ListView {
 
 	private show(results: SearchResults | undefined): void {
 		this.results = results;
-		this.scrollTop = 0;
+		this.viewport.reset();
 		this.updateReplacement();
 		this.updateHighlights();
 		this.keepFocusVisible();
@@ -618,6 +654,7 @@ export class SearchView extends Disposable implements ListView {
 					fg: theme.color(isOn ? 'inputOption.activeForeground' : FOREGROUND, BACKGROUND),
 					bg: isOn ? theme.color('inputOption.activeBackground', BACKGROUND) : bg,
 					selected: isOn,
+					target: this.buttonTarget('toggleDetails'),
 				},
 			],
 			cursor: hasFocus && this.stop === 'toggleDetails' ? width - 2 : undefined,
@@ -636,11 +673,20 @@ export class SearchView extends Disposable implements ListView {
 				label: LABELS[button],
 				isOn: button !== 'replaceAll' && this.toggles[button],
 				hasFocus: hasFocus && this.stop === button,
+				target: this.buttonTarget(button),
 			})),
 		});
 		const isChevronFocused = hasFocus && field === 'find' && this.stop === 'toggleReplace';
 		return {
-			row: [{ text: chevron, fg: theme.color(FOREGROUND), bg: theme.color(BACKGROUND) }, ...row],
+			row: [
+				{
+					text: chevron,
+					fg: theme.color(FOREGROUND),
+					bg: theme.color(BACKGROUND),
+					...(field === 'find' ? { target: this.buttonTarget('toggleReplace') } : {}),
+				},
+				...row,
+			],
 			cursor: isChevronFocused ? 0 : cursor === undefined ? undefined : cursor + 1,
 		};
 	}
@@ -666,21 +712,22 @@ export class SearchView extends Disposable implements ListView {
 			bg = theme.color(BACKGROUND),
 			items = this.results?.items ?? [],
 			focused = this.results?.focused;
-		this.scrollTop = scrollTopFor(focused ? items.indexOf(focused) : -1, this.scrollTop, this.listRows, items.length);
+		const top = this.viewport.update(focused ? items.indexOf(focused) : -1, this.listRows, items.length);
 		const root = this.host.folder()?.path.replace(/\/?$/, '/');
 		return Array.from({ length: this.listRows }, (_, y) => {
-			const item = items[this.scrollTop + y];
+			const item = items[top + y];
 			if (!item) {
 				return fit([], width, bg);
 			}
 			const { path } = (item instanceof Match ? item.file : item).resource,
 				directory = path.slice(0, path.lastIndexOf('/'));
-			return resultRow(theme, width, item, {
+			const row = resultRow(theme, width, item, {
 				isFocused: item === focused,
 				hasListFocus: hasFocus && this.stop === 'results',
 				directory: root && `${directory}/`.startsWith(root) ? directory.slice(root.length) : directory || '/',
 				showsReplacement: this.isReplaceVisible && this.inputs.replace.value !== '',
 			});
+			return withTarget(row, this.itemTarget(item));
 		});
 	}
 	//#endregion

@@ -3,7 +3,9 @@ import { InMemoryStorageService, type ContextKeyService } from '../../upstream/e
 import type { ICommandService } from '../../upstream/quickInput.js';
 import type { IKeybindingService } from '../../upstream/keybindings.js';
 import type { KeyEvent } from '../terminal/input.js';
-import type { MenuEntry } from './renderer.js';
+import type { MouseTarget, Point } from '../terminal/mouse.js';
+import { ListViewport } from '../workbench/list.js';
+import { TITLE_BAR_ROWS, type MenuEntry, type MenuState } from './renderer.js';
 
 export interface MenuBarHost {
 	readonly contextKeys: ContextKeyService;
@@ -16,12 +18,20 @@ export interface MenuBarHost {
 
 const MNEMONIC_MARK = '&&';
 
-/** Pasek z menu „File”. Pozycje, ich kolejność i dostępność podaje rejestr menu z VS Code. */
-export class MenuBar {
+/** Menu „File” na pasku wisi tuż pod nim. */
+const MENU_BAR_ORIGIN: Point = { x: 0, y: TITLE_BAR_ROWS };
+
+/**
+ * Otwarte menu: „File” z paska albo menu pod prawym przyciskiem myszy. Pozycje, ich kolejność i dostępność podaje rejestr
+ * menu z VS Code.
+ */
+export class MenuBar implements MenuState {
 	private readonly menus: MenuService;
 	private items: readonly MenuEntry[] | undefined;
 	private focusedIndex = 0;
-	scrollTop = 0;
+	readonly viewport = new ListViewport();
+	/** Tu ma być lewy górny róg menu, o ile się tam zmieści. */
+	origin = MENU_BAR_ORIGIN;
 
 	constructor(private readonly host: MenuBarHost) {
 		this.menus = new MenuService(host.commands, host.keybindings, new InMemoryStorageService());
@@ -38,9 +48,14 @@ export class MenuBar {
 		return this.items?.[this.focusedIndex];
 	}
 
+	get isFileMenuOpen(): boolean {
+		return this.isOpen && this.origin === MENU_BAR_ORIGIN;
+	}
+
 	/** Dostępność pozycji zależy od miejsca, w którym był fokus. */
-	open(): void {
-		const groups = this.menus.getMenuActions(MenuId.MenubarFileMenu, this.host.contextKeys);
+	open(menu = MenuId.MenubarFileMenu, origin = MENU_BAR_ORIGIN): void {
+		const groups = this.menus.getMenuActions(menu, this.host.contextKeys);
+		this.origin = origin;
 		this.items = groups.flatMap(([, actions], group) =>
 			actions.map((action, i) => ({
 				id: action.id,
@@ -50,13 +65,31 @@ export class MenuBar {
 				startsGroup: group > 0 && i === 0,
 			})),
 		);
-		this.scrollTop = 0;
+		this.viewport.reset();
 		this.focusedIndex = -1;
 		this.move(1);
 	}
 	close(): void {
 		this.items = undefined;
 	}
+
+	/** Uruchamia dopiero puszczenie przycisku. Po „Exit” trafiłoby ono już do powłoki użytkownika. */
+	readonly target = (entry: MenuEntry): MouseTarget => {
+		const focus = (): void => {
+			if (entry.isEnabled) {
+				this.focusIndex(this.entries.indexOf(entry));
+			}
+		};
+		return {
+			press: focus,
+			click: () => {
+				if (entry.isEnabled) {
+					focus();
+					this.runFocused();
+				}
+			},
+		};
+	};
 
 	/** Gdy menu jest otwarte, wszystkie klawisze należą do niego. */
 	handleKey({ key, alt, ctrl }: KeyEvent): void {
@@ -85,7 +118,7 @@ export class MenuBar {
 			return;
 		}
 		const next = matching.find(entry => this.entries.indexOf(entry) > this.focusedIndex) ?? matching[0]!;
-		this.focusedIndex = this.entries.indexOf(next);
+		this.focusIndex(this.entries.indexOf(next));
 		if (matching.length === 1) {
 			this.runFocused();
 		}
@@ -97,10 +130,15 @@ export class MenuBar {
 		for (let i = 1; i <= count; i++) {
 			const index = (this.focusedIndex + delta * i + count * 2) % count;
 			if (this.entries[index]!.isEnabled) {
-				this.focusedIndex = index;
+				this.focusIndex(index);
 				return;
 			}
 		}
+	}
+
+	private focusIndex(index: number): void {
+		this.focusedIndex = index;
+		this.viewport.follow();
 	}
 
 	private runFocused(): void {

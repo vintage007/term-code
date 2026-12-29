@@ -1,18 +1,22 @@
 import type { ReadStream, WriteStream } from 'node:tty';
 import { detectColorMode } from './color.js';
 import { InputDecoder, type InputEvent } from './input.js';
+import { ClickCounter } from './mouse.js';
 import { Screen } from './screen.js';
 
 /** Tyle czekamy, zanim uznamy samotny znak ESC za klawisz Escape. */
 const ESCAPE_TIMEOUT_MS = 50;
 
-const ENTER = '\x1b[?1049h\x1b[2J\x1b[?2004h\x1b[5 q';
+/** Przyciski, ruch z wciśniętym przyciskiem i zapis bez limitu kolumn. Sam ruch myszy obciążałby tylko łącze SSH. */
+const MOUSE_ON = '\x1b[?1000h\x1b[?1002h\x1b[?1006h',
+	MOUSE_OFF = '\x1b[?1006l\x1b[?1002l\x1b[?1000l';
+const ENTER = `\x1b[?1049h\x1b[2J\x1b[?2004h\x1b[5 q${MOUSE_ON}`;
 const ASK_FOR_EXTENDED_KEYS = '\x1b[?u\x1b[c';
 const KITTY_KEYS_ON = '\x1b[>1u',
 	KITTY_KEYS_OFF = '\x1b[<u';
 const XTERM_KEYS_ON = '\x1b[>4;2m',
 	XTERM_KEYS_OFF = '\x1b[>4m';
-const LEAVE = '\x1b[?2004l\x1b[0 q\x1b[0m\x1b[?25h\x1b[?1049l';
+const LEAVE = `${MOUSE_OFF}\x1b[?2004l\x1b[0 q\x1b[0m\x1b[?25h\x1b[?1049l`;
 
 const CONSOLE_METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const;
 
@@ -28,7 +32,7 @@ function muteConsole(): () => void {
 	return () => Object.assign(console, original);
 }
 
-/** Terminal użytkownika: tryb pełnoekranowy, klawisze i rysowanie. `restore` zawsze przywraca stan sprzed startu. */
+/** Terminal użytkownika: tryb pełnoekranowy, klawisze, mysz i rysowanie. `restore` zawsze przywraca stan sprzed startu. */
 export class Terminal {
 	readonly screen: Screen;
 	onInput: (events: InputEvent[]) => void = () => undefined;
@@ -37,6 +41,7 @@ export class Terminal {
 	onLost: () => void = () => undefined;
 
 	private readonly decoder = new InputDecoder();
+	private readonly clickCounter = new ClickCounter();
 	private escapeTimer: NodeJS.Timeout | undefined;
 	private escapeFlush: NodeJS.Immediate | undefined;
 	private leaveKeys = '';
@@ -125,7 +130,7 @@ export class Terminal {
 			}
 		}
 		if (events.length) {
-			this.onInput(events);
+			this.onInput(events.map(event => (event.type === 'mouse' ? this.clickCounter.count(event) : event)));
 		}
 	}
 

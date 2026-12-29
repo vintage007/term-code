@@ -14,6 +14,7 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+Shift+J` poza wyszukiwaniem | brak | kolejny terminal | leży obok `Ctrl+J`; ``Ctrl+Shift+` `` też działa |
 | `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a zaznaczania wystąpień jeszcze nie ma |
 | `Ctrl+Shift+W` w terminalu | zamyka okno programu | kończy powłokę i zamyka jej kartę | życzenie autora; `Ctrl+W` w powłoce usuwa słowo |
+| `Ctrl+C` w terminalu z zaznaczonym tekstem | na Linuksie przerywa program, na Windows kopiuje | kopiuje i usuwa zaznaczenie; następny przerywa program | klasyczny terminal nie odróżnia `Ctrl+Shift+C` od `Ctrl+C` |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
 | `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
@@ -44,7 +45,12 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Obszar | term-code | Powód |
 |---|---|---|
 | Uruchomienie bez ścieżki | otwiera bieżący katalog | w terminalu katalog roboczy jest już wybrany |
-| Menu | tylko „File”, z dodanymi „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma pod prawym przyciskiem myszy |
+| Menu | tylko „File”, z dodanymi „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
+| Menu pod prawym przyciskiem | w eksploratorze, edytorze i terminalu, z pozycjami, które program już obsługuje | pozostałe miejsca jeszcze niezrobione |
+| Mysz: wskazywanie bez klikania | nic nie podświetla i nie pokazuje dymków | każdy ruch myszy obciążałby łącze SSH |
+| Mysz: przeciąganie | tylko zaznacza tekst; nie przenosi tekstu, plików ani kart i nie zmienia rozmiaru paneli | jeszcze niezrobione |
+| Mysz: kliknięcie pliku w eksploratorze | otwiera go na stałej karcie | nie ma jeszcze kart podglądu, które VS Code zastępuje następnym plikiem |
+| Mysz: kliknięcie znaku w edytorze | kursor staje przed tym znakiem | terminal podaje komórkę, a nie jej połowę |
 | „Open Recent”, praca z kilkoma katalogami naraz i „Auto Save” w menu | brak | jeszcze niezrobione |
 | Okna „Open” i „Save As” | ścieżka w polu, a pod nią lista | to okno VS Code do pracy zdalnej; systemowe wymaga środowiska graficznego |
 | Katalog, od którego zaczyna okno „Open” | nadrzędny wobec otwartego | tam zwykle leżą inne repozytoria; VS Code zaczyna od ostatniego pliku, ale pliki z projektu szybciej otwiera `Ctrl+P` |
@@ -52,13 +58,14 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Usuwanie katalogu | od razu, w miejscu | VS Code przenosi go do `/tmp` i kasuje w tle: na wspólnym serwerze treść byłaby tam widoczna, a po zakończeniu programu zostałaby na dysku |
 | Zmiana katalogu | terminale działają dalej, a nowe startują w nowym katalogu | zamknięcie przerwałoby uruchomione w nich programy |
 | Zmiana nazwy otwartego pliku | zachowuje niezapisane zmiany, ale czyści historię cofania | VS Code łączy tę historię z położeniem pliku |
-| Wpisywanie nazwy w eksploratorze | przejście w inne miejsce rezygnuje ze zmiany | VS Code zatwierdza wtedy nazwę, a bez myszy łatwo wyjść z pola przypadkiem |
-| `↑` z pierwszej pozycji eksploratora | zaznacza cały katalog | w VS Code robi to kliknięcie pustego miejsca |
+| Wpisywanie nazwy w eksploratorze | przejście w inne miejsce rezygnuje ze zmiany | VS Code zatwierdza wtedy nazwę, a skrótem klawiszowym łatwo wyjść z pola przypadkiem |
+| `↑` z pierwszej pozycji eksploratora | zaznacza cały katalog, tak jak kliknięcie pustego miejsca | w VS Code działa tylko kliknięcie |
 | Karta pliku bez nazwy | zawsze „Untitled-1” | VS Code pokazuje na niej początek treści; jeszcze niezrobione |
 | Schowek | `Ctrl+V` wkleja tekst skopiowany w programie; tekst z komputera wkleja skrót terminala | program nie odczytuje schowka użytkownika |
 | Okno szukania | zajmuje wiersz nad treścią, zamiast ją przykrywać | w wąskim terminalu zasłaniałoby trafienia |
 | Pole szukania | jeden wiersz, bez historii pod strzałkami | jeszcze niezrobione; nowy wiersz znajdzie `\n` w wyrażeniu regularnym |
-| Terminal | karty terminali są w nagłówku panelu; bez podziału na okna, zaznaczania, linków i integracji z powłoką | zaznaczanie dojdzie razem z myszą; do tego czasu działa zaznaczanie w Twoim terminalu |
+| Terminal | karty terminali są w nagłówku panelu; bez podziału na okna, linków i integracji z powłoką | jeszcze niezrobione |
+| Zaznaczanie w terminalu | obejmuje też komórkę pod wskaźnikiem | bez tego nie dałoby się zaznaczyć ostatniej kolumny |
 | Powłoka w terminalu | nie widzi zmiennych Twojego terminala, np. `TMUX` | działa w innym terminalu, więc programy dostałyby błędne informacje |
 | Koniec programu | kończy też powłoki i to, co w nich działa; zadania w tle (`&`) zależą od powłoki, jak przy zamknięciu każdego terminala | serwer kończy się razem z klientem |
 | Szukanie w projekcie | wyniki jako lista plików, bez drzewa katalogów, edytora wyników i szukania tylko w otwartych plikach | jeszcze niezrobione |
@@ -70,7 +77,7 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Czas szukania w projekcie | najwyżej 5 minut; potem wyniki są niepełne i program to mówi | katalogiem może być nawet `/` |
 | Szybkie otwieranie | tylko pliki, bez symboli (`@`, `#`) i samego `:` | symbole wymagają rozszerzeń językowych, czyli kolejnego etapu |
 | Bardzo duże katalogi | szybkie otwieranie przeszukuje do 300 tys. plików i mówi, gdy lista jest niepełna; pełna ścieżka działa zawsze | lista jest w pamięci serwera, a katalogiem może być nawet `/` |
-| Edytor skrótów: działania | lista pod spacją zamiast menu pod prawym przyciskiem | program nie obsługuje jeszcze myszy |
+| Edytor skrótów: działania | spacja i prawy przycisk otwierają tę samą listę zamiast menu | jedno miejsce dla klawiatury i myszy |
 | Edytor skrótów: `↓`, `↑` i `Enter` w polu szukania | przechodzą na listę i z powrotem | `Ctrl+↓` przechwytuje macOS |
 | Edytor skrótów: warunek „when” | osobne pole, bez podpowiadania nazw | podpowiedzi czekają na kolejny etap |
 | Edytor skrótów: okno nagrywania | wymienia nazwy poleceń z tym samym skrótem, a nie tylko ich liczbę | liczby nie da się kliknąć, żeby je zobaczyć |

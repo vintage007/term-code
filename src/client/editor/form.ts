@@ -1,5 +1,6 @@
 /** Wspólne części okien złożonych z pól tekstowych i przycisków: szukania w pliku i w projekcie. */
 import type { InputEvent } from '../terminal/input.js';
+import type { MouseTarget } from '../terminal/mouse.js';
 import type { Row, Span } from '../terminal/screen.js';
 import { cellWidth } from '../terminal/text.js';
 import type { Theme } from '../theme.js';
@@ -11,6 +12,7 @@ export interface FormButton {
 	readonly label: string;
 	readonly isOn: boolean;
 	readonly hasFocus: boolean;
+	readonly target: MouseTarget;
 }
 
 export interface FormRow {
@@ -42,7 +44,7 @@ export function formRow(
 	const row: Span[] = [...field.row];
 	let x = inputWidth,
 		{ cursor } = field;
-	for (const { label, isOn, hasFocus } of buttons) {
+	for (const { label, isOn, hasFocus, target } of buttons) {
 		row.push(
 			{ text: ' ', fg: bg, bg },
 			{
@@ -50,6 +52,7 @@ export function formRow(
 				fg: theme.color(isOn ? 'inputOption.activeForeground' : foreground, background),
 				bg: isOn ? theme.color('inputOption.activeBackground', background) : bg,
 				selected: isOn,
+				target,
 			},
 		);
 		if (hasFocus) {

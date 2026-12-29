@@ -17,6 +17,7 @@ import {
 } from '../../upstream/keybindings.js';
 import { QuickPickFocus } from '../../upstream/quickInput.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
+import { registerContextMenus } from '../menu/contextMenus.js';
 import { registerFileMenu } from '../menu/fileMenu.js';
 import type { Workbench } from './workbench.js';
 
@@ -25,6 +26,7 @@ export const COMMAND_PALETTE_PREFIX = '>';
 const inExplorer = ContextKeyExpr.has('filesExplorerFocus'),
 	inList = ContextKeyExpr.has('listFocus'),
 	inTerminal = ContextKeyExpr.has('terminalFocus'),
+	inTerminalSelection = ContextKeyExpr.and(inTerminal, ContextKeyExpr.has('terminalTextSelected')),
 	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
 	inTextInput = EditorContextKeys.textInputFocus,
 	inQuickInput = ContextKeyExpr.has('inQuickOpen'),
@@ -196,6 +198,26 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyV],
 		inTerminal,
 	],
+	[
+		'workbench.action.terminal.copySelection',
+		'Terminal: Copy Selection',
+		w => w.copyTerminalSelection(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyC],
+		inTerminalSelection,
+	],
+	// W VS Code to skrót z Windows. Klasyczny terminal nie odróżnia `Ctrl+Shift+C`, a bez zaznaczenia `Ctrl+C` ma powłoka.
+	[
+		'workbench.action.terminal.copyAndClearSelection',
+		'Terminal: Copy and Clear Selection',
+		w => {
+			w.copyTerminalSelection();
+			w.panel.clearSelection();
+		},
+		[KeyMod.CtrlCmd | KeyCode.KeyC],
+		inTerminalSelection,
+	],
+	['workbench.action.terminal.clearSelection', undefined, w => w.panel.clearSelection(), [KeyCode.Escape], inTerminalSelection],
+	['workbench.action.terminal.selectAll', 'Terminal: Select All', w => w.panel.selectAll()],
 	[
 		'workbench.action.terminal.scrollDownPage',
 		undefined,
@@ -453,6 +475,7 @@ export const COMMANDS_SKIPPING_SHELL: ReadonlySet<string> = new Set([...DEFAULT_
 
 export function registerWorkbenchCommands(workbench: Workbench): void {
 	registerFileMenu();
+	registerContextMenus();
 	for (const [id, title, run, keys = [], when] of COMMANDS) {
 		CommandsRegistry.registerCommand(id, () => run(workbench));
 		if (title) {
