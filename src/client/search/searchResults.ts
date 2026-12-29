@@ -283,7 +283,10 @@ export class SearchResults {
 		}
 	}
 
-	/** Gdy wybrany wiersz znika, wybrany staje się następny tego samego rodzaju, a gdy go nie ma, ostatni. */
+	/**
+	 * Gdy wybrany wiersz znika, wybrany staje się następny tego samego rodzaju, a gdy go nie ma, ostatni. Odświeżenie
+	 * pliku tworzy nowe trafienia, więc w tym samym pliku następne wyznacza położenie, a nie obiekt.
+	 */
 	private keepingFocus(change: () => void): void {
 		const before = this.items,
 			previous = this.focusedItem,
@@ -298,8 +301,15 @@ export class SearchResults {
 			id = previous instanceof Match ? previous.id() : undefined;
 		this.focusedItem =
 			items.find(item => item === previous || (id !== undefined && item instanceof Match && item.id() === id)) ??
+			(previous instanceof Match ? nextInFile(previous, known) : undefined) ??
 			before.slice(index + 1).find(item => known.has(item) && item instanceof Match === previous instanceof Match) ??
 			items.findLast(item => item instanceof Match === previous instanceof Match) ??
 			items[0];
 	}
+}
+
+/** Pierwsze widoczne trafienie w tym samym pliku, nie wcześniejsze niż podane. */
+function nextInFile(previous: Match, visible: ReadonlySet<ResultItem>): Match | undefined {
+	const start = previous.range().getStartPosition();
+	return previous.file.matches.find(match => visible.has(match) && start.isBeforeOrEqual(match.range().getStartPosition()));
 }
