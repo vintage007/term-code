@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -34,6 +34,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
 | `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
+| `Ctrl+K Ctrl+S` | skróty klawiszowe: zmień, dodaj kolejny do tego samego polecenia, przywróć domyślny |
 | `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
 | `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
@@ -68,7 +69,7 @@ Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. 
 - Program nie zbiera telemetrii i nie łączy się z siecią.
 - Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
 - Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
-- Dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Inny katalog ustawia `TERM_CODE_DATA_DIR`.
+- Własne skróty (`User/keybindings.json`), dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Program nie czyta ustawień zainstalowanego VS Code. Inny katalog ustawia `TERM_CODE_DATA_DIR`.
 
 ## Rozwój
 

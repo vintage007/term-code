@@ -4,6 +4,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 - **Gwiazdka \*** oznacza skrót, który działa tylko w terminalu z rozszerzonymi klawiszami, np. iTerm2, kitty, Ghostty, WezTerm lub foot. W Terminal.app go nie ma, a w `tmux` trzeba [włączyć tę obsługę](differences.md#kiedy-działa-ctrlshift).
 - Każde polecenie z nazwą znajdziesz też w palecie (`F1`). Paleta pokazuje jego skrót.
+- Każdy skrót można zmienić, a do polecenia dodać kolejny: [Własne skróty](#własne-skróty). Tabele poniżej opisują skróty domyślne.
 
 ## Klawiatura Apple
 
@@ -17,6 +18,36 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 - **`Option` wpisuje znaki**, np. `Option+C` daje „ć”. Żeby działały skróty z `Alt`, ustaw w iTerm2: Settings → Profiles → Keys → Left Option key → `Esc+`. Polskie znaki wpiszesz wtedy prawym `Option`.
 - **`Ctrl` ze strzałkami** domyślnie przechwytuje macOS (Mission Control). Wyłączysz to w Ustawieniach systemowych → Klawiatura → Skróty klawiszowe → Mission Control.
+
+## Własne skróty
+
+`Ctrl+K Ctrl+S` albo `F1` i „Open Keyboard Shortcuts” otwiera listę wszystkich poleceń i skrótów. Zmiana działa od razu.
+
+1. Wpisz nazwę polecenia, np. `delete line`, i przejdź na listę: `Enter` albo `↓`.
+2. Wybierz wiersz i naciśnij:
+   - `Enter`, żeby **zmienić** skrót albo nadać pierwszy,
+   - `Ctrl+K Ctrl+A`, żeby **dodać kolejny** i zostawić dotychczasowe.
+3. Naciśnij nowy skrót, najwyżej dwuczęściowy, np. `Ctrl+K` i `U`. Okno pokaże polecenia, które już go mają. `Enter` zapisuje, `Escape` czyści, a naciśnięty drugi raz rezygnuje.
+
+| Skrót | Działanie |
+|---|---|
+| `Ctrl+K Ctrl+S` | otwórz listę skrótów |
+| `Spacja` na liście | wszystkie działania, także te bez skrótu, np. „Reset Keybinding” (przywróć domyślne) i „Show Same Keybindings” (kto jeszcze ma ten skrót) |
+| `Enter` na liście | zmień skrót |
+| `Ctrl+K Ctrl+A` | dodaj kolejny skrót do tego samego polecenia |
+| `Delete`, `Backspace` | usuń skrót |
+| `Ctrl+K Ctrl+E` | zmień warunek „when”, czyli miejsce, w którym skrót działa |
+| `Ctrl+C` | kopiuj wpis w formacie `keybindings.json` |
+| `Ctrl+F`, `↑` z pierwszego wiersza | wróć do pola szukania |
+| `Alt+K` w polu albo przycisk `Record` | szukaj po naciśniętym skrócie zamiast po nazwie; `Escape` kończy |
+| `Alt+P` albo przycisk `Sort` | układaj według pierwszeństwa |
+
+W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudzysłowie dokładnie ten skrót.
+
+- **Plik:** skróty są w `~/.term-code/User/keybindings.json`, w formacie VS Code. Otwiera go `F1` i „Open Keyboard Shortcuts (JSON)”. Możesz skopiować tu własny plik z VS Code; skróty z `cmd` zwykle nie zadziałają, bo terminal nie przekazuje tego klawisza.
+- **Okno nagrywania pokazuje to, co przysłał terminal.** Jeśli po `Ctrl+Shift+L` widzisz `ctrl+l`, Twój terminal ich nie rozróżnia. Wybierz inny skrót albo zobacz [kiedy działa `Ctrl+Shift`](differences.md#kiedy-działa-ctrlshift).
+- **W terminalu** pojedynczy skrót działa tylko dla poleceń z listy VS Code, np. palety; pozostałe klawisze dostaje powłoka. Skrót dwuczęściowy działa zawsze.
+- **Samego `Enter` i `Escape`** nie da się nagrać, bo sterują oknem; wpisz je w pliku jako `enter` i `escape`. `Tab` w oknach szukania jest stały.
 
 ## Eksplorator i edytor
 
@@ -54,7 +85,7 @@ W eksploratorze:
 
 Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, a „Terminal: Clear” czyści treść.
 
-Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejścia), `Ctrl+W` (usuń słowo) czy `Ctrl+R`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`.
+Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejścia), `Ctrl+W` (usuń słowo) czy `Ctrl+R`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`. Skrót zaczęty od `Ctrl+K` trafia do programu w całości.
 
 ## Pliki i karty
 

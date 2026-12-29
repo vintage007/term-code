@@ -3,6 +3,7 @@
  * rozszerzeniami. Tu są tylko usługi, których używa term-code; kolejne kanały dochodzą razem z funkcjami.
  */
 import * as path from 'node:path';
+import { userDirectory } from '../shared/userData.js';
 import { RECOVERY_CHANNEL, SEARCH_CHANNEL, TERMINAL_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
 import {
 	Emitter,
@@ -85,7 +86,7 @@ export async function setupServerServices(
 	);
 
 	const recovery = new RecoveryStore(path.join(dataDirectory, 'recovery'));
-	files = new RecoverableFileSystemProvider(log, recovery);
+	files = new RecoverableFileSystemProvider(log, recovery, userDirectory(dataDirectory));
 	const socketServer = new SocketServer<RemoteAgentConnectionContext>();
 	socketServer.registerChannel(REMOTE_FILE_SYSTEM_CHANNEL_NAME, disposables.add(new FileSystemChannel(files, log, environment)));
 	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));

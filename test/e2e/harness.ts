@@ -86,6 +86,9 @@ interface AppOptions {
 	readonly knowsKittyKeys?: boolean;
 }
 
+/** Skróty użytkownika tego programu. */
+export const keybindingsFile = ({ data }: Fixture): string => path.join(data, 'User/keybindings.json');
+
 export class App {
 	/** Surowe dane wysłane do terminala. */
 	output = '';
@@ -201,10 +204,14 @@ export class App {
 export async function withApp(
 	files: Record<string, string | Buffer>,
 	run: (app: App, fixture: Fixture) => Promise<void>,
-	options: AppOptions & { target?: string } = {},
+	options: AppOptions & { target?: string; keybindings?: string } = {},
 ): Promise<void> {
-	const fixture = createFixture(files),
-		app = new App(fixture, options.target ?? '.', options);
+	const fixture = createFixture(files);
+	if (options.keybindings !== undefined) {
+		fs.mkdirSync(path.dirname(keybindingsFile(fixture)), { recursive: true, mode: 0o700 });
+		fs.writeFileSync(keybindingsFile(fixture), options.keybindings);
+	}
+	const app = new App(fixture, options.target ?? '.', options);
 	try {
 		await run(app, fixture);
 	} finally {

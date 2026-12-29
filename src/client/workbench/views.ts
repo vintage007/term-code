@@ -296,7 +296,7 @@ function quickPickRow(theme: Theme, width: number, { item, group }: QuickPickRow
 }
 
 /** Wyróżnia dopasowane znaki. Filtr znaków sterujących nie zmienia długości tekstu, więc położenia zostają poprawne. */
-function highlight(text: string, matches: readonly IMatch[] = [], style: Span, matchColor: string): Span[] {
+export function highlight(text: string, matches: readonly IMatch[] = [], style: Span, matchColor: string): Span[] {
 	const clean = sanitize(text),
 		spans: Span[] = [];
 	let offset = 0;
@@ -313,7 +313,7 @@ export function scrollTopFor(index: number, scrollTop: number, visible: number, 
 	return Math.max(0, Math.min(top, count - visible));
 }
 
-function box(theme: Theme, width: number, bg: string, content: readonly Row[]): Row[] {
+export function box(theme: Theme, width: number, bg: string, content: readonly Row[]): Row[] {
 	const fg = theme.color('editorWidget.border'),
 		edge = (left: string, right: string): Row => [{ text: left + '─'.repeat(width - 2) + right, fg, bg }];
 	return [

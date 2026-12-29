@@ -59,6 +59,16 @@ describe('serwer', () => {
 		assert.equal(mode(file('nowy.txt')), mode(file('wzor.txt')));
 	});
 
+	it('nowy plik ustawień może czytać tylko użytkownik', async () => {
+		const settings = path.join(data, 'User/keybindings.json');
+		await connection.files.writeFile(serverUri(settings), VSBuffer.fromString('[]'));
+		assert.equal(mode(settings), 0o600);
+		assert.equal(mode(path.dirname(settings)), 0o700);
+		fs.chmodSync(settings, 0o640);
+		await connection.files.writeFile(serverUri(settings), VSBuffer.fromString('[ ]'));
+		assert.equal(mode(settings), 0o640, 'późniejszy wybór użytkownika zostaje');
+	});
+
 	it('odmawia nadpisania pliku zmienionego na dysku', async () => {
 		fs.writeFileSync(file('c.txt'), 'pierwsza');
 		const { etag, mtime } = await connection.files.readFile(serverUri(file('c.txt')));
