@@ -3,13 +3,14 @@
 ## Submoduł i łatki
 - Źródła są w `lib/vscode`, przypięte do tagu stabilnego wydania, nigdy do `main`.
 - Nie edytuj plików w `lib/vscode` bezpośrednio. Konieczna zmiana to osobna, mała łatka w `patches/` z opisem: co zmienia, dlaczego i kiedy można ją usunąć.
-- Kolejność wyboru: użycie modułu bez zmian, potem konfiguracja (`product.json`), potem własna implementacja interfejsu z VS Code, a łatka na końcu.
+- Kolejność wyboru: użycie modułu bez zmian, potem konfiguracja (opis produktu w `build.mjs`), potem własna implementacja interfejsu z VS Code, potem podmiana modułu, a łatka na końcu.
+- Podmiana modułu to wpis w `overrides` w `build.mjs`: cały plik VS Code zastępuje nasz, bez zmiany submodułu. Plik ma opisywać, co zastępuje i dlaczego. Build przerywa się, gdy VS Code usunie podmieniany moduł.
 - Aktualizacja to osobny MR z gałęzi `upstream/<tag>`: nowy tag, nałożenie łatek, pełne testy, przegląd zmian w używanych modułach i licencjach.
 
 ## Czego używać
 - Bierz tylko moduły potrzebne działającej funkcji. Zanim napiszesz własną logikę edytora, skrótów, motywów, ustawień, wyszukiwania lub protokołu, poszukaj jej w `lib/vscode/src/vs`.
 - Używaj warstw `common` i `node`. Model widoku edytora (`vs/editor/common/viewModel`) nie zależy od przeglądarki.
-- Warstwy `browser` i `electron-*` oraz `vs/sessions` są domyślnie zakazane. Wyjątek, np. dla `vs/workbench/api/browser/mainThread*.ts`, wymaga sprawdzenia, że moduł z całym drzewem importów działa bez DOM.
+- Warstwy `browser` i `electron-*` oraz `vs/sessions` są domyślnie zakazane. Wyjątek wymaga sprawdzenia, że moduł z całym drzewem importów działa bez DOM. Dziś są to polecenia edytora (`src/upstream/commands.ts`), klucze kontekstu i kolorowanie TextMate.
 - Moduły VS Code nie są stabilnym API. Importuj je przez cienkie adaptery w `src/upstream/`, żeby zmiana w nowym wydaniu dotykała jednego miejsca.
 - Klient i serwer pochodzą z tego samego buildu. Serwer VS Code odrzuca klienta z innym commitem; nie obchodź tego.
 - Nie dołączaj funkcji Copilot, agentów, telemetrii ani eksperymentów Microsoftu.

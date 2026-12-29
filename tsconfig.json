@@ -1,0 +1,30 @@
+{
+	"compilerOptions": {
+		"target": "es2024",
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"lib": ["ES2024", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
+		"types": ["node"],
+		"noEmit": true,
+		"skipLibCheck": true,
+		"esModuleInterop": true,
+		"isolatedModules": false,
+		"experimentalDecorators": true,
+		"useDefineForClassFields": false,
+		"strict": true,
+		"useUnknownInCatchVariables": false,
+		"noImplicitOverride": true,
+		"noImplicitReturns": true,
+		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"paths": { "vs/*": ["./lib/vscode/src/vs/*"] }
+	},
+	"include": [
+		"src",
+		"test",
+		"lib/vscode/src/typings/base-common.d.ts",
+		"lib/vscode/src/typings/thenable.d.ts",
+		"lib/vscode/src/typings/vscode-globals-*.d.ts"
+	]
+}

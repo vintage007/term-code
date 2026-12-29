@@ -1,0 +1,74 @@
+/**
+ * Serwer term-code: serwer VS Code na gnieździe Unix. Uruchamia go klient, a koniec wejścia oznacza, że klient zniknął.
+ */
+import * as fs from 'node:fs';
+import * as http from 'node:http';
+import { Socket } from 'node:net';
+import { parseArgs } from 'node:util';
+import { SERVER_SHUTDOWN_TIMEOUT_MS } from '../shared/limits.js';
+import { createServer } from '../upstream/agentServer.js';
+import type { ServerParsedArgs } from '../upstream/server.js';
+import { whenWritesSettled } from './services.js';
+
+const { values } = parseArgs({
+	options: { 'socket-path': { type: 'string' }, 'connection-token-file': { type: 'string' }, 'data-dir': { type: 'string' } },
+});
+const socketPath = required('socket-path'),
+	tokenFile = required('connection-token-file'),
+	dataDirectory = required('data-dir');
+
+function required(name: keyof typeof values): string {
+	const value = values[name];
+	if (!value) {
+		console.error(`Brak argumentu --${name}`);
+		process.exit(2);
+	}
+	return value;
+}
+
+fs.mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+
+// Pozostałe pola to przełączniki wiersza poleceń VS Code, których nie używamy.
+const args = {
+	_: [],
+	'connection-token-file': tokenFile,
+	'server-data-dir': dataDirectory,
+	'user-data-dir': dataDirectory,
+} as unknown as ServerParsedArgs;
+const api = await createServer(socketPath, args, dataDirectory);
+
+const server = http.createServer((request, response) => void api.handleRequest(request, response));
+server.on('upgrade', (request, socket) => {
+	if (socket instanceof Socket) {
+		api.handleUpgrade(request, socket);
+	}
+});
+server.on('error', error => {
+	console.error(error.message);
+	process.exit(1);
+});
+server.listen(socketPath, () => {
+	fs.chmodSync(socketPath, 0o600);
+	process.stdout.write('READY\n');
+});
+
+let stopping = false;
+async function stop(): Promise<void> {
+	if (stopping) {
+		return;
+	}
+	stopping = true;
+	server.close();
+	await Promise.race([whenWritesSettled(), new Promise(resolve => setTimeout(resolve, SERVER_SHUTDOWN_TIMEOUT_MS))]);
+	api.dispose();
+	process.exit(0);
+}
+process.stdin
+	.on('end', () => void stop())
+	.on('error', () => void stop())
+	.resume();
+// Przy zamykaniu systemu SIGTERM dostają naraz klient i serwer. Klient musi zdążyć zachować niezapisane zmiany.
+process.on('SIGTERM', () => setTimeout(() => void stop(), SERVER_SHUTDOWN_TIMEOUT_MS));
+// Zerwane SSH wysyła SIGHUP do całej grupy. Serwer kończy dopiero, gdy klient zdąży zachować niezapisane zmiany.
+process.on('SIGHUP', () => undefined);
+process.on('SIGINT', () => undefined);

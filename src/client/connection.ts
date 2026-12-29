@@ -1,0 +1,116 @@
+import * as net from 'node:net';
+import { SERVER_START_TIMEOUT_MS } from '../shared/limits.js';
+import { RECOVERY_CHANNEL, REMOTE_AUTHORITY, type RecoveryChannelCommands } from '../shared/protocol.js';
+import {
+	connectRemoteAgentManagement,
+	DiskFileSystemProviderClient,
+	FileService,
+	makeRawSocketHeaders,
+	NodeSocket,
+	NullLogService,
+	product,
+	REMOTE_FILE_SYSTEM_CHANNEL_NAME,
+	RemoteConnectionType,
+	RemoteSocketFactoryService,
+	Schemas,
+	SignService,
+	URI,
+	WebSocketRemoteConnection,
+	type IChannel,
+	type IFileService,
+	type ISocket,
+	type ISocketFactory,
+} from '../upstream/remote.js';
+
+export interface ConnectionOptions {
+	readonly socketPath: string;
+	readonly token: string;
+	/** System plików serwera rozróżnia wielkość liter. */
+	readonly pathCaseSensitive: boolean;
+}
+
+export interface ServerConnection {
+	readonly files: IFileService;
+	recovery<K extends keyof RecoveryChannelCommands>(
+		command: K,
+		args: RecoveryChannelCommands[K]['args'],
+	): Promise<RecoveryChannelCommands[K]['result']>;
+	dispose(): void;
+}
+
+/** Adres pliku na serwerze. */
+export const serverUri = (path: string): URI => URI.from({ scheme: Schemas.vscodeRemote, authority: REMOTE_AUTHORITY, path });
+
+/** Protokół VS Code działa na dowolnym gnieździe; my używamy gniazda Unix zamiast portu TCP. */
+class UnixSocketFactory implements ISocketFactory<RemoteConnectionType.WebSocket> {
+	constructor(private readonly socketPath: string) {}
+
+	supports(): boolean {
+		return true;
+	}
+
+	connect(_target: WebSocketRemoteConnection, path: string, query: string, debugLabel: string): Promise<ISocket> {
+		return new Promise((resolve, reject) => {
+			const socket = net.createConnection({ path: this.socketPath }, () => socket.write(makeRawSocketHeaders(path, query, debugLabel)));
+			let received = Buffer.alloc(0);
+			const onData = (data: Buffer): void => {
+				received = Buffer.concat([received, data]);
+				const end = received.indexOf('\r\n\r\n');
+				if (end < 0) {
+					return;
+				}
+				socket.off('data', onData).off('error', reject).off('close', onClose);
+				socket.pause();
+				const rest = received.subarray(end + 4);
+				if (rest.length) {
+					socket.unshift(rest);
+				}
+				resolve(new NodeSocket(socket, debugLabel));
+				socket.resume();
+			};
+			const onClose = (): void => reject(new Error('Serwer zamknął połączenie'));
+			socket.on('data', onData).once('error', reject).once('close', onClose);
+		});
+	}
+}
+
+export async function connect({ socketPath, token, pathCaseSensitive }: ConnectionOptions): Promise<ServerConnection> {
+	const log = new NullLogService();
+	const sockets = new RemoteSocketFactoryService();
+	sockets.register(RemoteConnectionType.WebSocket, new UnixSocketFactory(socketPath));
+	let timer: NodeJS.Timeout | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error('Serwer nie odpowiada')), SERVER_START_TIMEOUT_MS);
+	});
+	const connection = await Promise.race([
+		timeout,
+		connectRemoteAgentManagement(
+			{
+				commit: product.commit,
+				quality: product.quality,
+				addressProvider: { getAddress: async () => ({ connectTo: new WebSocketRemoteConnection('localhost', 0), connectionToken: token }) },
+				remoteSocketFactoryService: sockets,
+				signService: new SignService(),
+				logService: log,
+				ipcLogger: null,
+			},
+			REMOTE_AUTHORITY,
+			'renderer',
+		),
+	]).finally(() => clearTimeout(timer));
+
+	const files = new FileService(log);
+	const channel = (name: string): IChannel => connection.client.getChannel(name);
+	files.registerProvider(
+		Schemas.vscodeRemote,
+		new DiskFileSystemProviderClient(channel(REMOTE_FILE_SYSTEM_CHANNEL_NAME), { pathCaseSensitive }),
+	);
+	return {
+		files,
+		recovery: (command, args) => channel(RECOVERY_CHANNEL).call(command, args),
+		dispose: () => {
+			files.dispose();
+			connection.dispose();
+		},
+	};
+}

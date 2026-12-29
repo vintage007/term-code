@@ -1,0 +1,26 @@
+{
+	"name": "term-code",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Edytor kodu w terminalu oparty na Code - OSS",
+	"license": "MIT",
+	"author": "Robert Wasilewski",
+	"type": "module",
+	"dependencies": {
+		"cookie": "0.7.2",
+		"minimist": "1.2.8",
+		"vscode-oniguruma": "1.7.0",
+		"vscode-textmate": "9.4.1"
+	},
+	"devDependencies": {
+		"@types/node": "24.19.5",
+		"@xterm/addon-unicode11": "0.10.0-beta.331",
+		"@xterm/headless": "6.1.0-beta.335",
+		"esbuild": "0.28.1",
+		"eslint": "10.17.0",
+		"node-pty": "1.2.0-beta.19",
+		"prettier": "3.10.3",
+		"typescript": "npm:@typescript/typescript6@6.0.2",
+		"typescript-eslint": "8.79.0"
+	}
+}
