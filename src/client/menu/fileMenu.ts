@@ -47,10 +47,14 @@ const GROUPS: Readonly<Record<string, readonly MenuItem[]>> = {
 	z_Exit: [['workbench.action.quit', 'E&&xit']],
 };
 
-export function registerFileMenu(): void {
-	for (const [group, items] of Object.entries(GROUPS)) {
+export function registerMenu(menu: MenuId, groups: Readonly<Record<string, readonly MenuItem[]>>): void {
+	for (const [group, items] of Object.entries(groups)) {
 		items.forEach(([id, title, precondition], order) =>
-			MenuRegistry.appendMenuItem(MenuId.MenubarFileMenu, { group, order, command: { id, title, precondition } }),
+			MenuRegistry.appendMenuItem(menu, { group, order, command: { id, title, precondition } }),
 		);
 	}
+}
+
+export function registerFileMenu(): void {
+	registerMenu(MenuId.MenubarFileMenu, GROUPS);
 }

@@ -19,6 +19,50 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 - **`Option` wpisuje znaki**, np. `Option+C` daje „ć”. Żeby działały skróty z `Alt`, ustaw w iTerm2: Settings → Profiles → Keys → Left Option key → `Esc+`. Polskie znaki wpiszesz wtedy prawym `Option`.
 - **`Ctrl` ze strzałkami** domyślnie przechwytuje macOS (Mission Control). Wyłączysz to w Ustawieniach systemowych → Klawiatura → Skróty klawiszowe → Mission Control.
 
+## Mysz
+
+Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
+
+| Miejsce | Działanie |
+|---|---|
+| Eksplorator | kliknięcie otwiera plik albo rozwija katalog, podwójne przechodzi do edytora; puste miejsce zaznacza cały katalog |
+| Edytor | kliknięcie ustawia kursor, podwójne zaznacza słowo, potrójne wiersz, poczwórne wszystko; przeciąganie zaznacza, a za krawędzią przewija |
+| Numer wiersza | zaznacza wiersz, przeciąganie kilka |
+| `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, dodaj kursor; o ile terminal je przekazuje |
+| Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka |
+| Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny |
+| Listy, pola, przyciski, menu „File”, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka |
+| Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
+| Lista skrótów | podwójne kliknięcie zmienia skrót |
+| Terminal | przeciąganie zaznacza, podwójne kliknięcie słowo, potrójne wiersz; `Ctrl+C` kopiuje |
+| Powiadomienie | kliknięcie zamyka |
+| Kółko | przewija to, co pod wskaźnikiem; z `Shift` edytor w bok |
+| Prawy przycisk (w iTerm2 z `Ctrl`) | menu w eksploratorze, edytorze, terminalu i na liście skrótów |
+
+- **Program w terminalu, który sam obsługuje mysz** (np. `vim` z `mouse=a`, `htop`, `mc`), dostaje kliknięcia i kółko zamiast zaznaczania. `Shift` pozwala mimo to zaznaczać.
+
+### Jak zaznaczyć i skopiować tekst
+
+1. Ustaw wskaźnik na początku tekstu.
+2. Naciśnij lewy przycisk myszy albo gładzik i **nie puszczaj**.
+3. Przesuń wskaźnik na koniec tekstu. Zaznaczenie rośnie razem z nim.
+4. Puść przycisk i naciśnij `Ctrl+C`.
+
+Tak zaznaczasz w edytorze, w polach tekstowych i w terminalu na dole okna. `Cmd+C` tu nie zadziała, bo terminal nie przekazuje programowi klawisza `Cmd`.
+
+**Tekst, którego program nie zaznacza**, np. nazwy plików w eksploratorze albo pasek stanu, zaznaczy sam terminal:
+
+| Terminal | Jak zaznaczyć |
+|---|---|
+| iTerm2 | trzymaj `Option` przez cały czas zaznaczania, a potem naciśnij `Cmd+C` |
+| Terminal.app | wyłącz View → Allow Mouse Reporting, zaznacz, naciśnij `Cmd+C` i włącz tę opcję z powrotem |
+| wiele terminali na Linuksie | trzymaj `Shift` przez cały czas zaznaczania, a potem użyj skrótu kopiowania tego terminala |
+
+**Gdy po `Ctrl+C` nie możesz wkleić tekstu w innej aplikacji**, terminal nie wpuszcza programu do schowka (OSC 52). W samym programie wklejanie działa wtedy nadal.
+
+- iTerm2: zezwól na dostęp do schowka w ustawieniach. Do tego czasu kopiuj przez `Option` i `Cmd+C`, jak wyżej.
+- `tmux`: dopisz do `~/.tmux.conf` wiersz `set -g set-clipboard on`.
+
 ## Własne skróty
 
 `Ctrl+K Ctrl+S` albo `F1` i „Open Keyboard Shortcuts” otwiera listę wszystkich poleceń i skrótów. Zmiana działa od razu.
@@ -32,7 +76,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | Skrót | Działanie |
 |---|---|
 | `Ctrl+K Ctrl+S` | otwórz listę skrótów |
-| `Spacja` na liście | wszystkie działania, także te bez skrótu, np. „Reset Keybinding” (przywróć domyślne) i „Show Same Keybindings” (kto jeszcze ma ten skrót) |
+| `Spacja` albo prawy przycisk myszy na liście | wszystkie działania, także te bez skrótu, np. „Reset Keybinding” (przywróć domyślne) i „Show Same Keybindings” (kto jeszcze ma ten skrót) |
 | `Enter` na liście | zmień skrót |
 | `Ctrl+K Ctrl+A` | dodaj kolejny skrót do tego samego polecenia |
 | `Delete`, `Backspace` | usuń skrót |
@@ -129,9 +173,11 @@ W eksploratorze:
 | `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* albo `Shift+PageUp`, `Shift+PageDown` | przewiń o stronę |
 | `Ctrl+Shift+↑`, `Ctrl+Shift+↓` | przewiń o wiersz |
 | `Shift+Home`, `Shift+End` | początek, koniec przewiniętej treści |
+| `Ctrl+C`, `Ctrl+Shift+C`\* | kopiuj zaznaczony tekst; bez zaznaczenia `Ctrl+C` przerywa program |
+| `Escape` | usuń zaznaczenie |
 | `Ctrl+Shift+V`\* | wklej tekst skopiowany w programie; tekst z komputera wkleja skrót terminala |
 
-Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, a „Terminal: Clear” czyści treść.
+Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, „Terminal: Clear” czyści treść, a „Terminal: Select All” zaznacza całą.
 
 Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejścia), `Ctrl+W` (usuń słowo) czy `Ctrl+R`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`. Skrót zaczęty od `Ctrl+K` trafia do programu w całości.
 

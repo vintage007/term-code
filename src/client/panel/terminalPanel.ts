@@ -2,6 +2,8 @@ import { Disposable, Emitter } from '../../upstream/editor.js';
 import type { ServerConnection } from '../connection.js';
 import type { RenderedView } from '../editor/renderer.js';
 import type { KeyEvent } from '../terminal/input.js';
+import { dragScrollLines, type MouseEvent, type MouseTarget, type WheelEvent } from '../terminal/mouse.js';
+import { withTarget } from '../terminal/screen.js';
 import type { Theme } from '../theme.js';
 import { panelHeader } from '../workbench/views.js';
 import { TerminalInstance } from './terminalInstance.js';
@@ -17,6 +19,10 @@ export interface TerminalPanelHost {
 	reportError(message: string): void;
 	/** Skończył się ostatni terminal. */
 	closed(): void;
+	/** Przenosi fokus do panelu, bo go kliknięto. */
+	focus(): void;
+	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	showMenu(): void;
 }
 
 /** Panel z terminalami. Widać jeden, a pozostałe działają w tle. */
@@ -27,6 +33,16 @@ export class TerminalPanel extends Disposable {
 	private rows = 1;
 	private frameTimer: NodeJS.Timeout | undefined;
 	private isFramePending = false;
+	/** Terminal, którego programowi wysłano naciśnięcie przycisku; ma też dostać ruch i puszczenie. */
+	private mouseReceiver: TerminalInstance | undefined;
+	private readonly mouse: MouseTarget = {
+		press: event => this.pressMouse(event),
+		drag: event => this.dragMouse(event),
+		release: event => {
+			this.mouseReceiver?.sendMouse(this.clamp(event));
+			this.mouseReceiver = undefined;
+		},
+	};
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
 
@@ -116,20 +132,108 @@ export class TerminalPanel extends Disposable {
 	}
 	/** Usuwa przewiniętą treść, a zostawia wiersz, w którym jest kursor. */
 	clear(): void {
+		this.active?.selection.clear();
 		this.active?.emulator.clear();
 		this.didChange.fire();
 	}
 
+	//#region Zaznaczanie i mysz
+	get hasSelection(): boolean {
+		return this.active?.selection.range !== undefined;
+	}
+	get selectedText(): string {
+		return this.active?.selection.text ?? '';
+	}
+	selectAll(): void {
+		this.active?.selection.selectAll();
+		this.didChange.fire();
+	}
+	clearSelection(): void {
+		this.active?.selection.clear();
+		this.didChange.fire();
+	}
+
+	/** Zdarzenie ma położenie względem panelu. Jak w VS Code, kółko dostaje program, o ile je obsługuje. */
+	scroll(event: WheelEvent, lines: number): void {
+		const { active } = this;
+		if (!active || active.sendMouse(this.clamp({ ...event, y: event.y - HEADER_ROWS }))) {
+			return;
+		}
+		if (active.emulator.buffer.active.type === 'alternate') {
+			// Program pełnoekranowy bez obsługi myszy, np. `less`, nie ma przewiniętej treści, więc dostaje strzałki.
+			const key = { type: 'key', key: lines < 0 ? 'up' : 'down', ctrl: false, shift: false, alt: false, meta: false } as const;
+			for (let i = 0; i < Math.abs(lines); i++) {
+				active.sendKey(key);
+			}
+			return;
+		}
+		this.scrollLines(lines);
+	}
+
+	/** Program, który włączył mysz, dostaje ją zamiast zaznaczania. `Shift` pozwala mimo to zaznaczać. */
+	private pressMouse(event: MouseEvent): void {
+		this.host.focus();
+		const { active } = this;
+		if (!active) {
+			return;
+		}
+		if (!event.shift && active.sendMouse(event)) {
+			this.mouseReceiver = active;
+		} else if (event.button === 'right') {
+			this.host.showMenu();
+		} else if (event.button === 'left') {
+			if (event.shift && event.clicks === 1) {
+				active.selection.extend(event);
+			} else {
+				active.selection.start(event, event.clicks);
+			}
+			this.didChange.fire();
+		}
+	}
+
+	private dragMouse(event: MouseEvent): boolean {
+		if (this.mouseReceiver) {
+			this.mouseReceiver.sendMouse(this.clamp(event));
+			return false;
+		}
+		if (!this.active || event.button !== 'left') {
+			return false;
+		}
+		const lines = dragScrollLines(event.y, this.rows);
+		this.active.emulator.scrollLines(lines);
+		this.active.selection.extend(event);
+		this.didChange.fire();
+		return lines !== 0;
+	}
+
+	/** Program nie spodziewa się wskaźnika poza swoim ekranem. */
+	private clamp<T extends MouseEvent | WheelEvent>(event: T): T {
+		return {
+			...event,
+			x: Math.max(0, Math.min(this.columns - 1, event.x)),
+			y: Math.max(0, Math.min(this.rows - 1, event.y)),
+		};
+	}
+	//#endregion
+
 	render(hasFocus: boolean): RenderedView {
-		const { active, theme, terminals } = this,
-			names = terminals.map(({ title }) => title.slice(title.lastIndexOf('/') + 1));
-		const header = panelHeader(theme, this.columns, 'TERMINAL', names, active ? terminals.indexOf(active) : -1);
+		const { active, theme, terminals } = this;
+		const tabs = terminals.map(terminal => ({
+			name: terminal.title.slice(terminal.title.lastIndexOf('/') + 1),
+			target: {
+				press: (): void => {
+					this.activate(terminal);
+					this.host.focus();
+				},
+			},
+		}));
+		const header = panelHeader(theme, this.columns, 'TERMINAL', tabs, active ? terminals.indexOf(active) : -1);
 		if (!active) {
 			return { rows: [header], cursor: undefined };
 		}
 		const cursor = hasFocus ? terminalCursor(active.emulator) : undefined;
 		return {
-			rows: [header, ...renderTerminal(theme, active.emulator)],
+			rows: [header, ...renderTerminal(theme, active.emulator, active.selection.range).map(row => withTarget(row, this.mouse))],
 			cursor: cursor && { x: cursor.x, y: cursor.y + HEADER_ROWS },
 		};
 	}
@@ -146,6 +250,9 @@ export class TerminalPanel extends Disposable {
 			return;
 		}
 		this.terminals.splice(index, 1);
+		if (terminal === this.mouseReceiver) {
+			this.mouseReceiver = undefined;
+		}
 		terminal.dispose();
 		if (terminal !== this.active) {
 			this.didChange.fire();

@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it, mock } from 'node:test';
+import {
+	ClickCounter,
+	decodeMouse,
+	MouseDispatcher,
+	type MouseEvent,
+	type MouseHit,
+	type MouseTarget,
+	type Point,
+} from '../../src/client/terminal/mouse.js';
+import { Screen } from '../../src/client/terminal/screen.js';
+
+const event = (action: MouseEvent['action'], x: number, y: number, button: MouseEvent['button'] = 'left'): MouseEvent => ({
+	type: 'mouse',
+	action,
+	button,
+	clicks: 1,
+	x,
+	y,
+	shift: false,
+	alt: false,
+	ctrl: false,
+});
+const span = (text: string, target?: MouseTarget): { text: string; fg: string; bg: string; target?: MouseTarget } => ({
+	text,
+	fg: '#ffffff',
+	bg: '#000000',
+	...(target ? { target } : {}),
+});
+
+describe('liczenie kliknięć', () => {
+	const clicks = (...presses: [x: number, time: number, button?: MouseEvent['button']][]): number[] => {
+		const counter = new ClickCounter();
+		return presses.map(([x, time, button]) => counter.count(event('press', x, 0, button), time).clicks);
+	};
+	const cases: [string, Parameters<typeof clicks>, number[]][] = [
+		['szybkie kliknięcia w jednym miejscu', [[1, 0], [1, 300], [1, 600], [1, 900]], [1, 2, 3, 4]],
+		['po przerwie liczy od nowa', [[1, 0], [1, 401]], [1, 1]],
+		['w innym miejscu liczy od nowa', [[1, 0], [2, 100]], [1, 1]],
+		['innym przyciskiem liczy od nowa', [[1, 0], [1, 100, 'right']], [1, 1]],
+	]; // prettier-ignore
+	for (const [name, presses, expected] of cases) {
+		it(name, () => assert.deepEqual(clicks(...presses), expected));
+	}
+	it('ruch i puszczenie należą do ostatniego kliknięcia', () => {
+		const counter = new ClickCounter();
+		counter.count(event('press', 1, 0), 0);
+		counter.count(event('press', 1, 0), 10);
+		assert.equal(counter.count(event('drag', 9, 9), 1000).clicks, 2);
+	});
+});
+
+describe('miejsca na ekranie', () => {
+	const target = {},
+		covering = {};
+	let screen: Screen;
+	beforeEach(() => (screen = new Screen('none', 10, 3)));
+
+	it('podaje miejsce i jego róg z ostatniej klatki', () => {
+		screen.put(2, 1, [span('ab', target), span('c')]);
+		screen.put(2, 2, [span('字', target)]);
+		assert.equal(screen.targetAt({ x: 2, y: 1 }), undefined, 'klatki jeszcze nie widać');
+		screen.flush(undefined);
+		const origin = { x: 2, y: 1 };
+		assert.deepEqual(screen.targetAt({ x: 3, y: 1 }), { target, origin });
+		assert.deepEqual(screen.targetAt({ x: 3, y: 2 }), { target, origin }, 'druga połowa szerokiego znaku');
+		assert.equal(screen.targetAt({ x: 4, y: 1 }), undefined);
+		assert.equal(screen.targetAt({ x: 99, y: 99 }), undefined, 'poza ekranem');
+	});
+
+	it('nakładka zasłania miejsce, ale nie zmienia jego rogu', () => {
+		screen.put(0, 0, [span('abcdef', target)]);
+		screen.put(0, 0, [span('xy', covering), span('z')]);
+		screen.flush(undefined);
+		assert.equal(screen.targetAt({ x: 0, y: 0 })?.target, covering);
+		assert.equal(screen.targetAt({ x: 2, y: 0 }), undefined, 'nakładka bez miejsca też zasłania');
+		assert.deepEqual(screen.targetAt({ x: 4, y: 0 })?.origin, { x: 0, y: 0 });
+	});
+
+	it('po zmianie rozmiaru nie ma miejsc do następnej klatki', () => {
+		screen.put(0, 0, [span('abc', target)]);
+		screen.flush(undefined);
+		screen.resize(5, 3);
+		assert.equal(screen.targetAt({ x: 0, y: 0 }), undefined);
+	});
+});
+
+describe('kierowanie zdarzeń myszy', () => {
+	let log: string[], hits: (point: Point) => MouseHit | undefined, dispatcher: MouseDispatcher;
+	const target = (name: string, isOutside = false): MouseTarget => ({
+		press: ({ x, y, button }) => log.push(`${name} press ${button} ${x},${y}`),
+		click: () => log.push(`${name} click`),
+		drag: ({ x, y }) => {
+			log.push(`${name} drag ${x},${y}`);
+			return isOutside;
+		},
+		release: () => log.push(`${name} release`),
+	});
+
+	beforeEach(() => {
+		log = [];
+		const left = { target: target('a'), origin: { x: 1, y: 1 } },
+			right = { target: target('b'), origin: { x: 5, y: 1 } };
+		hits = ({ x }) => (x < 5 ? left : x < 9 ? right : undefined);
+		dispatcher = new MouseDispatcher(point => hits(point));
+	});
+
+	it('kliknięcie to naciśnięcie i puszczenie w tym samym miejscu', () => {
+		dispatcher.handle(event('press', 2, 1));
+		dispatcher.handle(event('release', 3, 1));
+		assert.deepEqual(log, ['a press left 1,0', 'a release', 'a click']);
+	});
+
+	it('miejsce narysowane od nowa jest nadal tym samym', () => {
+		dispatcher.handle(event('press', 2, 1));
+		hits = () => ({ target: target('nowe'), origin: { x: 1, y: 1 } });
+		dispatcher.handle(event('release', 2, 1));
+		assert.equal(log.at(-1), 'a click', 'działa to, co naciśnięto');
+	});
+
+	it('ruch i puszczenie dostaje miejsce, w którym zaczęło się przeciąganie', () => {
+		dispatcher.handle(event('press', 2, 1));
+		dispatcher.handle(event('drag', 7, 0));
+		dispatcher.handle(event('release', 7, 0));
+		assert.deepEqual(log.slice(1), ['a drag 6,-1', 'a release'], 'bez kliknięcia');
+	});
+
+	it('prawy przycisk nie klika, a puszczenie innego przycisku niczego nie kończy', () => {
+		dispatcher.handle(event('press', 2, 1, 'right'));
+		dispatcher.handle(event('release', 2, 1, 'left'));
+		dispatcher.handle(event('release', 2, 1, 'right'));
+		assert.deepEqual(log, ['a press right 1,0', 'a release']);
+	});
+
+	it('bez miejsca nic się nie dzieje', () => {
+		for (const action of ['press', 'drag', 'release'] as const) {
+			dispatcher.handle(event(action, 10, 1));
+		}
+		assert.deepEqual(log, []);
+	});
+
+	it('za krawędzią powtarza przeciąganie aż do następnego zdarzenia', () => {
+		mock.timers.enable({ apis: ['setTimeout'] });
+		try {
+			hits = () => ({ target: target('a', true), origin: { x: 0, y: 0 } });
+			dispatcher.handle(event('press', 0, 0));
+			dispatcher.handle(event('drag', 0, 5));
+			mock.timers.tick(50);
+			mock.timers.tick(50);
+			assert.deepEqual(log.slice(1), Array(3).fill('a drag 0,5'));
+			dispatcher.handle(event('release', 0, 5));
+			mock.timers.tick(500);
+			assert.equal(log.filter(line => line.includes('drag')).length, 3);
+			dispatcher.handle(event('press', 0, 0));
+			dispatcher.handle(event('drag', 0, 5));
+			dispatcher.cancel();
+			mock.timers.tick(500);
+			assert.equal(log.filter(line => line.includes('drag')).length, 4, 'klawisz też kończy');
+		} finally {
+			mock.timers.reset();
+		}
+	});
+});
+
+describe('kod myszy', () => {
+	it('odrzuca liczby spoza zakresu', () => {
+		for (const [code, x, y] of [
+			[NaN, 1, 1],
+			[-1, 1, 1],
+			[0, 0, 1],
+			[0, 1, Infinity],
+			[0, 1.5, 1],
+			[1e9, 1, 1],
+		] as const) {
+			// prettier-ignore
+			assert.equal(decodeMouse(code, x, y, false), undefined, `${code} ${x} ${y}`);
+		}
+	});
+});

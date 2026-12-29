@@ -5,16 +5,23 @@ import type { TerminalEvent } from '../../shared/protocol.js';
 import { Disposable, Emitter } from '../../upstream/editor.js';
 import type { ServerConnection } from '../connection.js';
 import type { KeyEvent } from '../terminal/input.js';
+import type { MouseEvent, WheelEvent } from '../terminal/mouse.js';
 import { encodeKey, encodePaste } from './terminalKeys.js';
+import { encodeMouse } from './terminalMouse.js';
+import { TerminalSelection } from './terminalSelection.js';
 
 export type Emulator = InstanceType<typeof headless.Terminal>;
 
 let nextId = 1;
+/** Tryb, w którym program oczekuje myszy w zapisie SGR. Emulator nie podaje go w `modes`. */
+const SGR_MOUSE_MODE = 1006;
 
 /** Jedna powłoka: proces działa na serwerze, a jego sekwencje sterujące wykonuje tylko emulator w pamięci. */
 export class TerminalInstance extends Disposable {
 	readonly emulator: Emulator;
+	readonly selection: TerminalSelection;
 	title = '';
+	private usesSgrMouse = false;
 	private readonly id = nextId++;
 	private readonly didChange = this._register(new Emitter<void>());
 	/** Zmieniła się treść albo tytuł. */
@@ -39,6 +46,20 @@ export class TerminalInstance extends Disposable {
 		this.emulator.loadAddon(new unicode11.Unicode11Addon());
 		this.emulator.unicode.activeVersion = '11';
 		this._register(this.emulator);
+		this.selection = new TerminalSelection(this.emulator);
+		this._register(this.emulator.buffer.onBufferChange(() => this.selection.clear()));
+		for (const [final, isOn] of [
+			['h', true],
+			['l', false],
+		] as const) {
+			this._register(
+				this.emulator.parser.registerCsiHandler({ prefix: '?', final }, modes => {
+					this.usesSgrMouse = modes.includes(SGR_MOUSE_MODE) ? isOn : this.usesSgrMouse;
+					// Tryb włącza emulator; tu tylko go zapamiętujemy.
+					return false;
+				}),
+			);
+		}
 		// Odpowiedzi emulatora na pytania programu, np. o położenie kursora.
 		this._register(this.emulator.onData(data => this.input(data)));
 		this._register(connection.onTerminalEvent('run', { id: this.id, cwd, columns, rows })(event => this.handle(event)));
@@ -68,6 +89,8 @@ export class TerminalInstance extends Disposable {
 		if (columns !== this.columns || rows !== this.rows) {
 			this.columns = columns;
 			this.rows = rows;
+			// Emulator dzieli wiersze od nowa, więc zaznaczone komórki są już gdzie indziej.
+			this.selection.clear();
 			this.emulator.resize(columns, rows);
 			this.send('resize', { id: this.id, columns, rows });
 		}
@@ -82,8 +105,17 @@ export class TerminalInstance extends Disposable {
 		this.type(data);
 		return true;
 	}
-	/** Pisanie przewija do końca, jak w każdym terminalu. */
+	/** Zwraca `false`, gdy program w terminalu nie obsługuje tego zdarzenia myszy. */
+	sendMouse(event: MouseEvent | WheelEvent): boolean {
+		const data = encodeMouse(event, { tracking: this.emulator.modes.mouseTrackingMode, isSgr: this.usesSgrMouse });
+		if (data !== undefined) {
+			this.input(data);
+		}
+		return data !== undefined;
+	}
+	/** Pisanie przewija do końca i usuwa zaznaczenie, jak w każdym terminalu. */
 	type(text: string): void {
+		this.selection.clear();
 		this.emulator.scrollToBottom();
 		this.input(text);
 	}

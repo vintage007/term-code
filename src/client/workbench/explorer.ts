@@ -1,7 +1,7 @@
 import { EXCLUDED_NAMES } from '../../shared/exclude.js';
 import { Disposable, DisposableStore, Emitter, type IDisposable, type URI } from '../../upstream/editor.js';
 import type { NameEdit } from '../files/nameEdit.js';
-import type { ListView } from './list.js';
+import { ListViewport, type ListView } from './list.js';
 import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
 
 const EXCLUDED = new Set(EXCLUDED_NAMES);
@@ -28,6 +28,7 @@ export class Explorer extends Disposable implements ListView {
 	private nameEdit: NameEdit | undefined;
 	/** Ustawia okno, gdy zna wysokość listy. */
 	pageSize = 1;
+	readonly viewport = new ListViewport();
 
 	constructor(
 		folder: URI,
@@ -82,6 +83,7 @@ export class Explorer extends Disposable implements ListView {
 	set edit(edit: NameEdit | undefined) {
 		this.nameEdit?.dispose();
 		this.nameEdit = edit;
+		this.viewport.follow();
 		edit?.input.editor.onDidChange(() => this.didChange.fire());
 		this.didChange.fire();
 	}
@@ -89,8 +91,14 @@ export class Explorer extends Disposable implements ListView {
 	focus(item: ExplorerItem | undefined): void {
 		if (item) {
 			this.focusedItem = item;
+			this.viewport.follow();
 			this.didChange.fire();
 		}
+	}
+
+	scroll(lines: number): void {
+		this.viewport.scroll(lines);
+		this.didChange.fire();
 	}
 
 	move(delta: number): void {

@@ -71,14 +71,17 @@ describe('menu File', () => {
 	it('w niskim oknie pokazuje wybraną pozycję', () => {
 		bar.open();
 		bar.handleKey(press('up'));
-		const view = menu(theme, { entries: bar.entries, focused: bar.focused, maxRows: 6, scrollTop: 0 });
-		assert.equal(view.rows.length, 6);
-		assert.match(text(view.rows[4]!), /^│ Exit +Ctrl\+K X │$/);
-		assert.equal(new Set(view.rows.map(row => text(row).length)).size, 1, 'ramka ma równe brzegi');
+		const rows = menu(theme, bar, 6);
+		assert.equal(rows.length, 6);
+		assert.match(text(rows[4]!), /^│ Exit +Ctrl\+K X │$/);
+		assert.equal(new Set(rows.map(row => text(row).length)).size, 1, 'ramka ma równe brzegi');
+		bar.viewport.scroll(-100);
+		assert.match(text(menu(theme, bar, 6)[1]!), /New Text File/, 'kółko przewija bez zmiany wyboru');
+		assert.equal(focused(), 'Exit');
 	});
 
 	it('pasek zamienia znaki sterujące i mieści się w szerokości', () => {
-		assert.match(text(titleBar(theme, 60, 'zly\x1b[2J - projekt', false)), /^ File +zly␛\[2J - projekt +$/);
-		assert.equal(text(titleBar(theme, 30, 'x'.repeat(100), true)).length, 30);
+		assert.match(text(titleBar(theme, 60, 'zly\x1b[2J - projekt', false, {})), /^ File +zly␛\[2J - projekt +$/);
+		assert.equal(text(titleBar(theme, 30, 'x'.repeat(100), true, {})).length, 30);
 	});
 });

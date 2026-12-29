@@ -1,4 +1,5 @@
 import { colorCode, type ColorMode } from './color.js';
+import type { MouseHit, MouseTarget, Point } from './mouse.js';
 import { cellWidth, graphemes, truncate } from './text.js';
 
 export interface Span {
@@ -12,6 +13,8 @@ export interface Span {
 	readonly strikethrough?: boolean;
 	/** Zaznaczenie: w terminalu bez kolorów pokazuje je odwrócenie barw. */
 	readonly selected?: boolean;
+	/** Reaguje na mysz w miejscu tego tekstu. */
+	readonly target?: MouseTarget;
 }
 export type Row = readonly Span[];
 
@@ -39,6 +42,7 @@ interface Cell {
 	readonly fg: string;
 	readonly bg: string;
 	readonly attributes: number;
+	readonly target: MouseTarget | undefined;
 }
 
 const same = (a: Cell | undefined, b: Cell): boolean =>
@@ -49,6 +53,9 @@ const isSimple = (text: string): boolean => text.length === 1 && text < '\u0300'
 export class Screen {
 	private previous: Cell[][] = [];
 	private next: Cell[][] = [];
+	/** Lewe górne rogi miejsc reagujących na mysz w poprzedniej i w nowej klatce. */
+	private origins = new Map<MouseTarget, Point>();
+	private nextOrigins = new Map<MouseTarget, Point>();
 
 	constructor(
 		private readonly mode: ColorMode,
@@ -70,6 +77,10 @@ export class Screen {
 		}
 		const line = (this.next[y] ??= []);
 		for (const span of row) {
+			const { target } = span;
+			if (target && !this.nextOrigins.has(target)) {
+				this.nextOrigins.set(target, { x, y });
+			}
 			const attributes =
 				(span.bold ? BOLD : 0) |
 				(span.dim ? DIM : 0) |
@@ -83,9 +94,9 @@ export class Screen {
 				}
 				this.breakWideCell(line, x);
 				// Kolor tekstu spacji jest niewidoczny; pominięcie go zmniejsza liczbę różnic.
-				line[x++] = { text, fg: text === ' ' ? '' : span.fg, bg: span.bg, attributes };
+				line[x++] = { text, fg: text === ' ' ? '' : span.fg, bg: span.bg, attributes, target };
 				if (width === 2) {
-					line[x++] = { text: CONTINUATION, fg: span.fg, bg: span.bg, attributes };
+					line[x++] = { text: CONTINUATION, fg: span.fg, bg: span.bg, attributes, target };
 				}
 			}
 		}
@@ -101,6 +112,12 @@ export class Screen {
 		if (covered && covered.text !== CONTINUATION && after?.text === CONTINUATION) {
 			line[x + 1] = { ...after, text: ' ' };
 		}
+	}
+
+	/** Miejsce reagujące na mysz w klatce, którą widzi użytkownik. */
+	targetAt({ x, y }: Point): MouseHit | undefined {
+		const target = this.previous[y]?.[x]?.target;
+		return target && { target, origin: this.origins.get(target)! };
 	}
 
 	/** Zwraca dane do wysłania i zapamiętuje klatkę. Bez kursora ekran nie ma miejsca wprowadzania tekstu. */
@@ -150,9 +167,16 @@ export class Screen {
 		);
 		this.previous = this.next;
 		this.next = [];
+		this.origins = this.nextOrigins;
+		this.nextOrigins = new Map();
 		return `${out}\x1b[0m${cursor ? `\x1b[${cursor.y + 1};${cursor.x + 1}H${SHOW_CURSOR}` : ''}${END_FRAME}`;
 	}
 }
+
+export const rowWidth = (row: Row): number => row.reduce((sum, { text }) => sum + cellWidth(text), 0);
+
+/** Cały wiersz reaguje na mysz, oprócz części, które mają już własne miejsce, np. przycisków. */
+export const withTarget = (row: Row, target: MouseTarget): Row => row.map(span => (span.target ? span : { ...span, target }));
 
 /** Przycina lub dopełnia wiersz do dokładnie `width` komórek. */
 export function fit(row: Row, width: number, bg: string): Row {

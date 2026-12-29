@@ -209,6 +209,21 @@ export function measure(text: string, tabSize: number): number {
 	return x;
 }
 
+/** Odwrotność `measure`: kolumna w miejscu komórki `cell`. Dalsza połowa szerokiego znaku należy już do następnej. */
+export function columnAt(text: string, cell: number, tabSize: number): number {
+	let x = 0,
+		offset = 0;
+	for (const { text: part, width } of graphemes(text)) {
+		const cells = part === '\t' ? tabSize - (x % tabSize) : width;
+		if (cell - x < cells / 2) {
+			break;
+		}
+		x += cells;
+		offset += part.length;
+	}
+	return offset + 1;
+}
+
 function join(cells: readonly Cell[]): Span[] {
 	const spans: Cell[] = [];
 	for (const cell of cells) {

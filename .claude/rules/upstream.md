@@ -10,7 +10,7 @@
 ## Czego używać
 - Bierz tylko moduły potrzebne działającej funkcji. Zanim napiszesz własną logikę edytora, skrótów, motywów, ustawień, wyszukiwania lub protokołu, poszukaj jej w `lib/vscode/src/vs`.
 - Używaj warstw `common` i `node`. Model widoku edytora (`vs/editor/common/viewModel`) nie zależy od przeglądarki.
-- Warstwy `browser` i `electron-*` oraz `vs/sessions` są domyślnie zakazane. Wyjątek wymaga sprawdzenia, że moduł z całym drzewem importów działa bez DOM. Dziś są to polecenia edytora (`src/upstream/commands.ts`), klucze kontekstu i kolorowanie TextMate.
+- Warstwy `browser` i `electron-*` oraz `vs/sessions` są domyślnie zakazane. Wyjątek wymaga sprawdzenia, że moduł z całym drzewem importów działa bez DOM. Dziś są to polecenia edytora i reakcja na mysz (`src/upstream/commands.ts`), klucze kontekstu i kolorowanie TextMate.
 - Moduły VS Code nie są stabilnym API. Importuj je przez cienkie adaptery w `src/upstream/`, żeby zmiana w nowym wydaniu dotykała jednego miejsca.
 - Klient i serwer pochodzą z tego samego buildu. Serwer VS Code odrzuca klienta z innym commitem; nie obchodź tego.
 - Nie dołączaj funkcji Copilot, agentów, telemetrii ani eksperymentów Microsoftu.

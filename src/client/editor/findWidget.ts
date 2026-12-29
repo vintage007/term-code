@@ -56,8 +56,12 @@ export class FindWidget extends Disposable implements EditorHeader {
 		this.replaceInput = this._register(new TextInput(this.editor.services, 'Replace', this.editor));
 		this._register(this.findInput.onDidChange(searchString => state.change({ searchString }, true)));
 		this._register(this.replaceInput.onDidChange(replaceString => state.change({ replaceString }, false)));
-		for (const { editor: input } of [this.findInput, this.replaceInput]) {
-			this._register(input.onDidChange(() => this.editor.requestRender()));
+		for (const [stop, input] of [
+			['find', this.findInput],
+			['replace', this.replaceInput],
+		] as const) {
+			this._register(input.editor.onDidChange(() => this.editor.requestRender()));
+			this._register(input.onWillFocus(() => this.focusStop(stop)));
 		}
 		this._register(state.onFindReplaceStateChange(() => this.update()));
 		this.editor.addOverlayWidget(this);
@@ -161,6 +165,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 				label: LABELS[button],
 				isOn: button !== 'replaceAll' && this.isOn(button),
 				hasFocus: isEditorFocused && this.focusedStop === button,
+				target: { press: () => this.focusStop(button), click: () => this.press(button) },
 			})),
 		});
 		return { row: [gap, ...row, ...(suffix ? [gap, suffix] : [])], cursor: cursor === undefined ? undefined : cursor + 1 };

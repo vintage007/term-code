@@ -2,6 +2,7 @@ import type { Row, Span } from '../terminal/screen.js';
 import { cellWidth, sanitize } from '../terminal/text.js';
 import type { Theme } from '../theme.js';
 import type { Emulator } from './terminalInstance.js';
+import type { CellRange } from './terminalSelection.js';
 
 const BACKGROUND = 'terminal.background',
 	FOREGROUND = 'terminal.foreground';
@@ -68,17 +69,19 @@ function fitCell(chars: string, width: number): string {
 }
 
 /** Widoczna część bufora, dokładnie tyle wierszy i komórek, ile ma emulator. */
-export function renderTerminal(theme: Theme, emulator: Emulator): Row[] {
-	const { active } = emulator.buffer;
+export function renderTerminal(theme: Theme, emulator: Emulator, selection: CellRange | undefined): Row[] {
+	const { active } = emulator.buffer,
+		selected = { bg: theme.color('terminal.selectionBackground', BACKGROUND), selected: true };
 	return Array.from({ length: emulator.rows }, (_, y) => {
 		const line = active.getLine(active.viewportY + y),
+			firstCell = (active.viewportY + y) * emulator.cols,
 			row: Span[] = [];
 		for (let x = 0; x < emulator.cols; x++) {
-			const cell = line?.getCell(x);
-			if (!cell) {
-				row.push({ text: ' ', fg: theme.color(FOREGROUND), bg: theme.color(BACKGROUND) });
-			} else if (cell.getWidth()) {
-				row.push(cellSpan(theme, cell));
+			const cell = line?.getCell(x),
+				isSelected = selection !== undefined && selection.start <= firstCell + x && firstCell + x < selection.end;
+			if (!cell || cell.getWidth()) {
+				const span = cell ? cellSpan(theme, cell) : { text: ' ', fg: theme.color(FOREGROUND), bg: theme.color(BACKGROUND) };
+				row.push(isSelected ? { ...span, ...selected } : span);
 			}
 		}
 		return row;

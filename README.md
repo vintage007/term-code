@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, eksplorator z tworzeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: menu File, eksplorator z tworzeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -49,6 +49,8 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 W edytorze działają polecenia VS Code dotyczące kursora, słów, wierszy, wcięć i komentarzy.
 
+Mysz działa jak w VS Code: klikanie, zaznaczanie, kółko i menu pod prawym przyciskiem, także w terminalu. Szczegóły: [docs/keymap.md](docs/keymap.md#mysz), a osobno [jak zaznaczyć i skopiować tekst](docs/keymap.md#jak-zaznaczyć-i-skopiować-tekst). To samo da się zrobić z klawiatury; wyjątkiem jest fragment tekstu w terminalu, bo tam klawiatura zaznacza tylko całość („Terminal: Select All”).
+
 ## Budowa
 
 Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
@@ -68,7 +70,7 @@ Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. 
 ## Bezpieczeństwo i dane
 
 - Serwer słucha tylko na gnieździe Unix w prywatnym katalogu i wymaga jednorazowego tokenu. Nie otwiera portów i kończy się razem z klientem.
-- Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka.
+- Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka. Zdarzenia myszy dostaje tylko wtedy, gdy sam o nie poprosi, i tylko z obszaru panelu.
 - Treść plików trafia na ekran tylko po zamianie znaków sterujących na widoczne. Komunikaty bibliotek są wyciszone, dopóki program zajmuje ekran.
 - Program nie zbiera telemetrii i nie łączy się z siecią.
 - Usuwanie jest trwałe, bo serwer nie ma kosza, i zawsze wymaga potwierdzenia. Pliki znikają od razu, bez kopii w `/tmp`, a z dowiązania znika tylko ono.

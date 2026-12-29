@@ -1,7 +1,8 @@
-import { fit, type Row, type Span } from '../terminal/screen.js';
+import type { MouseTarget } from '../terminal/mouse.js';
+import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
 import type { Theme } from '../theme.js';
-import { scrollTopFor } from '../workbench/views.js';
+import type { ListViewport } from '../workbench/list.js';
 
 export interface MenuEntry {
 	readonly id: string;
@@ -22,7 +23,7 @@ const BORDER = '│',
 const GAP = 3;
 
 /** Pasek na górze okna: menu, a na środku nazwa pliku i katalogu. */
-export function titleBar(theme: Theme, width: number, title: string, isMenuOpen: boolean): Row {
+export function titleBar(theme: Theme, width: number, title: string, isMenuOpen: boolean, menuTarget: MouseTarget): Row {
 	const bg = theme.color('titleBar.activeBackground'),
 		fg = theme.color('titleBar.activeForeground');
 	const menu = isMenuOpen
@@ -37,19 +38,18 @@ export function titleBar(theme: Theme, width: number, title: string, isMenuOpen:
 		// Tyle samo miejsca po obu stronach, żeby tytuł był na środku okna.
 		text = ellipsize(sanitize(title), Math.max(0, width - nameWidth * 2)),
 		before = Math.max(0, Math.floor((width - cellWidth(text)) / 2) - nameWidth);
-	return fit([...name, { text: ' '.repeat(before) + text, fg, bg }], width, bg);
+	return fit([...withTarget(name, menuTarget), { text: ' '.repeat(before) + text, fg, bg }], width, bg);
 }
 
-/** Lista pozycji w ramce. W niskim oknie pokazuje `maxRows` wierszy od `scrollTop`. */
-export function menu(
-	theme: Theme,
-	{
-		entries,
-		focused,
-		maxRows,
-		scrollTop,
-	}: { entries: readonly MenuEntry[]; focused: MenuEntry | undefined; maxRows: number; scrollTop: number },
-): { readonly rows: Row[]; readonly scrollTop: number } {
+export interface MenuState {
+	readonly entries: readonly MenuEntry[];
+	readonly focused: MenuEntry | undefined;
+	readonly viewport: ListViewport;
+	readonly target: (entry: MenuEntry) => MouseTarget;
+}
+
+/** Lista pozycji w ramce, najwyżej `maxRows` wierszy. */
+export function menu(theme: Theme, { entries, focused, viewport, target }: MenuState, maxRows: number): Row[] {
 	const bg = theme.color('menu.background'),
 		border = theme.color('menu.border', 'menu.background'),
 		labelWidth = Math.max(...entries.map(({ label }) => cellWidth(label))),
@@ -64,11 +64,11 @@ export function menu(
 			focusedRow = i + entries.slice(0, i + 1).filter(({ startsGroup }) => startsGroup).length;
 		}
 		const side: Span = { text: BORDER, fg: border, bg };
-		return [...(entry.startsGroup ? [edge('├', '┤')] : []), [side, ...row, side]];
+		return [...(entry.startsGroup ? [edge('├', '┤')] : []), [side, ...withTarget(row, target(entry)), side]];
 	});
 	const visible = Math.min(lines.length, Math.max(1, maxRows - 2)),
-		top = scrollTopFor(focusedRow, scrollTop, visible, lines.length);
-	return { rows: [edge('┌', '┐'), ...lines.slice(top, top + visible), edge('└', '┘')], scrollTop: top };
+		top = viewport.update(focusedRow, visible, lines.length);
+	return [edge('┌', '┐'), ...lines.slice(top, top + visible), edge('└', '┘')];
 }
 
 function entryRow(theme: Theme, entry: MenuEntry, isFocused: boolean, labelWidth: number, width: number): Row {

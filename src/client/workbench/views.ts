@@ -1,5 +1,6 @@
+import type { MouseTarget } from '../terminal/mouse.js';
 import type { Span, Row } from '../terminal/screen.js';
-import { fit } from '../terminal/screen.js';
+import { fit, withTarget } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize, truncate } from '../terminal/text.js';
 import type { RenderedView } from '../editor/renderer.js';
 import type { Theme } from '../theme.js';
@@ -18,6 +19,7 @@ const INDENT = 2;
 export interface Activity {
 	readonly icon: string;
 	readonly isActive: boolean;
+	readonly target: MouseTarget;
 }
 /** Co tyle wierszy stoją ikony na pasku aktywności. */
 const ACTIVITY_ROWS = 2;
@@ -26,7 +28,7 @@ export function activityBar(theme: Theme, rows: number, activities: readonly Act
 	const bg = theme.color('activityBar.background');
 	return Array.from({ length: rows }, (_, y) => {
 		const activity = y % ACTIVITY_ROWS ? undefined : activities[y / ACTIVITY_ROWS];
-		return fit(
+		const row = fit(
 			activity
 				? [
 						{ text: activity.isActive ? ACTIVE_MARK : ' ', fg: theme.color('activityBar.activeBorder'), bg },
@@ -36,6 +38,7 @@ export function activityBar(theme: Theme, rows: number, activities: readonly Act
 			ACTIVITY_WIDTH,
 			bg,
 		);
+		return activity ? withTarget(row, activity.target) : row;
 	});
 }
 
@@ -64,6 +67,8 @@ export interface SideBarState {
 	readonly hasFocus: boolean;
 	readonly scrollTop: number;
 	readonly edit: NameEditView | undefined;
+	/** Co robi mysz na pozycji. Bez pozycji: na nagłówku i pod listą. */
+	readonly target: (item: ExplorerItem | undefined) => MouseTarget;
 }
 
 /** Wiersze nagłówka nad listą plików. */
@@ -77,12 +82,13 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 	const line = (text: string, style: Partial<Span> = {}): Row =>
 		fit([{ text: ellipsize(sanitize(text), width), fg: foreground, bg: background, ...style }], width, style.bg ?? background);
 	const { edit } = state,
+		folderTarget = state.target(undefined),
 		editY = edit ? state.items.indexOf(edit.item) - state.scrollTop : -1;
 	let cursor: RenderedView['cursor'];
 	const list = Array.from({ length: rows - SIDE_BAR_HEADER_ROWS }, (_, y): Row => {
 		const item = state.items[state.scrollTop + y];
 		if (!item) {
-			return line('');
+			return withTarget(line(''), folderTarget);
 		}
 		if (edit && y === editY) {
 			const prefix = truncate(itemPrefix(item), Math.max(0, width - MIN_NAME_WIDTH)),
@@ -93,7 +99,8 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 		const isFocused = state.hasFocus && item === state.focusedItem,
 			isActive = item.uri.path === state.activePath;
 		const color = isFocused ? 'list.focusBackground' : isActive ? 'list.inactiveSelectionBackground' : undefined;
-		return line(itemPrefix(item) + item.name, color ? { bg: theme.color(color, 'sideBar.background'), selected: true } : {});
+		const row = line(itemPrefix(item) + item.name, color ? { bg: theme.color(color, 'sideBar.background'), selected: true } : {});
+		return withTarget(row, state.target(item));
 	});
 	if (edit?.problem && editY >= 0) {
 		const note = nameProblem(theme, width, edit.problem),
@@ -108,12 +115,14 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 	const isRootFocused = state.hasFocus && state.isRootFocused;
 	return {
 		rows: [
-			line(' EXPLORER', { fg: theme.color('sideBarTitle.foreground') }),
-			line(` ${EXPANDED} ${state.title.toUpperCase()}`, {
-				fg: theme.color('sideBarSectionHeader.foreground'),
-				bold: true,
-				...(isRootFocused ? { bg: theme.color('list.focusBackground', 'sideBar.background'), selected: true } : {}),
-			}),
+			...[
+				line(' EXPLORER', { fg: theme.color('sideBarTitle.foreground') }),
+				line(` ${EXPANDED} ${state.title.toUpperCase()}`, {
+					fg: theme.color('sideBarSectionHeader.foreground'),
+					bold: true,
+					...(isRootFocused ? { bg: theme.color('list.focusBackground', 'sideBar.background'), selected: true } : {}),
+				}),
+			].map(row => withTarget(row, folderTarget)),
 			...list,
 		],
 		cursor,
@@ -134,29 +143,37 @@ export interface Tab {
 	readonly name: string;
 	readonly isActive: boolean;
 	readonly isDirty: boolean;
+	readonly target: MouseTarget;
+	/** Znak na końcu karty, który ją zamyka. */
+	readonly closeTarget: MouseTarget;
 }
 
 /** Karty. Jeśli wszystkie się nie mieszczą, aktywna zawsze jest widoczna. */
 export function tabs(theme: Theme, width: number, items: readonly Tab[]): Row {
 	const strip = theme.color('editorGroupHeader.tabsBackground');
-	const labels = items.map(tab => `${sanitize(tab.name)} ${tab.isDirty ? DIRTY : CLOSE} `);
+	const names = items.map(tab => `${sanitize(tab.name)} `),
+		closeMark = (tab: Tab): string => `${tab.isDirty ? DIRTY : CLOSE} `;
 	const first = firstVisible(
-		labels,
+		items.map((tab, i) => names[i]! + closeMark(tab)),
 		items.findIndex(tab => tab.isActive),
 		width,
 	);
 	return fit(
 		items.slice(first).flatMap((tab, i): Row => {
-			const bg = theme.color(tab.isActive ? 'tab.activeBackground' : 'tab.inactiveBackground');
-			return [
-				{ text: tab.isActive ? ACTIVE_MARK : ' ', fg: theme.color('tab.activeBorderTop'), bg },
-				{
-					text: labels[first + i]!,
+			const bg = theme.color(tab.isActive ? 'tab.activeBackground' : 'tab.inactiveBackground'),
+				style = {
 					fg: theme.color(tab.isActive ? 'tab.activeForeground' : 'tab.inactiveForeground'),
 					bg,
 					selected: tab.isActive,
-				},
-			];
+				};
+			return withTarget(
+				[
+					{ text: tab.isActive ? ACTIVE_MARK : ' ', fg: theme.color('tab.activeBorderTop'), bg },
+					{ ...style, text: names[first + i]! },
+					{ ...style, text: closeMark(tab), target: tab.closeTarget },
+				],
+				tab.target,
+			);
 		}),
 		width,
 		strip,
@@ -172,21 +189,29 @@ function firstVisible(labels: readonly string[], active: number, width: number):
 	return first;
 }
 
+export interface PanelTab {
+	readonly name: string;
+	readonly target: MouseTarget;
+}
+
 /** Nagłówek panelu: nazwa widoku i karty otwartych terminali. */
-export function panelHeader(theme: Theme, width: number, title: string, names: readonly string[], active: number): Row {
+export function panelHeader(theme: Theme, width: number, title: string, tabs: readonly PanelTab[], active: number): Row {
 	const bg = theme.color('panel.background'),
 		heading = ` ${title}  `,
-		labels = names.map((name, i) => ` ${i + 1}: ${sanitize(name)} `),
+		labels = tabs.map(({ name }, i) => ` ${i + 1}: ${sanitize(name)} `),
 		first = firstVisible(labels, active, width - cellWidth(heading));
 	return fit(
 		[
 			{ text: heading, fg: theme.color('panelTitle.activeForeground'), bg, bold: true },
 			...labels.slice(first).flatMap((text, i): Row => {
 				const isActive = first + i === active;
-				return [
-					{ text: isActive ? ACTIVE_MARK : ' ', fg: theme.color('panelTitle.activeBorder'), bg },
-					{ text, fg: theme.color(isActive ? 'panelTitle.activeForeground' : 'panelTitle.inactiveForeground'), bg, selected: isActive },
-				];
+				return withTarget(
+					[
+						{ text: isActive ? ACTIVE_MARK : ' ', fg: theme.color('panelTitle.activeBorder'), bg },
+						{ text, fg: theme.color(isActive ? 'panelTitle.activeForeground' : 'panelTitle.inactiveForeground'), bg, selected: isActive },
+					],
+					tabs[first + i]!.target,
+				);
 			}),
 		],
 		width,
@@ -267,9 +292,11 @@ export interface DialogState {
 	readonly detail: string;
 	readonly buttons: readonly string[];
 	readonly focusedButton: number;
+	/** Co robi mysz na przycisku o tym numerze. */
+	readonly buttonTarget: (index: number) => MouseTarget;
 }
 
-export function dialog(theme: Theme, width: number, { message, detail, buttons, focusedButton }: DialogState): Row[] {
+export function dialog(theme: Theme, width: number, { message, detail, buttons, focusedButton, buttonTarget }: DialogState): Row[] {
 	const bg = theme.color('editorWidget.background'),
 		fg = theme.color('editorWidget.foreground');
 	const text = (value: string, bold: boolean): Row[] => wrap(sanitize(value), width - 6).map(line => [{ text: `  ${line}`, fg, bg, bold }]);
@@ -285,6 +312,7 @@ export function dialog(theme: Theme, width: number, { message, detail, buttons, 
 				bg: background,
 				bold: isFocused,
 				selected: isFocused,
+				target: buttonTarget(i),
 			},
 		];
 	});
@@ -305,6 +333,7 @@ export interface QuickPickState {
 	readonly rows: readonly QuickPickRow[];
 	readonly activeItem: IQuickPickItem | undefined;
 	readonly isLoading: boolean;
+	readonly target: (item: IQuickPickItem) => MouseTarget;
 }
 
 /** Położenie pola tekstowego w ramce listy wyboru. */
@@ -323,7 +352,7 @@ export function quickPickTitle(theme: Theme, width: number, title: string): Row[
 export function quickPick(
 	theme: Theme,
 	width: number,
-	{ title, input, buttons, message, rows, activeItem, isLoading }: QuickPickState,
+	{ title, input, buttons, message, rows, activeItem, isLoading, target }: QuickPickState,
 ): Row[] {
 	const bg = theme.color(QUICK_PICK_BACKGROUND),
 		innerWidth = width - 2;
@@ -334,7 +363,7 @@ export function quickPick(
 		...(buttons ? [note(buttons, 'descriptionForeground')] : []),
 		...(message ? [note(message, 'editorWarning.foreground')] : []),
 		...(isLoading ? [note('Searching...', 'descriptionForeground')] : []),
-		...rows.map(row => quickPickRow(theme, innerWidth, row, row.item === activeItem)),
+		...rows.map(row => withTarget(quickPickRow(theme, innerWidth, row, row.item === activeItem), target(row.item))),
 	]);
 }
 
@@ -370,12 +399,6 @@ export function highlight(text: string, matches: readonly IMatch[] = [], style: 
 		offset = end;
 	}
 	return [...spans, { ...style, text: clean.slice(offset) }].filter(span => span.text);
-}
-
-/** Przewija listę tylko tyle, żeby pozycja `index` była widoczna. */
-export function scrollTopFor(index: number, scrollTop: number, visible: number, count: number): number {
-	const top = index < 0 ? scrollTop : Math.min(index, Math.max(scrollTop, index - visible + 1));
-	return Math.max(0, Math.min(top, count - visible));
 }
 
 export function box(theme: Theme, width: number, bg: string, content: readonly Row[]): Row[] {

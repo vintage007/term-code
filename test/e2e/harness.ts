@@ -67,6 +67,32 @@ export const KEY = {
 	paste: (text: string): string => `\x1b[200~${text}\x1b[201~`,
 };
 
+interface Cell {
+	readonly x: number;
+	readonly y: number;
+}
+const mouse =
+	(code: number, final: 'M' | 'm' = 'M') =>
+	({ x, y }: Cell): string =>
+		`\x1b[<${code};${x + 1};${y + 1}${final}`;
+/** Mysz w zapisie SGR, który włącza program. Położenia są liczone od zera. */
+export const MOUSE = {
+	press: mouse(0),
+	release: mouse(0, 'm'),
+	drag: mouse(32),
+	click: (cell: Cell): string => MOUSE.press(cell) + MOUSE.release(cell),
+	doubleClick: (cell: Cell): string => MOUSE.click(cell).repeat(2),
+	shiftClick: (cell: Cell): string => mouse(4)(cell) + mouse(4, 'm')(cell),
+	altClick: (cell: Cell): string => mouse(8)(cell) + mouse(8, 'm')(cell),
+	middleClick: (cell: Cell): string => mouse(1)(cell) + mouse(1, 'm')(cell),
+	rightClick: (cell: Cell): string => mouse(2)(cell) + mouse(2, 'm')(cell),
+	/** Przeciąga z jednego miejsca do drugiego. */
+	select: (from: Cell, to: Cell): string => MOUSE.press(from) + MOUSE.drag(to) + MOUSE.release(to),
+	wheelUp: mouse(64),
+	wheelDown: mouse(65),
+	wheelRight: mouse(67),
+};
+
 export interface Fixture {
 	readonly root: string;
 	readonly work: string;
@@ -152,7 +178,12 @@ export class App {
 		const core = (
 			this.term as unknown as { _core: { coreService: { isCursorHidden: boolean; decPrivateModes: { bracketedPasteMode: boolean } } } }
 		)._core.coreService;
-		return this.term.buffer.active.type === 'normal' && !core.isCursorHidden && !core.decPrivateModes.bracketedPasteMode;
+		return (
+			this.term.buffer.active.type === 'normal' &&
+			this.term.modes.mouseTrackingMode === 'none' &&
+			!core.isCursorHidden &&
+			!core.decPrivateModes.bracketedPasteMode
+		);
 	}
 	get screen(): string[] {
 		return Array.from(
@@ -173,6 +204,14 @@ export class App {
 	}
 	get status(): string {
 		return this.screen.at(-1)!;
+	}
+	/** Komórka, w której zaczyna się tekst, przesunięta o `dx`. */
+	find(text: string, dx = 0): { x: number; y: number } {
+		const y = this.screen.findIndex(line => line.includes(text));
+		if (y < 0) {
+			throw new Error(`Nie ma na ekranie: ${text}\n${this.screen.join('\n')}`);
+		}
+		return { x: this.screen[y]!.indexOf(text) + dx, y };
 	}
 	color(x: number, y: number): { fg: number; bg: number } {
 		const cell = this.term.buffer.active.getLine(y)!.getCell(x)!;
