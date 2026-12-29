@@ -1,22 +1,24 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { registerEditMenu } from '../../src/client/menu/editMenu.js';
 import { MenuContext, registerFileMenu, registerMenu } from '../../src/client/menu/fileMenu.js';
-import { MenuBar } from '../../src/client/menu/menuBar.js';
+import { BAR_MENUS, MenuBar } from '../../src/client/menu/menuBar.js';
 import { menu, titleBar } from '../../src/client/menu/renderer.js';
 import { characterKey, type KeyEvent } from '../../src/client/terminal/input.js';
 import type { Row } from '../../src/client/terminal/screen.js';
 import type { Theme } from '../../src/client/theme.js';
 import { MenuId } from '../../src/upstream/commands.js';
-import { ContextKeyService, Event, type IConfigurationService } from '../../src/upstream/editor.js';
+import { ContextKeyService, EditorContextKeys, Event, type IConfigurationService } from '../../src/upstream/editor.js';
 import type { IKeybindingService } from '../../src/upstream/keybindings.js';
 import type { ICommandService } from '../../src/upstream/quickInput.js';
 
 registerFileMenu();
+registerEditMenu();
 const theme = { color: () => '#000000' } as unknown as Theme;
 const press = (key: string): KeyEvent => ({ ...characterKey('a'), key });
 const text = (row: Row): string => row.map(span => span.text).join('');
 
-describe('menu File', () => {
+describe('menu z paska', () => {
 	let contextKeys: ContextKeyService, bar: MenuBar, executed: string[];
 	const focused = (): string | undefined => bar.focused?.label;
 
@@ -36,7 +38,7 @@ describe('menu File', () => {
 	});
 
 	it('pomija niedostępne pozycje i przechodzi przez końce', () => {
-		bar.open();
+		bar.openBarMenu();
 		assert.equal(focused(), 'New Text File');
 		bar.handleKey(press('down'));
 		bar.handleKey(press('down'));
@@ -51,7 +53,7 @@ describe('menu File', () => {
 
 	it('litera uruchamia pozycję, a wspólna dla dwóch pozycji tylko między nimi przechodzi', () => {
 		contextKeys.createKey('workbenchState', 'folder');
-		bar.open();
+		bar.openBarMenu();
 		bar.pressMnemonic('f');
 		assert.equal(focused(), 'Open Folder...');
 		bar.pressMnemonic('F');
@@ -62,7 +64,7 @@ describe('menu File', () => {
 	});
 
 	it('litera niedostępnej pozycji niczego nie robi', () => {
-		bar.open();
+		bar.openBarMenu();
 		bar.pressMnemonic('s');
 		bar.pressMnemonic('d');
 		assert.deepEqual(executed, []);
@@ -91,7 +93,7 @@ describe('menu File', () => {
 			['Close'],
 		);
 		tabMenu.handleKey(press('enter'));
-		tabMenu.open();
+		tabMenu.openBarMenu();
 		tabMenu.handleKey(press('enter'));
 		assert.deepEqual(calls, [
 			['zamknij', tab],
@@ -101,7 +103,7 @@ describe('menu File', () => {
 	});
 
 	it('w niskim oknie pokazuje wybraną pozycję', () => {
-		bar.open();
+		bar.openBarMenu();
 		bar.handleKey(press('up'));
 		const rows = menu(theme, bar, 6);
 		assert.equal(rows.length, 6);
@@ -113,7 +115,83 @@ describe('menu File', () => {
 	});
 
 	it('pasek zamienia znaki sterujące i mieści się w szerokości', () => {
-		assert.match(text(titleBar(theme, 60, 'zly\x1b[2J - projekt', false, {})), /^ File +zly␛\[2J - projekt +$/);
-		assert.equal(text(titleBar(theme, 30, 'x'.repeat(100), true, {})).length, 30);
+		const menus = BAR_MENUS.map(({ name }) => ({ name, isOpen: name === 'Edit', target: {} }));
+		assert.match(text(titleBar(theme, 60, 'zly\x1b[2J - projekt', menus)), /^ File {2}Edit +zly␛\[2J - projekt +$/);
+		assert.equal(text(titleBar(theme, 30, 'x'.repeat(100), menus)).length, 30);
 	});
+
+	it('strzałki w bok przechodzą między menu z paska, a menu kontekstowego nie zmieniają', () => {
+		bar.openBarMenu();
+		bar.handleKey(press('right'));
+		assert.equal(focused(), 'Undo');
+		assert.deepEqual(bar.origin, { x: ' File '.length, y: 1 }, 'wisi pod swoją nazwą');
+		bar.handleKey(press('right'));
+		assert.equal(focused(), 'New Text File');
+		bar.handleKey(press('left'));
+		assert.equal(bar.barMenu?.name, 'Edit');
+		bar.open(MenuId.EditorContext, { x: 5, y: 5 });
+		const before = bar.entries;
+		bar.handleKey(press('right'));
+		assert.equal(bar.entries, before);
+	});
+
+	it('Edit ma pozycje i kolejność z VS Code', () => {
+		bar.openBarMenu(BAR_MENUS[1]);
+		assert.deepEqual(
+			bar.entries.map(({ label, startsGroup }) => (startsGroup ? `- ${label}` : label)),
+			[
+				'Undo',
+				'Redo',
+				'- Cut',
+				'Copy',
+				'Paste',
+				'- Find',
+				'Replace',
+				'- Find in Files',
+				'Replace in Files',
+				'- Toggle Line Comment',
+				'Toggle Block Comment',
+			],
+		);
+	});
+
+	const clipboardCases: readonly (readonly [place: string, keys: readonly string[], commands: readonly string[]])[] = [
+		['bez fokusu w tekście', [], []],
+		[
+			'edytor i pola tekstowe',
+			[EditorContextKeys.textInputFocus.key],
+			['editor.action.clipboardCutAction', 'editor.action.clipboardCopyAction', 'editor.action.clipboardPasteAction'],
+		],
+		['eksplorator bez zaznaczenia', ['filesExplorerFocus'], []],
+		[
+			'eksplorator',
+			['filesExplorerFocus', 'explorerItemSelected', 'fileCopied'],
+			['filesExplorer.cut', 'filesExplorer.copy', 'filesExplorer.paste'],
+		],
+		['terminal', ['terminalFocus'], ['workbench.action.terminal.paste']],
+		[
+			'terminal z zaznaczeniem',
+			['terminalFocus', 'terminalTextSelected'],
+			['workbench.action.terminal.copySelection', 'workbench.action.terminal.paste'],
+		],
+		['wyniki szukania', ['fileMatchOrMatchFocus'], ['search.action.copyMatch']],
+		['lista skrótów', ['keybindingFocus'], ['keybindings.editor.copyKeybindingEntry']],
+	];
+	for (const [place, keys, commands] of clipboardCases) {
+		it(`Cut, Copy i Paste dotyczą miejsca z fokusem: ${place}`, () => {
+			for (const key of keys) {
+				contextKeys.createKey(key, true);
+			}
+			bar.openBarMenu(BAR_MENUS[1]);
+			const clipboard = bar.entries.filter(({ label }) => ['Cut', 'Copy', 'Paste'].includes(label));
+			assert.deepEqual(
+				clipboard.map(({ label }) => label),
+				['Cut', 'Copy', 'Paste'],
+			);
+			assert.deepEqual(
+				clipboard.filter(({ isEnabled }) => isEnabled).map(({ id }) => id),
+				commands,
+			);
+		});
+	}
 });

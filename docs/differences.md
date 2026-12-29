@@ -19,7 +19,7 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
 | `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | brak | przesuwają kartę | skrót z VS Code, `Ctrl+Shift+PageUp` i `Ctrl+Shift+PageDown`, też działa, ale wymaga brakujących klawiszy, a część terminali go przejmuje |
 | `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
-| `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
+| `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File, a z niego strzałkami w bok Edit | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
 | `Backspace` w eksploratorze | brak | usuwa plik, po potwierdzeniu | klawiatura Apple nie ma osobnego Delete |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
 
@@ -46,7 +46,9 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Obszar | term-code | Powód |
 |---|---|---|
 | Uruchomienie bez ścieżki | otwiera bieżący katalog | w terminalu katalog roboczy jest już wybrany |
-| Menu | tylko „File”, z dodanymi „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
+| Menu | tylko „File” i „Edit”; w „File” są też „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
+| Menu „Edit”: „Cut”, „Copy” i „Paste” | dotyczą tego, co ma fokus, także plików w eksploratorze; bez niczego do skopiowania są niedostępne | w VS Code są zawsze dostępne, ale „Cut” i „Copy” nie działają na plikach z eksploratora |
+| Menu „Edit”: „Emmet: Expand Abbreviation” | brak | Emmet to rozszerzenie wbudowane w VS Code, a program jeszcze nie uruchamia rozszerzeń |
 | Menu pod prawym przyciskiem | tylko pozycje, które program już obsługuje; paski aktywności, tytułu i stanu nie mają menu | w VS Code wybiera się tam głównie, co ma być widać, a tego jeszcze nie ma |
 | „Copy Relative Path” na głównym katalogu | niedostępne | VS Code kopiuje wtedy pusty tekst |
 | „Open in Integrated Terminal” | także w palecie | każde polecenie ma działać bez myszy; VS Code ma je tylko w menu |

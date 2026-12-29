@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: menu File i Edit, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -27,6 +27,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 |---|---|
 | `F1` | paleta poleceń |
 | `F10`, `Alt+F` | menu File: wszystkie działania na plikach i katalogach |
+| `F10` i `→`, `Alt+E` | menu Edit: cofanie, schowek, szukanie i komentarze |
 | `Ctrl+O` | otwórz katalog, repozytorium albo plik |
 | `Ctrl+N`, `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik bez nazwy, nowy plik w katalogu, nowy katalog |
 | `F2`, `Delete` w eksploratorze | zmień nazwę, usuń na stałe po potwierdzeniu |

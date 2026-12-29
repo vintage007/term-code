@@ -27,8 +27,8 @@ import { FileOperations } from '../files/fileOperations.js';
 import { createKeybindingsEditing } from '../keybindings/keybindingsEditing.js';
 import { KeybindingsEditor, updateKeybindingsContextKeys } from '../keybindings/keybindingsEditor.js';
 import { UserKeybindings } from '../keybindings/userKeybindings.js';
-import { MenuBar } from '../menu/menuBar.js';
-import { menu, TITLE_BAR_ROWS, titleBar } from '../menu/renderer.js';
+import { BAR_MENUS, MenuBar } from '../menu/menuBar.js';
+import { menu, TITLE_BAR_ROWS, titleBar, type TitleBarMenu } from '../menu/renderer.js';
 import { TerminalPanel } from '../panel/terminalPanel.js';
 import { SearchView } from '../search/searchView.js';
 import { TextSearch } from '../search/textSearch.js';
@@ -654,10 +654,11 @@ export class Workbench extends Disposable {
 		return true;
 	}
 
-	openMenu(): void {
+	/** Otwiera menu z paska o podanej nazwie, a bez niej pierwsze. */
+	openMenu(name?: unknown): void {
 		this.quickInput.cancel(QuickInputHideReason.Blur);
 		this.updateContextKeys();
-		this.menuBar.open();
+		this.menuBar.openBarMenu(BAR_MENUS.find(candidate => candidate.name === name));
 		this.requestRender();
 	}
 	/** Menu w miejscu kliknięcia. Jego pozycje dotyczą tego, co ma teraz fokus, albo podanej karty. */
@@ -1499,7 +1500,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Od tych kluczy zależy dostępność pozycji menu „File”. */
+	/** Od tych kluczy zależy dostępność pozycji menu z paska. */
 	private updateMenuContextKeys(isExplorerFocused: boolean): void {
 		const { contextKeys } = this.services,
 			{ active, explorer } = this;
@@ -1703,7 +1704,7 @@ export class Workbench extends Disposable {
 			isActive: this.isSideBarVisible && view === this.sideBarView,
 			target: this.activityTarget(view),
 		}));
-		screen.put(0, 0, titleBar(theme, columns, this.title, this.menuBar.isFileMenuOpen, { press: () => this.openMenu() }));
+		screen.put(0, 0, titleBar(theme, columns, this.title, this.barMenus));
 		put(0, TITLE_BAR_ROWS, views.activityBar(theme, this.bodyRows, activities));
 
 		let cursor: { x: number; y: number } | undefined;
@@ -1780,10 +1781,10 @@ export class Workbench extends Disposable {
 				origin: { x: Math.max(0, Math.min(origin.x, columns - width)), y: Math.max(0, Math.min(origin.y, rows - box.length)) },
 				width,
 				height: box.length,
-				dismiss: ({ button }) => {
+				dismiss: ({ button, y }) => {
 					this.menuBar.close();
-					// Prawy przycisk obok od razu otwiera następne menu.
-					return button === 'right';
+					// Prawy przycisk obok i nazwa innego menu na pasku od razu otwierają następne menu.
+					return button === 'right' || y < TITLE_BAR_ROWS;
 				},
 				scroll: lines => this.menuBar.viewport.scroll(lines),
 			};
@@ -1812,6 +1813,19 @@ export class Workbench extends Disposable {
 			cursor = recorder ? { x: x + recorder.cursor.x, y: y + recorder.cursor.y } : cursor;
 		}
 		this.terminal.draw(cursor);
+	}
+
+	private get barMenus(): TitleBarMenu[] {
+		return BAR_MENUS.map(({ name }) => {
+			const isOpen = this.menuBar.barMenu?.name === name;
+			const press = (): void => {
+				// Otwarte menu zamknęło już samo kliknięcie poza nim.
+				if (!isOpen) {
+					this.openMenu(name);
+				}
+			};
+			return { name, isOpen, target: { press } };
+		});
 	}
 
 	private get title(): string {

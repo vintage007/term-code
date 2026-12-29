@@ -31,7 +31,7 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 | `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, dodaj kursor; o ile terminal je przekazuje |
 | Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
 | Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny |
-| Listy, pola, przyciski, menu „File”, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka |
+| Listy, pola, przyciski, menu „File” i „Edit”, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy drugiego menu od razu je otwiera |
 | Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
 | Lista skrótów | podwójne kliknięcie zmienia skrót |
 | Terminal | przeciąganie zaznacza, podwójne kliknięcie słowo, potrójne wiersz; `Ctrl+C` kopiuje |
@@ -157,6 +157,7 @@ W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudz
 |---|---|
 | `↑`, `↓`, `Enter` | wybierz i uruchom |
 | podkreślona litera, np. `N`, `O`, `S` | uruchom od razu; `F` przechodzi między „Open Folder” i „Close Folder”, a uruchamia `Enter` |
+| `←`, `→` | przejdź do [menu Edit](#menu-edit) i z powrotem |
 | `Escape`, `F10` | zamknij |
 
 Te skróty działają też bez otwierania menu:
@@ -171,7 +172,7 @@ Te skróty działają też bez otwierania menu:
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+Shift+S`\* | zapisz pod inną nazwą; bez rozszerzonych klawiszy: `F10`, `A` |
 | `F2` w eksploratorze | zmień nazwę; ścieżka, np. `docs/a.md`, przenosi plik |
-| `Ctrl+C`, `Ctrl+V` w eksploratorze | [skopiuj](#jak-skopiować-plik-lub-katalog) do zaznaczonego katalogu; tych skrótów nie ma w menu |
+| `Ctrl+C`, `Ctrl+V` w eksploratorze | [skopiuj](#jak-skopiować-plik-lub-katalog) do zaznaczonego katalogu; w menu są w „Edit” |
 | `Ctrl+X`, `Ctrl+V` w eksploratorze | wytnij i [przenieś](#jak-przenieść-plik-katalog-lub-kartę) do zaznaczonego katalogu |
 | `Delete`, `Backspace` w eksploratorze | usuń na stałe, po potwierdzeniu |
 | `Ctrl+W` | zamknij kartę |
@@ -181,6 +182,22 @@ Te skróty działają też bez otwierania menu:
 - **Nazwa nowego pliku** może zawierać katalogi: `docs/plan.md` utworzy także `docs`. Ukośnik na końcu, np. `docs/`, tworzy sam katalog. `Enter` zatwierdza, `Escape` rezygnuje.
 - **Nowy plik w głównym katalogu:** w eksploratorze naciśnij `↑` na pierwszej pozycji. Zaznaczy się nazwa katalogu i nowy plik powstanie w nim.
 - **„Rename” i „Delete Permanently” z menu** dotyczą pozycji zaznaczonej w eksploratorze, a gdy piszesz w pliku, właśnie tego pliku.
+
+### Menu Edit
+
+Stoi obok „File”. Otwiera je kliknięcie, `Alt+E` albo `F10` i `→`. Klawisze w menu są te same co w „File”.
+
+| Pozycja | Skrót | Działanie |
+|---|---|---|
+| Undo, Redo | `Ctrl+Z`, `Ctrl+Y` | cofnij, ponów |
+| Cut, Copy, Paste | `Ctrl+X`, `Ctrl+C`, `Ctrl+V` | wytnij, kopiuj, wklej |
+| Find, Replace | `Ctrl+F`, `Ctrl+H` | [szukaj, zamień w pliku](#szukanie-i-zamiana-w-pliku) |
+| Find in Files, Replace in Files | `Ctrl+Shift+F`\*, `Ctrl+Shift+H`\* | [szukaj, zamień w projekcie](#szukanie-i-zamiana-w-projekcie) |
+| Toggle Line Comment | `Ctrl+/` | zamień wiersz w komentarz i z powrotem |
+| Toggle Block Comment | `Ctrl+Shift+A`\* | to samo z zaznaczonym fragmentem |
+
+- **„Cut”, „Copy” i „Paste” dotyczą miejsca, w którym jesteś:** tekstu w edytorze, plików w eksploratorze, zaznaczenia w terminalu. Pozycja jest wyszarzona, gdy nie da się jej tam użyć, np. „Cut” w terminalu.
+- **Menu działa też bez rozszerzonych klawiszy**, więc stąd uruchomisz polecenia oznaczone gwiazdką.
 
 ### Okno wyboru pliku lub katalogu
 

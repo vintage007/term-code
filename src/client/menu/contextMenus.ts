@@ -98,7 +98,7 @@ function registerSearchMenu(): void {
 function registerTerminalMenus(): void {
 	registerMenu(MenuId.TerminalInstanceContext, {
 		'3_edit': [
-			['workbench.action.terminal.copySelection', 'Copy', ContextKeyExpr.has('terminalTextSelected')],
+			['workbench.action.terminal.copySelection', 'Copy', MenuContext.hasTerminalSelection],
 			['workbench.action.terminal.paste', 'Paste'],
 			['workbench.action.terminal.selectAll', 'Select All'],
 		],

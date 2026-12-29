@@ -3,6 +3,10 @@ import { ContextKeyExpr, type ContextKeyExpression } from '../../upstream/editor
 
 /** Stan okna, od którego zależy dostępność pozycji menu. Ustawia go okno programu przed każdym poleceniem. */
 export const MenuContext = {
+	/** Fokus jest na liście plików, w terminalu. Nazwy z VS Code. */
+	inExplorer: ContextKeyExpr.has('filesExplorerFocus'),
+	inTerminal: ContextKeyExpr.has('terminalFocus'),
+	hasTerminalSelection: ContextKeyExpr.has('terminalTextSelected'),
 	hasFolder: ContextKeyExpr.equals('workbenchState', 'folder'),
 	hasEditor: ContextKeyExpr.has('editorIsOpen'),
 	hasFile: ContextKeyExpr.has('fileIsOpen'),
