@@ -3,10 +3,7 @@ import { Disposable, Emitter, EndOfLinePreference, TextModel, type URI } from '.
 import { FileOperationError, FileOperationResult, VSBuffer, type IFileService } from '../../upstream/remote.js';
 import { TerminalCodeEditor } from './codeEditor.js';
 import type { Languages } from './languages.js';
-import type { EditorServices } from './services.js';
-
-/** `DEFAULT_CREATION_OPTIONS` nie wykrywa wcięć, choć domyślne ustawienia VS Code to robią. */
-const MODEL_OPTIONS = { ...TextModel.DEFAULT_CREATION_OPTIONS, detectIndentation: true };
+import { MODEL_OPTIONS, type EditorServices } from './services.js';
 
 /** Plik na dysku jest nowszy niż wersja, którą otwarto. */
 export class SaveConflictError extends Error {}

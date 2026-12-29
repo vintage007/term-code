@@ -31,6 +31,8 @@ const product = {
 const overrides = {
 	'base/browser/window.ts': 'src/upstream/overrides/window.ts',
 	'base/node/ripgrep.ts': 'src/upstream/overrides/ripgrep.ts',
+	'editor/contrib/find/browser/findOptionsWidget.ts': 'src/client/editor/findWidget.ts',
+	'editor/contrib/find/browser/findWidget.ts': 'src/client/editor/findWidget.ts',
 	'server/node/serverServices.ts': 'src/server/services.ts',
 };
 
@@ -138,7 +140,10 @@ function copyAssets() {
 	copyLanguages(path.join(assets, 'extensions'));
 	cpSync(path.join(vscode, 'extensions/theme-defaults/themes'), path.join(assets, 'themes'), { recursive: true });
 	cpSync(path.join(root, 'node_modules/vscode-oniguruma/release/onig.wasm'), path.join(assets, 'onig.wasm'));
+	// Statycznie zlinkowany, więc nie zależy od wersji glibc.
+	cpSync(path.join(root, `node_modules/@vscode/ripgrep-universal/bin/${process.platform}-${process.arch}/rg`), path.join(out, 'bin/rg'));
 	mkdirSync(path.join(out, 'licenses/vscode'), { recursive: true });
+	cpSync(path.join(root, 'licenses'), path.join(out, 'licenses'), { recursive: true });
 	cpSync(path.join(root, 'LICENSE'), path.join(out, 'licenses/LICENSE'));
 	for (const file of ['LICENSE.txt', 'ThirdPartyNotices.txt']) {
 		cpSync(path.join(vscode, file), path.join(out, 'licenses/vscode', file));

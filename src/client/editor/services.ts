@@ -1,15 +1,24 @@
 import {
 	ContextKeyService,
 	Event,
+	IAccessibilityService,
+	IClipboardService,
 	ICodeEditorService,
 	IConfigurationService,
 	IContextKeyService,
+	IContextViewService,
 	IDialogService,
+	IHoverService,
+	IKeybindingService,
 	ILanguageConfigurationService,
 	ILanguageService,
 	ILogService,
+	IModelService,
+	InMemoryStorageService,
 	INotificationService,
 	InstantiationService,
+	IQuickInputService,
+	IStorageService,
 	ITelemetryService,
 	IThemeService,
 	ITreeSitterLibraryService,
@@ -19,13 +28,31 @@ import {
 	NullLogService,
 	NullTelemetryService,
 	ServiceCollection,
+	TextModel,
 	UndoRedoService,
-	type ICodeEditor,
 } from '../../upstream/editor.js';
 import type { Theme } from '../theme.js';
+import type { TerminalCodeEditor } from './codeEditor.js';
+
+/** `DEFAULT_CREATION_OPTIONS` nie wykrywa wcięć, choć domyślne ustawienia VS Code to robią. */
+export const MODEL_OPTIONS = { ...TextModel.DEFAULT_CREATION_OPTIONS, detectIndentation: true };
+
+/** To, czego edytor potrzebuje od okna programu. */
+export interface EditorHost {
+	readonly activeEditor: () => TerminalCodeEditor | undefined;
+	/** Edytor albo pole tekstowe, do którego trafia pisanie. */
+	readonly focusedInput: () => TerminalCodeEditor | undefined;
+	/** Przenosi fokus do edytora aktywnej karty. */
+	readonly focusEditor: () => void;
+	readonly quickInput: () => IQuickInputService;
+	readonly notify: (message: string) => void;
+	/** Pokazuje tekst na pasku stanu do następnego klawisza. */
+	readonly showStatus: (message: string) => void;
+}
 
 /** Usługi, których potrzebują model i polecenia edytora VS Code. */
 export interface EditorServices {
+	readonly host: EditorHost;
 	readonly instantiation: InstantiationService;
 	readonly languages: LanguageService;
 	readonly languageConfigurations: ILanguageConfigurationService;
@@ -33,28 +60,30 @@ export interface EditorServices {
 	readonly theme: Theme;
 }
 
-export function createEditorServices(
-	theme: Theme,
-	activeEditor: () => { readonly editor: ICodeEditor; readonly focused: boolean } | undefined,
-	notify: (message: string) => void,
-): EditorServices {
-	// Ustawienia użytkownika jeszcze nie są obsługiwane; `undefined` oznacza wartość domyślną.
-	const configuration = { getValue: () => undefined, onDidChangeConfiguration: Event.None } as unknown as IConfigurationService;
+export function createEditorServices(theme: Theme, host: EditorHost): EditorServices {
+	// Ustawienia użytkownika jeszcze nie są obsługiwane; `undefined` oznacza wartość domyślną, a pusty obiekt brak ustawień.
+	const configuration = {
+		getValue: (section?: unknown) => (typeof section === 'string' ? undefined : {}),
+		onDidChangeConfiguration: Event.None,
+	} as unknown as IConfigurationService;
 	const languages = new LanguageService();
 	const languageConfigurations = new LanguageConfigurationService(configuration, languages);
 	const contextKeys = new ContextKeyService(configuration);
 	const notifications = {
-		info: notify,
-		warn: notify,
-		error: (error: unknown) => notify(error instanceof Error ? error.message : String(error)),
+		info: host.notify,
+		warn: host.notify,
+		error: (error: unknown) => host.notify(error instanceof Error ? error.message : String(error)),
+		notify: ({ message }: { message: unknown }) => host.notify(String(message)),
 	} as unknown as INotificationService;
 	const codeEditors = {
-		getActiveCodeEditor: () => activeEditor()?.editor ?? null,
-		getFocusedCodeEditor: () => {
-			const active = activeEditor();
-			return active?.focused ? active.editor : null;
-		},
+		getActiveCodeEditor: () => host.activeEditor() ?? null,
+		getFocusedCodeEditor: () => host.focusedInput() ?? null,
 	} as unknown as ICodeEditorService;
+	// Lista wyboru sama używa tych usług, więc powstaje po nich.
+	const quickInput = {
+		pick: (...args: Parameters<IQuickInputService['pick']>) => host.quickInput().pick(...args),
+		createInputBox: () => host.quickInput().createInputBox(),
+	};
 	const instantiation = new InstantiationService(
 		new ServiceCollection(
 			[IConfigurationService, configuration],
@@ -69,8 +98,18 @@ export function createEditorServices(
 			[IThemeService, { getColorTheme: () => theme.data, onDidColorThemeChange: Event.None }],
 			[ITreeSitterLibraryService, { supportsLanguage: () => false }],
 			[ICodeEditorService, codeEditors],
+			[IModelService, { getCreationOptions: () => MODEL_OPTIONS }],
+			[IQuickInputService, quickInput],
+			// Opcje szukania i historia poleceń żyją do końca programu.
+			[IStorageService, new InMemoryStorageService()],
+			// Kontroler szukania tylko przekazuje je do okna, a nasze okno ich nie używa.
+			[IAccessibilityService, {}],
+			[IClipboardService, {}],
+			[IContextViewService, {}],
+			[IHoverService, {}],
+			[IKeybindingService, {}],
 		),
 		true,
 	);
-	return { instantiation, languages, languageConfigurations, contextKeys, theme };
+	return { host, instantiation, languages, languageConfigurations, contextKeys, theme };
 }

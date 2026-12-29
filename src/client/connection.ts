@@ -1,6 +1,12 @@
 import * as net from 'node:net';
 import { SERVER_START_TIMEOUT_MS } from '../shared/limits.js';
-import { RECOVERY_CHANNEL, REMOTE_AUTHORITY, type RecoveryChannelCommands } from '../shared/protocol.js';
+import {
+	RECOVERY_CHANNEL,
+	REMOTE_AUTHORITY,
+	SEARCH_CHANNEL,
+	type RecoveryChannelCommands,
+	type SearchChannelCommands,
+} from '../shared/protocol.js';
 import {
 	connectRemoteAgentManagement,
 	DiskFileSystemProviderClient,
@@ -16,6 +22,7 @@ import {
 	SignService,
 	URI,
 	WebSocketRemoteConnection,
+	type CancellationToken,
 	type IChannel,
 	type IFileService,
 	type ISocket,
@@ -35,6 +42,11 @@ export interface ServerConnection {
 		command: K,
 		args: RecoveryChannelCommands[K]['args'],
 	): Promise<RecoveryChannelCommands[K]['result']>;
+	search<K extends keyof SearchChannelCommands>(
+		command: K,
+		args: SearchChannelCommands[K]['args'],
+		token?: CancellationToken,
+	): Promise<SearchChannelCommands[K]['result']>;
 	dispose(): void;
 }
 
@@ -108,6 +120,7 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 	return {
 		files,
 		recovery: (command, args) => channel(RECOVERY_CHANNEL).call(command, args),
+		search: (command, args, token) => channel(SEARCH_CHANNEL).call(command, args, token),
 		dispose: () => {
 			files.dispose();
 			connection.dispose();

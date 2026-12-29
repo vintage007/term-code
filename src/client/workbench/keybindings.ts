@@ -8,6 +8,7 @@ import {
 	ResolvedKeybindingItem,
 	ResultKind,
 	USLayoutResolvedKeybinding,
+	type ResolvedKeybinding,
 } from '../../upstream/commands.js';
 import type { ContextKeyService } from '../../upstream/editor.js';
 import type { KeyEvent } from '../terminal/input.js';
@@ -55,8 +56,12 @@ export class Keybindings {
 		this.chords = [];
 	}
 
+	lookup(command: string): ResolvedKeybinding | undefined {
+		return this.resolver.lookupPrimaryKeybinding(command, this.contextKeys)?.resolvedKeybinding;
+	}
+
 	label(command: string): string {
-		return this.resolver.lookupPrimaryKeybinding(command, this.contextKeys)?.resolvedKeybinding?.getLabel() ?? '';
+		return this.lookup(command)?.getLabel() ?? '';
 	}
 }
 
