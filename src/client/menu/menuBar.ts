@@ -5,7 +5,7 @@ import type { IKeybindingService } from '../../upstream/keybindings.js';
 import type { KeyEvent } from '../terminal/input.js';
 import type { MouseTarget, Point } from '../terminal/mouse.js';
 import { ListViewport } from '../workbench/list.js';
-import { TITLE_BAR_ROWS, type MenuEntry, type MenuState } from './renderer.js';
+import { barMenuWidth, TITLE_BAR_ROWS, type MenuEntry, type MenuState } from './renderer.js';
 
 export interface MenuBarHost {
 	readonly contextKeys: ContextKeyService;
@@ -19,11 +19,19 @@ export interface MenuBarHost {
 
 const MNEMONIC_MARK = '&&';
 
-/** Menu „File” na pasku wisi tuż pod nim. */
-const MENU_BAR_ORIGIN: Point = { x: 0, y: TITLE_BAR_ROWS };
+/** Menu z paska na górze okna. */
+export interface BarMenu {
+	readonly id: MenuId;
+	readonly name: string;
+}
+/** Od lewej, w kolejności z VS Code (`menubar.contribution.ts`). */
+export const BAR_MENUS: readonly BarMenu[] = [
+	{ id: MenuId.MenubarFileMenu, name: 'File' },
+	{ id: MenuId.MenubarEditMenu, name: 'Edit' },
+];
 
 /**
- * Otwarte menu: „File” z paska albo menu pod prawym przyciskiem myszy. Pozycje, ich kolejność i dostępność podaje rejestr
+ * Otwarte menu: jedno z paska albo menu pod prawym przyciskiem myszy. Pozycje, ich kolejność i dostępność podaje rejestr
  * menu z VS Code.
  */
 export class MenuBar implements MenuState {
@@ -31,9 +39,11 @@ export class MenuBar implements MenuState {
 	private items: readonly MenuEntry[] | undefined;
 	private focusedIndex = 0;
 	private context: unknown;
+	/** Otwarte menu z paska. Menu pod prawym przyciskiem nim nie jest. */
+	barMenu: BarMenu | undefined;
 	readonly viewport = new ListViewport();
 	/** Tu ma być lewy górny róg menu, o ile się tam zmieści. */
-	origin = MENU_BAR_ORIGIN;
+	origin: Point = { x: 0, y: 0 };
 
 	constructor(private readonly host: MenuBarHost) {
 		this.menus = new MenuService(host.commands, host.keybindings, new InMemoryStorageService());
@@ -50,13 +60,16 @@ export class MenuBar implements MenuState {
 		return this.items?.[this.focusedIndex];
 	}
 
-	get isFileMenuOpen(): boolean {
-		return this.isOpen && this.origin === MENU_BAR_ORIGIN;
+	/** Menu wisi pod swoją nazwą na pasku. */
+	openBarMenu(menu = BAR_MENUS[0]!): void {
+		const x = BAR_MENUS.slice(0, BAR_MENUS.indexOf(menu)).reduce((sum, { name }) => sum + barMenuWidth(name), 0);
+		this.open(menu.id, { x, y: TITLE_BAR_ROWS });
+		this.barMenu = menu;
 	}
-
 	/** Dostępność pozycji zależy od miejsca, w którym był fokus. */
-	open(menu = MenuId.MenubarFileMenu, origin = MENU_BAR_ORIGIN, context?: unknown): void {
+	open(menu: MenuId, origin: Point, context?: unknown): void {
 		const groups = this.menus.getMenuActions(menu, this.host.contextKeys);
+		this.barMenu = undefined;
 		this.origin = origin;
 		this.context = context;
 		this.items = groups.flatMap(([, actions], group) =>
@@ -74,6 +87,7 @@ export class MenuBar implements MenuState {
 	}
 	close(): void {
 		this.items = undefined;
+		this.barMenu = undefined;
 		this.context = undefined;
 	}
 
@@ -108,6 +122,9 @@ export class MenuBar implements MenuState {
 			this.move(key === 'home' ? 1 : -1);
 		} else if (key === 'enter' || key === 'space') {
 			this.runFocused();
+		} else if (this.barMenu && (key === 'left' || key === 'right')) {
+			const index = BAR_MENUS.indexOf(this.barMenu) + (key === 'right' ? 1 : -1);
+			this.openBarMenu(BAR_MENUS.at(index % BAR_MENUS.length));
 		} else if (alt && !ctrl) {
 			this.pressMnemonic(key);
 		}

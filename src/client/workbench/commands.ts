@@ -18,15 +18,16 @@ import {
 import { QuickPickFocus } from '../../upstream/quickInput.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
 import { registerContextMenus } from '../menu/contextMenus.js';
+import { registerEditMenu } from '../menu/editMenu.js';
 import { MenuContext, registerFileMenu } from '../menu/fileMenu.js';
 import type { Workbench } from './workbench.js';
 
 export const COMMAND_PALETTE_PREFIX = '>';
+const FOCUS_MENU_BAR = 'workbench.actions.menubar.focus';
 
-const inExplorer = ContextKeyExpr.has('filesExplorerFocus'),
+const { inExplorer, inTerminal } = MenuContext,
 	inList = ContextKeyExpr.has('listFocus'),
-	inTerminal = ContextKeyExpr.has('terminalFocus'),
-	inTerminalSelection = ContextKeyExpr.and(inTerminal, ContextKeyExpr.has('terminalTextSelected')),
+	inTerminalSelection = ContextKeyExpr.and(inTerminal, MenuContext.hasTerminalSelection),
 	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
 	inTextInput = EditorContextKeys.textInputFocus,
 	hasNotification = ContextKeyExpr.has('notificationToastsVisible'),
@@ -40,7 +41,7 @@ type Definition = readonly [
 	id: string,
 	/** Nazwa w palecie poleceń; bez niej polecenie jest dostępne tylko przez skrót. */
 	title: string | undefined,
-	/** `context` to karta, na której otwarto menu; ze skrótu i z palety go nie ma. */
+	/** `context` to karta, na której otwarto menu, albo `args` ze skrótu; z palety go nie ma. */
 	run: (workbench: Workbench, context: unknown) => unknown,
 	keys?: readonly number[],
 	when?: ContextKeyExpression,
@@ -50,9 +51,9 @@ type Definition = readonly [
 const COMMANDS: readonly Definition[] = [
 	// `Alt+F` zajmuje w VS Code litera menu. Oba skróty dostaje w terminalu powłoka, więc `mc` i `htop` mają swój `F10`.
 	[
-		'workbench.actions.menubar.focus',
+		FOCUS_MENU_BAR,
 		'Focus Application Menu',
-		w => w.openMenu(),
+		(w, context) => w.openMenu(context),
 		[KeyCode.F10, KeyMod.Alt | KeyCode.KeyF, KeyMod.Alt | KeyCode.F10],
 	],
 	['workbench.action.files.newUntitledFile', 'File: New Untitled Text File', w => w.newUntitledFile(), [KeyMod.CtrlCmd | KeyCode.KeyN]],
@@ -579,6 +580,7 @@ export const COMMANDS_SKIPPING_SHELL: ReadonlySet<string> = new Set([...DEFAULT_
 
 export function registerWorkbenchCommands(workbench: Workbench): void {
 	registerFileMenu();
+	registerEditMenu();
 	registerContextMenus();
 	for (const [id, title, run, keys = [], when] of COMMANDS) {
 		CommandsRegistry.registerCommand(id, (_services, context: unknown) => run(workbench, context));
@@ -588,6 +590,13 @@ export function registerWorkbenchCommands(workbench: Workbench): void {
 		const [primary = 0, ...secondary] = keys;
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary, secondary });
 	}
+	// Litera menu „Edit”. Skrót jest dodatkowy, żeby listy nadal pokazywały przy tym poleceniu `F10`.
+	KeybindingsRegistry.registerKeybindingRule({
+		id: FOCUS_MENU_BAR,
+		weight: KeybindingWeight.WorkbenchContrib,
+		secondary: [KeyMod.Alt | KeyCode.KeyE],
+		args: 'Edit',
+	});
 	for (const [id, primary, when] of LOCAL_KEYS) {
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary });
 	}

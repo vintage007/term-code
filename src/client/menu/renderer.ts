@@ -16,29 +16,39 @@ export interface MenuEntry {
 }
 
 export const TITLE_BAR_ROWS = 1;
-const MENU_NAME = 'File';
 const BORDER = '│',
 	LINE = '─';
 /** Odstęp między najdłuższą nazwą a skrótem. */
 const GAP = 3;
 
+/** Nazwa menu na pasku na górze okna. */
+export interface TitleBarMenu {
+	readonly name: string;
+	readonly isOpen: boolean;
+	readonly target: MouseTarget;
+}
+
+/** Nazwa ma po jednej spacji z każdej strony. */
+const barMenuLabel = (name: string): string => ` ${name} `;
+export const barMenuWidth = (name: string): number => cellWidth(barMenuLabel(name));
+
 /** Pasek na górze okna: menu, a na środku nazwa pliku i katalogu. */
-export function titleBar(theme: Theme, width: number, title: string, isMenuOpen: boolean, menuTarget: MouseTarget): Row {
+export function titleBar(theme: Theme, width: number, title: string, menus: readonly TitleBarMenu[]): Row {
 	const bg = theme.color('titleBar.activeBackground'),
-		fg = theme.color('titleBar.activeForeground');
-	const menu = isMenuOpen
-		? {
-				fg: theme.color('menubar.selectionForeground'),
-				bg: theme.color('menubar.selectionBackground', 'titleBar.activeBackground'),
-				selected: true,
-			}
-		: { fg, bg };
-	const name = highlightMnemonic(` ${MENU_NAME} `, 1, menu),
-		nameWidth = MENU_NAME.length + 2,
+		fg = theme.color('titleBar.activeForeground'),
+		open = {
+			fg: theme.color('menubar.selectionForeground'),
+			bg: theme.color('menubar.selectionBackground', 'titleBar.activeBackground'),
+			selected: true,
+		};
+	const names = menus.flatMap(({ name, isOpen, target }) =>
+			withTarget(highlightMnemonic(barMenuLabel(name), 1, isOpen ? open : { fg, bg }), target),
+		),
+		namesWidth = menus.reduce((sum, { name }) => sum + barMenuWidth(name), 0),
 		// Tyle samo miejsca po obu stronach, żeby tytuł był na środku okna.
-		text = ellipsize(sanitize(title), Math.max(0, width - nameWidth * 2)),
-		before = Math.max(0, Math.floor((width - cellWidth(text)) / 2) - nameWidth);
-	return fit([...withTarget(name, menuTarget), { text: ' '.repeat(before) + text, fg, bg }], width, bg);
+		text = ellipsize(sanitize(title), Math.max(0, width - namesWidth * 2)),
+		before = Math.max(0, Math.floor((width - cellWidth(text)) / 2) - namesWidth);
+	return fit([...names, { text: ' '.repeat(before) + text, fg, bg }], width, bg);
 }
 
 export interface MenuState {
