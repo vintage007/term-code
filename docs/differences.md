@@ -9,7 +9,7 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | Skrót | VS Code | term-code | Powód |
 |---|---|---|---|
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | zwinięcie i rozwinięcie kodu | strona w górę, strona w dół | klawiatura Apple nie ma osobnych PageUp i PageDown |
-| `Ctrl+]` | wcięcie wiersza | następna karta | `Ctrl+PageDown` wymaga brakującego klawisza; wcięcie zaznaczenia działa pod `Tab` |
+| `Ctrl+]`, `Ctrl+[` | zwiększenie i zmniejszenie wcięcia wiersza | następna i poprzednia karta | `Ctrl+PageDown` i `Ctrl+PageUp` wymagają brakujących klawiszy; wcięcie zmieniają `Tab` i `Shift+Tab` |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
 
 `Ctrl+Shift+P` i `Shift+Enter` w oknie szukania docierają tylko z terminali z rozszerzonymi klawiszami (niżej). Zawsze działają `F1` i `Shift+F3`.
@@ -18,9 +18,9 @@ Skróty opcji szukania (`Alt+C`, `Alt+W`, `Alt+R`, `Alt+L`) na Macu często wpis
 
 ### Kiedy działa `Ctrl+Shift+[`
 
-Klasyczny terminal wysyła `Ctrl+Shift+[` tak samo jak `Escape`, a `Ctrl+Shift+]` tak samo jak `Ctrl+]`. Program włącza rozszerzone klawisze tam, gdzie terminal je zna, np. w iTerm2, kitty, Ghostty, WezTerm i foot.
+Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `Ctrl+Shift+]` tak samo jak `Ctrl+]`. Program włącza rozszerzone klawisze tam, gdzie terminal je zna, np. w iTerm2, kitty, Ghostty, WezTerm i foot.
 
-- **Terminal.app** w macOS ich nie ma. Zostają `Fn+↑` i `Fn+↓`, czyli PageUp i PageDown.
+- **Terminal.app** w macOS ich nie ma. Zostają `Fn+↑` i `Fn+↓`, czyli PageUp i PageDown, a z `Ctrl` poprzednia i następna karta.
 - **tmux** przekazuje je po dopisaniu do `~/.tmux.conf`:
 
   ```

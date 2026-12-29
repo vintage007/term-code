@@ -188,7 +188,8 @@ function simpleKey(input: string): [KeyEvent | undefined, number] {
 	return [char < ' ' || char === '\x7f' ? controlKey(char.charCodeAt(0)) : characterKey(char, NO_MODIFIERS), char.length];
 }
 
-function characterKey(char: string, modifiers: Modifiers): KeyEvent {
+/** Klawisz, który w układzie US wpisuje podany znak. */
+export function characterKey(char: string, modifiers: Modifiers = NO_MODIFIERS): KeyEvent {
 	const base = SHIFTED.get(char) ?? char.toLowerCase();
 	return key(base === ' ' ? 'space' : base, { ...modifiers, shift: modifiers.shift || base !== char });
 }

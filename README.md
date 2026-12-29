@@ -21,7 +21,7 @@ Wspierane systemy: Linux x64 i arm64 z glibc 2.28 lub nowszym oraz macOS 13.5 lu
 
 ## Skróty
 
-Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przekazuje `Cmd`. Różnice opisuje [docs/differences.md](docs/differences.md).
+Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przekazuje `Cmd`. Najważniejsze są poniżej, pełna lista w [docs/keymap.md](docs/keymap.md), a różnice w [docs/differences.md](docs/differences.md).
 
 | Skrót | Działanie |
 |---|---|
@@ -31,8 +31,9 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Tab`, `Spacja` w oknie szukania | przejdź do opcji, włącz lub wyłącz |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
-| `Ctrl+]`, `Alt+1`…`Alt+9` | następna karta, karta o numerze |
-| `Ctrl+B`, `F6` | pokaż lub ukryj pasek boczny, przejdź między paskiem a edytorem |
+| `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
+| `F6`, `Ctrl+Shift+E` | przejdź między edytorem a eksploratorem |
+| `Ctrl+B` | pokaż lub ukryj pasek boczny |
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | strona w górę, strona w dół |
 | `Enter`, `Spacja`, `←`, `→` w eksploratorze | otwórz, podejrzyj, zwiń, rozwiń |
 

@@ -88,6 +88,62 @@ describe('okno', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('b'), () => !app.screen[0]!.includes('EXPLORER'), 'Ctrl+B ukrywa pasek boczny');
 		}));
 
+	it('Ctrl+] i Ctrl+[ przechodzą po kartach w pętli i nie zmieniają pliku', () =>
+		withApp({ 'a.txt': '\tAAA', 'b.txt': '\tBBB', 'c.txt': '\tCCC' }, async app => {
+			await app.until('c.txt');
+			await app.press(' ' + KEY.down + ' ' + KEY.down + KEY.enter, 'CCC');
+			await app.press(KEY.nextTab, 'AAA', 'z ostatniej na pierwszą');
+			await app.press(KEY.previousTab, 'CCC', 'z pierwszej na ostatnią');
+			await app.press(KEY.previousTab, 'BBB');
+			await app.press('\x1b[27;5;91~', 'AAA', 'ten sam skrót w tmux i xterm');
+			await app.press('\x1b[5;5~', 'CCC', 'Ctrl+PageUp robi to samo');
+			assert.doesNotMatch(app.screen[0]!, /●/);
+		}));
+
+	it('Ctrl+K S zapisuje wszystko i nie dopisuje litery', () =>
+		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async (app, { file }) => {
+			await app.press(KEY.enter, /1 {2}AAA/);
+			await app.press('X' + KEY.ctrl('p') + 'b.txt' + KEY.enter, /1 {2}BBB/);
+			await app.press('Y', /a\.txt ● .b\.txt ●/);
+			await app.press(KEY.ctrl('k') + 's', /a\.txt × .b\.txt ×/);
+			assert.equal(read(file('a.txt')), 'XAAA');
+			assert.equal(read(file('b.txt')), 'YBBB');
+		}));
+
+	it('po nieznanym drugim klawiszu mówi o tym, a pisanie działa dalej', () =>
+		withApp(
+			{ 'a.txt': 'AAA' },
+			async app => {
+				await app.until('Ln 1, Col 1');
+				await app.press(KEY.ctrl('k') + 'q', 'The key combination (Ctrl+K, Q) is not a command.');
+				await app.press(KEY.ctrl('k') + 'ś', '(Ctrl+K, ś) is not a command', 'także znak spoza układu US');
+				await app.press(KEY.ctrl('k') + 'qXY', /1 {2}XYAAA/, 'ginie tylko drugi klawisz skrótu');
+			},
+			{ target: 'a.txt' },
+		));
+
+	it('spacja w eksploratorze pokazuje pliki bez opuszczania listy', () =>
+		withApp({ 'k/x.txt': '', 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {
+			await app.until('b.txt');
+			await app.press(' ', 'x.txt', 'rozwija katalog');
+			await app.press(' ', () => !app.screen.join('').includes('x.txt'), 'zwija katalog');
+			// Bez czekania: druga spacja dotyczy następnego pliku, choć pierwszy jeszcze się wczytuje.
+			await app.press(KEY.down + ' ' + KEY.down + ' ', /1 {2}BBB/);
+			assert.match(app.screen[0]!, /a\.txt × .b\.txt ×/);
+			await app.press(KEY.up + KEY.enter + 'X', /1 {2}XAAA/, 'dopiero Enter przenosi do pliku');
+		}));
+
+	it('Ctrl+Shift+E przechodzi do eksploratora i z powrotem, a Ctrl+0 i Ctrl+1 w wybraną stronę', () =>
+		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {
+			await app.press(KEY.enter, /1 {2}AAA/);
+			await app.press(KEY.showExplorer + KEY.down + KEY.enter, /1 {2}BBB/);
+			await app.press(KEY.showExplorer + KEY.showExplorer + 'X', /1 {2}XBBB/, 'drugie naciśnięcie wraca');
+			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(0) + KEY.up + KEY.enter, /1 {2}AAA/, 'Ctrl+0 nie przełącza');
+			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(1) + 'Y', /1 {2}YAAA/);
+			await app.press(KEY.ctrl('b'), () => !app.screen[0]!.includes('EXPLORER'));
+			await app.press(KEY.ctrlDigit(0), 'EXPLORER', 'Ctrl+0 pokazuje ukryty pasek');
+		}));
+
 	it('pokazuje znaki sterujące, zamiast je wykonać', () =>
 		withApp({ 'zly\x1b[2J.txt': 'przed\x1b[2J\x1b]52;c;eA==\x07po' }, async app => {
 			await app.until('zly␛[2J.txt');
