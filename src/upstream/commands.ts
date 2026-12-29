@@ -12,6 +12,7 @@ export { MenuId, MenuRegistry } from 'vs/platform/actions/common/actions.js';
 export { KeyCode, KeyCodeUtils, KeyMod, KeyChord } from 'vs/base/common/keyCodes.js';
 export { decodeKeybinding, KeyCodeChord, type ResolvedKeybinding } from 'vs/base/common/keybindings.js';
 export { OperatingSystem } from 'vs/base/common/platform.js';
+export { DEFAULT_COMMANDS_TO_SKIP_SHELL } from 'vs/workbench/contrib/terminal/common/terminal.js';
 export { KeybindingResolver, ResultKind } from 'vs/platform/keybinding/common/keybindingResolver.js';
 export { KeybindingsRegistry, KeybindingWeight } from 'vs/platform/keybinding/common/keybindingsRegistry.js';
 export { ResolvedKeybindingItem } from 'vs/platform/keybinding/common/resolvedKeybindingItem.js';

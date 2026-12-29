@@ -79,6 +79,8 @@ const common = {
 	alias: { vs },
 	tsconfig: path.join(root, 'tsconfig.json'),
 	plugins: [overridePlugin],
+	// `node-pty` ma część natywną, więc jest kopiowany obok programu. Drugi moduł działa tylko w Windows.
+	external: ['node-pty', '@vscode/windows-process-tree'],
 	inject: [path.join(root, 'src/upstream/overrides/domGlobals.ts')],
 	outExtension: { '.js': '.mjs' },
 	banner: { js: banner },
@@ -134,6 +136,15 @@ function copyLanguages(target) {
 	writeFileSync(path.join(target, 'languages.json'), JSON.stringify({ languages, grammars }));
 }
 
+/** Tylko budowana platforma: pliki dla Windows zajmują ponad 20 MB. */
+function copyNodePty(target) {
+	const source = path.join(root, 'node_modules/node-pty'),
+		native = `prebuilds/${process.platform}-${process.arch}`;
+	for (const entry of ['package.json', 'lib', native]) {
+		cpSync(path.join(source, entry), path.join(target, entry), { recursive: true, filter: file => !/\.(map|test\.js)$/.test(file) });
+	}
+}
+
 function copyAssets() {
 	const assets = path.join(out, 'assets');
 	mkdirSync(path.join(assets, 'extensions'), { recursive: true });
@@ -142,6 +153,7 @@ function copyAssets() {
 	cpSync(path.join(root, 'node_modules/vscode-oniguruma/release/onig.wasm'), path.join(assets, 'onig.wasm'));
 	// Statycznie zlinkowany, więc nie zależy od wersji glibc.
 	cpSync(path.join(root, `node_modules/@vscode/ripgrep-universal/bin/${process.platform}-${process.arch}/rg`), path.join(out, 'bin/rg'));
+	copyNodePty(path.join(out, 'node_modules/node-pty'));
 	mkdirSync(path.join(out, 'licenses/vscode'), { recursive: true });
 	cpSync(path.join(root, 'licenses'), path.join(out, 'licenses'), { recursive: true });
 	cpSync(path.join(root, 'LICENSE'), path.join(out, 'licenses/LICENSE'));
@@ -149,6 +161,10 @@ function copyAssets() {
 		cpSync(path.join(vscode, file), path.join(out, 'licenses/vscode', file));
 	}
 	for (const dependency of Object.keys(pkg.dependencies)) {
+		// Licencje, których nie ma w pakietach, są w katalogu `licenses`.
+		if (existsSync(path.join(root, 'licenses', dependency))) {
+			continue;
+		}
 		const license = globSync(`node_modules/${dependency}/{LICENSE,LICENSE.txt,LICENSE.md,LICENCE}`, { cwd: root })[0];
 		if (!license) {
 			throw new Error(`Brak pliku licencji w pakiecie ${dependency}`);
@@ -167,7 +183,7 @@ await Promise.all([
 			entryPoints: tests,
 			outdir: path.join(out, 'test'),
 			outbase: 'test',
-			external: ['node-pty', '@xterm/headless', '@xterm/addon-unicode11'],
+			external: [...common.external, '@xterm/headless', '@xterm/addon-unicode11'],
 		}),
 	copyAssets(),
 ]);

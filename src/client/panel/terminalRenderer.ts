@@ -1,0 +1,91 @@
+import type { Row, Span } from '../terminal/screen.js';
+import { cellWidth, sanitize } from '../terminal/text.js';
+import type { Theme } from '../theme.js';
+import type { Emulator } from './terminalInstance.js';
+
+const BACKGROUND = 'terminal.background',
+	FOREGROUND = 'terminal.foreground';
+/** Nazwy z motywów VS Code w kolejności palety terminala. */
+const ANSI_COLORS = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
+const CUBE_START = 16,
+	GRAY_START = 232;
+const CUBE_LEVELS = [0, 95, 135, 175, 215, 255];
+const BRIGHT = 8;
+
+type BufferCell = NonNullable<ReturnType<NonNullable<ReturnType<Emulator['buffer']['active']['getLine']>>['getCell']>>;
+
+const toHex = (...channels: readonly number[]): string => `#${channels.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+
+function paletteColor(theme: Theme, index: number): string {
+	if (index < CUBE_START) {
+		return theme.color(`terminal.ansi${index < BRIGHT ? '' : 'Bright'}${ANSI_COLORS[index % BRIGHT]!}`);
+	}
+	if (index >= GRAY_START) {
+		const level = 8 + (index - GRAY_START) * 10;
+		return toHex(level, level, level);
+	}
+	const cube = index - CUBE_START;
+	return toHex(CUBE_LEVELS[Math.floor(cube / 36)]!, CUBE_LEVELS[Math.floor(cube / 6) % 6]!, CUBE_LEVELS[cube % 6]!);
+}
+
+const rgbColor = (value: number): string => toHex((value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff);
+
+function cellSpan(theme: Theme, cell: BufferCell): Span {
+	const isBold = cell.isBold() !== 0;
+	let fg = theme.color(FOREGROUND),
+		bg = theme.color(BACKGROUND);
+	if (cell.isFgPalette()) {
+		const index = cell.getFgColor();
+		// Jak w VS Code: pogrubiony tekst w podstawowym kolorze jest jaśniejszy.
+		fg = paletteColor(theme, isBold && index < BRIGHT ? index + BRIGHT : index);
+	} else if (cell.isFgRGB()) {
+		fg = rgbColor(cell.getFgColor());
+	}
+	if (cell.isBgPalette()) {
+		bg = paletteColor(theme, cell.getBgColor());
+	} else if (cell.isBgRGB()) {
+		bg = rgbColor(cell.getBgColor());
+	}
+	const isInverse = cell.isInverse() !== 0;
+	return {
+		text: cell.isInvisible() ? ' '.repeat(cell.getWidth()) : fitCell(cell.getChars(), cell.getWidth()),
+		fg: isInverse ? bg : fg,
+		bg: isInverse ? fg : bg,
+		bold: isBold,
+		dim: cell.isDim() !== 0,
+		italic: cell.isItalic() !== 0,
+		underline: cell.isUnderline() !== 0,
+		strikethrough: cell.isStrikethrough() !== 0,
+		selected: isInverse,
+	};
+}
+
+/** Emulator i nasza siatka mogą inaczej liczyć szerokość emoji. Wygrywa emulator, bo według niego pisze program. */
+function fitCell(chars: string, width: number): string {
+	const text = sanitize(chars) || ' ',
+		own = cellWidth(text);
+	return own === width ? text : own < width ? text + ' '.repeat(width - own) : '□'.padEnd(width);
+}
+
+/** Widoczna część bufora, dokładnie tyle wierszy i komórek, ile ma emulator. */
+export function renderTerminal(theme: Theme, emulator: Emulator): Row[] {
+	const { active } = emulator.buffer;
+	return Array.from({ length: emulator.rows }, (_, y) => {
+		const line = active.getLine(active.viewportY + y),
+			row: Span[] = [];
+		for (let x = 0; x < emulator.cols; x++) {
+			const cell = line?.getCell(x);
+			if (!cell) {
+				row.push({ text: ' ', fg: theme.color(FOREGROUND), bg: theme.color(BACKGROUND) });
+			} else if (cell.getWidth()) {
+				row.push(cellSpan(theme, cell));
+			}
+		}
+		return row;
+	});
+}
+
+/** Kursor programu, o ile go nie ukrył, a widok nie jest przewinięty. */
+export function terminalCursor({ buffer: { active }, modes, cols }: Emulator): { x: number; y: number } | undefined {
+	return modes.showCursor && active.viewportY === active.baseY ? { x: Math.min(active.cursorX, cols - 1), y: active.cursorY } : undefined;
+}

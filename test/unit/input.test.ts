@@ -19,6 +19,8 @@ describe('odczyt klawiszy', () => {
 		['litery', 'ażó', ['text:ażó']],
 		['Ctrl i litera', '\x13', ['ctrl+s']],
 		['Enter, Tab, Backspace', '\r\t\x7f', ['enter', 'tab', 'backspace']],
+		['Enter wciśnięty przed startem programu', '\n', ['enter']],
+		['Ctrl+J po odpowiedzi terminala', '\x1b[?62c\n', ['deviceAttributes', 'ctrl+j']],
 		['sam Escape', '\x1b', ['escape']],
 		['Alt i litera', '\x1bz', ['alt+z']],
 		['Alt i wielka litera', '\x1bZ', ['shift+alt+z']],

@@ -1,4 +1,13 @@
-import { KeybindingsRegistry, KeybindingWeight, KeyChord, KeyCode, KeyMod, MenuId, MenuRegistry } from '../../upstream/commands.js';
+import {
+	DEFAULT_COMMANDS_TO_SKIP_SHELL,
+	KeybindingsRegistry,
+	KeybindingWeight,
+	KeyChord,
+	KeyCode,
+	KeyMod,
+	MenuId,
+	MenuRegistry,
+} from '../../upstream/commands.js';
 import { CommandsRegistry, ContextKeyExpr, EditorContextKeys, type ContextKeyExpression } from '../../upstream/editor.js';
 import { QuickPickFocus } from '../../upstream/quickInput.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
@@ -8,6 +17,7 @@ export const COMMAND_PALETTE_PREFIX = '>';
 
 const inExplorer = ContextKeyExpr.has('filesExplorerFocus'),
 	inList = ContextKeyExpr.has('listFocus'),
+	inTerminal = ContextKeyExpr.has('terminalFocus'),
 	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
 	inTextInput = EditorContextKeys.textInputFocus,
 	inQuickInput = ContextKeyExpr.has('inQuickOpen'),
@@ -66,8 +76,10 @@ const COMMANDS: readonly Definition[] = [
 	['workbench.action.focusSideBar', 'View: Focus into Primary Side Bar', w => w.focusSideBar(), [KeyMod.CtrlCmd | KeyCode.Digit0]],
 	['workbench.action.focusActiveEditorGroup', 'View: Focus Active Editor Group', w => w.focusEditor()],
 	['workbench.action.focusFirstEditorGroup', 'View: Focus First Editor Group', w => w.focusEditor(), [KeyMod.CtrlCmd | KeyCode.Digit1]],
-	['workbench.action.focusNextPart', 'View: Focus Next Part', w => w.focusOtherPart(), [KeyCode.F6]],
-	['workbench.action.focusPreviousPart', 'View: Focus Previous Part', w => w.focusOtherPart(), [KeyMod.Shift | KeyCode.F6]],
+	['workbench.action.focusNextPart', 'View: Focus Next Part', w => w.focusNextPart(1), [KeyCode.F6]],
+	['workbench.action.focusPreviousPart', 'View: Focus Previous Part', w => w.focusNextPart(-1), [KeyMod.Shift | KeyCode.F6]],
+	['workbench.action.togglePanel', 'View: Toggle Panel Visibility', w => w.togglePanel(), [KeyMod.CtrlCmd | KeyCode.KeyJ]],
+	['workbench.action.toggleMaximizedPanel', 'View: Toggle Maximized Panel', w => w.toggleMaximizedPanel()],
 	['workbench.action.quit', undefined, w => w.quit(), [KeyMod.CtrlCmd | KeyCode.KeyQ]],
 	['notifications.hideToasts', undefined, w => w.hideNotification(), [KeyCode.Escape], ContextKeyExpr.has('notificationToastsVisible')],
 
@@ -88,6 +100,69 @@ const COMMANDS: readonly Definition[] = [
 	['editor.action.clipboardCopyAction', 'Copy', w => w.copy(), [KeyMod.CtrlCmd | KeyCode.KeyC], inTextInput],
 	['editor.action.clipboardCutAction', 'Cut', w => w.cut(), [KeyMod.CtrlCmd | KeyCode.KeyX], inTextInput],
 	['editor.action.clipboardPasteAction', 'Paste', w => w.paste(), [KeyMod.CtrlCmd | KeyCode.KeyV], inTextInput],
+
+	// `Ctrl+J` działa w każdym terminalu, a klasyczny wysyła Ctrl z akcentem tak samo jak `Ctrl+Spacja`.
+	['workbench.action.terminal.toggleTerminal', 'View: Toggle Terminal', w => w.toggleTerminal(), [KeyMod.CtrlCmd | KeyCode.Backquote]],
+	[
+		'workbench.action.terminal.new',
+		'Terminal: Create New Terminal',
+		w => w.createTerminal(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Backquote],
+	],
+	['workbench.action.terminal.focus', 'Terminal: Focus Terminal', w => w.showPanel()],
+	['workbench.action.terminal.kill', 'Terminal: Kill the Active Terminal Instance', w => w.panel.kill()],
+	[
+		'workbench.action.terminal.focusNext',
+		'Terminal: Focus Next Terminal Group',
+		w => w.panel.switchTerminal(1),
+		[KeyMod.CtrlCmd | KeyCode.PageDown, KeyMod.CtrlCmd | KeyCode.BracketRight],
+		inTerminal,
+	],
+	[
+		'workbench.action.terminal.focusPrevious',
+		'Terminal: Focus Previous Terminal Group',
+		w => w.panel.switchTerminal(-1),
+		[KeyMod.CtrlCmd | KeyCode.PageUp, KeyMod.CtrlCmd | KeyCode.BracketLeft],
+		inTerminal,
+	],
+	['workbench.action.terminal.clear', 'Terminal: Clear', w => w.panel.clear()],
+	[
+		'workbench.action.terminal.paste',
+		'Terminal: Paste into Active Terminal',
+		w => w.pasteIntoTerminal(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyV],
+		inTerminal,
+	],
+	[
+		'workbench.action.terminal.scrollDownPage',
+		undefined,
+		w => w.panel.scrollPages(1),
+		[KeyMod.Shift | KeyCode.PageDown, KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.BracketRight],
+		inTerminal,
+	],
+	[
+		'workbench.action.terminal.scrollUpPage',
+		undefined,
+		w => w.panel.scrollPages(-1),
+		[KeyMod.Shift | KeyCode.PageUp, KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.BracketLeft],
+		inTerminal,
+	],
+	[
+		'workbench.action.terminal.scrollDown',
+		undefined,
+		w => w.panel.scrollLines(1),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.DownArrow],
+		inTerminal,
+	],
+	[
+		'workbench.action.terminal.scrollUp',
+		undefined,
+		w => w.panel.scrollLines(-1),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.UpArrow],
+		inTerminal,
+	],
+	['workbench.action.terminal.scrollToBottom', undefined, w => w.panel.scrollToEnd(1), [KeyMod.Shift | KeyCode.End], inTerminal],
+	['workbench.action.terminal.scrollToTop', undefined, w => w.panel.scrollToEnd(-1), [KeyMod.Shift | KeyCode.Home], inTerminal],
 
 	['workbench.action.findInFiles', 'Search: Find in Files', w => w.findInFiles(false), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyF]],
 	['workbench.action.replaceInFiles', 'Search: Replace in Files', w => w.findInFiles(true), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyH]],
@@ -228,6 +303,9 @@ const PAGE_KEYS = [
 	['cursorPageUp', KeyCode.BracketLeft],
 	['cursorPageDown', KeyCode.BracketRight],
 ] as const;
+
+/** Te polecenia działają w terminalu, zamiast trafić do powłoki. Lista jest z VS Code; zakończenie programu obsługuje tam system. */
+export const COMMANDS_SKIPPING_SHELL: ReadonlySet<string> = new Set([...DEFAULT_COMMANDS_TO_SKIP_SHELL, 'workbench.action.quit']);
 
 export function registerWorkbenchCommands(workbench: Workbench): void {
 	for (const [id, title, run, keys = [], when] of COMMANDS) {

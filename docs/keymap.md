@@ -22,11 +22,12 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 | Skrót | Działanie |
 |---|---|
-| `F6` | przejdź z edytora do eksploratora i z powrotem |
-| `Ctrl+Shift+E`\* | to samo; pokaże też ukryty pasek boczny |
+| `F6`, `Shift+F6` | przejdź do następnej, poprzedniej widocznej części: edytor, terminal, pasek boczny |
+| `Ctrl+Shift+E`\* | przejdź do eksploratora i z powrotem; pokaże też ukryty pasek boczny |
 | `Ctrl+0`\*, `Ctrl+1`\* | przejdź do paska bocznego, do edytora |
 | `Ctrl+Shift+F`\* | pokaż wyszukiwanie w projekcie |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
+| `Ctrl+J` | pokaż lub ukryj panel z terminalem |
 
 W eksploratorze:
 
@@ -37,6 +38,23 @@ W eksploratorze:
 | `Spacja` | to samo, ale zostań na liście |
 | `→`, `←` | rozwiń katalog, zwiń go lub przejdź do nadrzędnego |
 | `Shift+Alt+F` | szukaj w wybranym katalogu |
+
+## Terminal
+
+| Skrót | Działanie |
+|---|---|
+| `Ctrl+J` | pokaż terminal albo ukryj; powłoka działa dalej |
+| ``Ctrl+` ``\* | to samo, ale widoczny terminal bez fokusu najpierw go dostaje |
+| ``Ctrl+Shift+` ``\* | nowy terminal; bez rozszerzonych klawiszy: `F1` i „Create New Terminal” |
+| `Ctrl+]`, `Ctrl+[`\* | następny, poprzedni terminal |
+| `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* albo `Shift+PageUp`, `Shift+PageDown` | przewiń o stronę |
+| `Ctrl+Shift+↑`, `Ctrl+Shift+↓` | przewiń o wiersz |
+| `Shift+Home`, `Shift+End` | początek, koniec przewiniętej treści |
+| `Ctrl+Shift+V`\* | wklej tekst skopiowany w programie; tekst z komputera wkleja skrót terminala |
+
+Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, „Kill the Active Terminal Instance” kończy powłokę, „Terminal: Clear” czyści treść.
+
+Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+W`, `Ctrl+R` czy `Ctrl+B`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`.
 
 ## Pliki i karty
 

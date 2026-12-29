@@ -74,11 +74,13 @@ const CODE_KEYS: Record<number, string> = {
 	57425: 'insert',
 	57426: 'delete',
 };
-/** Klasyczne bajty sterujące, które nie wynikają z reguły „Ctrl i litera”. `0x1f` to w praktyce `Ctrl+/`. */
+/**
+ * Klasyczne bajty sterujące, które nie wynikają z reguły „Ctrl i litera”. `0x1f` to w praktyce `Ctrl+/`.
+ * `0x0a` w trybie raw to `Ctrl+J`, bo Enter wysyła wtedy `0x0d`.
+ */
 const CONTROL_KEYS: Record<number, readonly [string, boolean]> = {
 	0x00: ['space', true],
 	0x09: ['tab', false],
-	0x0a: ['enter', false],
 	0x0d: ['enter', false],
 	0x1b: ['escape', false],
 	0x1c: ['\\', true],
@@ -100,6 +102,8 @@ const PRINTABLE = /^[^\x00-\x1f\x7f-\x9f]+/;
 export class InputDecoder {
 	private buffer = '';
 	private pasting = false;
+	/** Terminal odpowiedział na pierwsze pytanie, więc dalsze znaki pochodzą już z trybu raw. */
+	private hasAnswered = false;
 
 	/** Czekamy na dalszy ciąg sekwencji. */
 	get isIncomplete(): boolean {
@@ -149,12 +153,18 @@ export class InputDecoder {
 		if (printable) {
 			return [{ type: 'text', text: printable[0] }, printable[0].length];
 		}
+		if (input[0] === '\n' && !this.hasAnswered) {
+			// Zanim program włączył tryb raw, system zamieniał Enter na nowy wiersz.
+			return [key('enter'), 1];
+		}
 		if (input[0] !== '\x1b') {
 			return [controlKey(input.charCodeAt(0)), 1];
 		}
 		const csi = CSI.exec(input);
 		if (csi) {
-			return [decodeCsi(csi[1]!, csi[2]!, csi[4]!), csi[0].length];
+			const event = decodeCsi(csi[1]!, csi[2]!, csi[4]!);
+			this.hasAnswered ||= event?.type === 'deviceAttributes';
+			return [event, csi[0].length];
 		}
 		const ss3 = SS3.exec(input);
 		if (ss3 && LETTER_KEYS[ss3[1]!]) {

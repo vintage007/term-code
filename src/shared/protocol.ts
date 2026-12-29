@@ -105,3 +105,35 @@ export interface SearchChannelCommands {
 	/** Zwalnia listę plików o podanym kluczu. */
 	forgetFiles: { args: string; result: void };
 }
+
+export const TERMINAL_CHANNEL = 'termCodeTerminal';
+
+export interface TerminalLaunch {
+	/** Numer nadany przez klienta, niepowtarzalny w tym połączeniu. */
+	readonly id: number;
+	/** Bezwzględna ścieżka; bez niej powłoka startuje w katalogu domowym. */
+	readonly cwd: string | undefined;
+	readonly columns: number;
+	readonly rows: number;
+}
+
+/** Ostatnim zdarzeniem jest zawsze `exit` albo `error`. */
+export type TerminalEvent =
+	| { readonly type: 'data'; readonly data: string }
+	/** Nazwa programu na pierwszym planie. */
+	| { readonly type: 'title'; readonly title: string }
+	| { readonly type: 'exit'; readonly code: number }
+	/** Powłoki nie udało się uruchomić. */
+	| { readonly type: 'error'; readonly message: string };
+
+export interface TerminalChannelEvents {
+	/** Uruchamia powłokę. Działa ona, dopóki klient nasłuchuje. */
+	run: { args: TerminalLaunch; event: TerminalEvent };
+}
+
+export interface TerminalChannelCommands {
+	input: { args: { readonly id: number; readonly data: string }; result: void };
+	resize: { args: { readonly id: number; readonly columns: number; readonly rows: number }; result: void };
+	/** Klient przetworzył tyle znaków. Bez potwierdzeń serwer wstrzymuje program, który pisze za szybko. */
+	acknowledge: { args: { readonly id: number; readonly characters: number }; result: void };
+}

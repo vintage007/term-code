@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie. W kolejności powstaną: terminal i Git.
+Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -34,8 +34,9 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
 | `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
-| `F6`, `Ctrl+Shift+E` | przejdź między edytorem a eksploratorem |
-| `Ctrl+B` | pokaż lub ukryj pasek boczny |
+| `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
+| `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
+| `Ctrl+B`, `Ctrl+J` | pokaż lub ukryj pasek boczny, panel z terminalem |
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | strona w górę, strona w dół |
 | `Enter`, `Spacja`, `←`, `→` w eksploratorze | otwórz, podejrzyj, zwiń, rozwiń |
 
@@ -43,7 +44,7 @@ W edytorze działają polecenia VS Code dotyczące kursora, słów, wierszy, wci
 
 ## Budowa
 
-Klient (interfejs) i serwer (pliki) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
+Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
 
 | Katalog | Zawartość |
 |---|---|
@@ -60,6 +61,7 @@ Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. 
 ## Bezpieczeństwo i dane
 
 - Serwer słucha tylko na gnieździe Unix w prywatnym katalogu i wymaga jednorazowego tokenu. Nie otwiera portów i kończy się razem z klientem.
+- Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka.
 - Program nie zbiera telemetrii i nie łączy się z siecią.
 - Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
 - Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
