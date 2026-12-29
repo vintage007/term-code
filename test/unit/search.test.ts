@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { serverUri } from '../../src/client/connection.js';
 import type { Replacement } from '../../src/client/editor/document.js';
 import { applyReplacements } from '../../src/client/search/diskReplace.js';
+import { resultText } from '../../src/client/search/resultText.js';
 import { FileResult, Match, SearchResults } from '../../src/client/search/searchResults.js';
 import { Range } from '../../src/upstream/editor.js';
 import type { ITextQuery, ITextSearchResult } from '../../src/upstream/textSearch.js';
@@ -84,6 +85,11 @@ describe('trafienie', () => {
 		assert.deepEqual(find('a\\nb', 'xa\nby').excerpt, { before: 'x', inside: 'a', after: '' });
 		assert.deepEqual(find('kot', 'ma kot psa').excerpt, { before: 'ma ', inside: 'kot', after: ' psa' });
 		assert.equal(find('b+', `a${'b'.repeat(900)}`).excerpt.inside.length, 250, 'długie trafienie jest skrócone');
+	});
+
+	it('jako tekst do schowka ma numer i kolumnę, a dalsze wiersze sam numer', () => {
+		assert.equal(resultText(find('b', 'x\nabc')), '2,2: abc');
+		assert.equal(resultText(find('b\\s+c', 'x\nab\r\n\r\ncd\ne')), '2,2: ab\n3:   \n4:   cd');
 	});
 
 	it('liczy wiersze i kolumny od jedynki, jak edytor', () => assert.equal(find('b', 'x\nab').range().toString(), '[2,2 -> 2,3]'));

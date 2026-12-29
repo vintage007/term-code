@@ -15,10 +15,17 @@ export const MenuContext = {
 	hasCutItem: ContextKeyExpr.has('explorerResourceCut'),
 	/** Wycięto albo skopiowano pozycję eksploratora. Nazwa z VS Code. */
 	canPasteFile: ContextKeyExpr.has('fileCopied'),
+	/** Te cztery dotyczą karty: aktywnej albo tej, na której otwarto menu. Nazwy z VS Code. */
+	hasOtherEditors: ContextKeyExpr.notEquals('groupEditorsCount', '1'),
+	hasEditorsToTheRight: ContextKeyExpr.has('activeEditorIsLastInGroup').negate(),
+	isEditorDirty: ContextKeyExpr.has('activeEditorIsDirty'),
+	hasEditorFile: ContextKeyExpr.has('isFileSystemResource'),
+	/** Plik z karty leży w otwartym katalogu. */
+	isEditorInFolder: ContextKeyExpr.has('editorIsInFolder'),
 } as const;
 
-/** `&&` stoi przed literą, która wybiera pozycję, jak w VS Code. */
-type MenuItem = readonly [id: string, title: string, isEnabled?: ContextKeyExpression];
+/** `&&` stoi przed literą, która wybiera pozycję, jak w VS Code. Bez spełnionego `isShown` pozycji w ogóle nie widać. */
+type MenuItem = readonly [id: string, title: string, isEnabled?: ContextKeyExpression, isShown?: ContextKeyExpression];
 
 /**
  * Menu „File”: nazwy, kolejność i litery są z VS Code. „New Folder”, „Rename” i „Delete Permanently” VS Code ma tylko
@@ -53,8 +60,8 @@ const GROUPS: Readonly<Record<string, readonly MenuItem[]>> = {
 
 export function registerMenu(menu: MenuId, groups: Readonly<Record<string, readonly MenuItem[]>>): void {
 	for (const [group, items] of Object.entries(groups)) {
-		items.forEach(([id, title, precondition], order) =>
-			MenuRegistry.appendMenuItem(menu, { group, order, command: { id, title, precondition } }),
+		items.forEach(([id, title, precondition, when], order) =>
+			MenuRegistry.appendMenuItem(menu, { group, order, when, command: { id, title, precondition } }),
 		);
 	}
 }

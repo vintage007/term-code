@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { registerFileMenu } from '../../src/client/menu/fileMenu.js';
+import { MenuContext, registerFileMenu, registerMenu } from '../../src/client/menu/fileMenu.js';
 import { MenuBar } from '../../src/client/menu/menuBar.js';
 import { menu, titleBar } from '../../src/client/menu/renderer.js';
 import { characterKey, type KeyEvent } from '../../src/client/terminal/input.js';
 import type { Row } from '../../src/client/terminal/screen.js';
 import type { Theme } from '../../src/client/theme.js';
+import { MenuId } from '../../src/upstream/commands.js';
 import { ContextKeyService, Event, type IConfigurationService } from '../../src/upstream/editor.js';
 import type { IKeybindingService } from '../../src/upstream/keybindings.js';
 import type { ICommandService } from '../../src/upstream/quickInput.js';
@@ -66,6 +67,37 @@ describe('menu File', () => {
 		bar.pressMnemonic('d');
 		assert.deepEqual(executed, []);
 		assert.ok(bar.isOpen);
+	});
+
+	it('polecenie dostaje miejsce, na którym otwarto menu, a niepotrzebnych pozycji nie widać', () => {
+		const calls: unknown[][] = [];
+		const tabMenu = new MenuBar({
+			contextKeys,
+			keybindings: {} as IKeybindingService,
+			commands: {} as ICommandService,
+			keyLabel: () => '',
+			run: (...call) => calls.push(call),
+		});
+		registerMenu(MenuId.EditorTitleContext, {
+			'1_close': [
+				['zamknij', 'Close'],
+				['zapisz', 'Save', undefined, MenuContext.isEditorDirty],
+			],
+		});
+		const tab = {};
+		tabMenu.open(MenuId.EditorTitleContext, { x: 1, y: 1 }, tab);
+		assert.deepEqual(
+			tabMenu.entries.map(({ label }) => label),
+			['Close'],
+		);
+		tabMenu.handleKey(press('enter'));
+		tabMenu.open();
+		tabMenu.handleKey(press('enter'));
+		assert.deepEqual(calls, [
+			['zamknij', tab],
+			['workbench.action.files.newUntitledFile', undefined],
+		]);
+		assert.equal(calls[0]![1], tab, 'ta sama karta, a nie jej kopia');
 	});
 
 	it('w niskim oknie pokazuje wybraną pozycję', () => {

@@ -1,4 +1,4 @@
-import { NavigationCommandRevealType, ViewController } from '../../upstream/commands.js';
+import { MenuId, NavigationCommandRevealType, ViewController } from '../../upstream/commands.js';
 import { EditorOption, Position } from '../../upstream/editor.js';
 import { dragScrollLines, type MouseEvent, type MouseTarget } from '../terminal/mouse.js';
 import type { TerminalCodeEditor } from './codeEditor.js';
@@ -82,9 +82,7 @@ export class EditorMouse implements MouseTarget {
 		if (!editor.getSelections().some(selection => selection.containsPosition(position))) {
 			editor.setPosition(position, 'mouse');
 		}
-		if (!editor.isSimpleWidget) {
-			editor.services.host.showEditorMenu();
-		}
+		editor.services.host.showContextMenu(editor.isSimpleWidget ? MenuId.SimpleEditorContext : MenuId.EditorContext);
 	}
 
 	/** Komórka licząc od początku wiersza, razem z przewiniętymi w lewo. */

@@ -85,7 +85,7 @@ interface Overlay {
 	readonly width: number;
 	readonly height: number;
 	/** Kliknięto obok. Zwraca `true`, gdy kliknięcie dotyczy też tego, co jest pod spodem. */
-	readonly dismiss: () => boolean;
+	readonly dismiss: (event: MouseEvent) => boolean;
 	readonly scroll?: (lines: number) => void;
 }
 
@@ -97,6 +97,9 @@ const APPLICATION_NAME = 'term-code';
 const isInside = ({ origin, width, height }: Overlay, { x, y }: Point): boolean =>
 	x >= origin.x && x < origin.x + width && y >= origin.y && y < origin.y + height;
 const isDocument = (tab: Tab): tab is TextDocument => tab instanceof TextDocument;
+const isTab = (value: unknown): value is Tab => value instanceof TextDocument || value instanceof KeybindingsEditor;
+/** Plik z karty, o ile jest już na dysku. */
+const fileOf = (tab: Tab | undefined): URI | undefined => (tab && isDocument(tab) && !tab.isUntitled ? tab.uri : undefined);
 const parentOf = (uri: URI): URI => URI.joinPath(uri, '..');
 
 /** Okno programu: układ, fokus, otwarte pliki i polecenia. */
@@ -147,6 +150,8 @@ export class Workbench extends Disposable {
 	private scheduledRender: NodeJS.Immediate | undefined;
 	private readonly inputQueue: InputEvent[] = [];
 	private navigation: Promise<unknown> | undefined;
+	/** Zaznaczanie otwartego pliku w eksploratorze. */
+	private revealing: Promise<unknown> | undefined;
 	private isWaiting = false;
 
 	private constructor(
@@ -164,7 +169,7 @@ export class Workbench extends Disposable {
 			quickInput: () => this.quickInput.service,
 			notify: message => this.notify('info', message),
 			showStatus: message => this.showStatus(message),
-			showEditorMenu: () => this.openContextMenu(MenuId.EditorContext),
+			showContextMenu: menu => this.openContextMenu(menu),
 		});
 		registerWorkbenchCommands(this);
 		this.keybindings = this._register(new Keybindings(this.services.contextKeys));
@@ -184,7 +189,7 @@ export class Workbench extends Disposable {
 			keybindings: this.keybindings.service,
 			commands: this.commands,
 			keyLabel: command => this.keybindings.label(command),
-			run: command => this.run(this.executeCommand(command)),
+			run: (command, context) => this.run(this.executeCommand(command, context)),
 		});
 		this._register(this.registerQuickAccess());
 		this.search = this._register(this.createSearch());
@@ -195,7 +200,7 @@ export class Workbench extends Disposable {
 				reportError: message => this.fail(message),
 				closed: () => this.hidePanel(),
 				focus: () => this.setFocus('panel'),
-				showMenu: () => this.openContextMenu(MenuId.TerminalInstanceContext),
+				showMenu: menu => this.openContextMenu(menu),
 			}),
 		);
 		this._register(this.panel.onDidChange(() => this.requestRender()));
@@ -244,6 +249,22 @@ export class Workbench extends Disposable {
 	/** Edytor skrótów na aktywnej karcie. */
 	get keybindingsEditor(): KeybindingsEditor | undefined {
 		return this.activeTab instanceof KeybindingsEditor ? this.activeTab : undefined;
+	}
+	/** Karta, której dotyczy polecenie: ta, na której otwarto menu, a bez niego aktywna. */
+	tabFor(context: unknown): Tab | undefined {
+		// Karta mogła zniknąć, gdy menu było otwarte. Polecenie nie może wtedy trafić w inną.
+		return isTab(context) ? this.tabs.find(tab => tab === context) : this.activeTab;
+	}
+	documentFor(context: unknown): TextDocument | undefined {
+		const tab = this.tabFor(context);
+		return tab && isDocument(tab) ? tab : undefined;
+	}
+	/** Plik albo katalog, którego dotyczy polecenie: z menu karty, zaznaczony w eksploratorze albo z aktywnej karty. */
+	resourceFor(context: unknown): URI | undefined {
+		return this.hasExplorerFocus && !isTab(context) ? this.explorer?.focused?.uri : fileOf(this.tabFor(context));
+	}
+	get activeFile(): URI | undefined {
+		return fileOf(this.activeTab);
 	}
 	private get documents(): TextDocument[] {
 		return this.tabs.filter(isDocument);
@@ -333,7 +354,7 @@ export class Workbench extends Disposable {
 	}
 
 	//#region Polecenia
-	async save(document = this.active): Promise<boolean> {
+	async save(document: TextDocument | undefined): Promise<boolean> {
 		if (!document) {
 			return true;
 		}
@@ -358,7 +379,7 @@ export class Workbench extends Disposable {
 	}
 
 	/** Zapisuje pod wybraną nazwą. Karta pokazuje potem nowy plik, a poprzedni zostaje bez zmian. */
-	async saveAs(document = this.active): Promise<boolean> {
+	async saveAs(document: TextDocument | undefined): Promise<boolean> {
 		const saved = document && (await this.writeAs(document));
 		if (!saved) {
 			return false;
@@ -417,7 +438,7 @@ export class Workbench extends Disposable {
 		this.activate(document, true);
 	}
 
-	async closeEditor(tab = this.activeTab): Promise<boolean> {
+	async closeEditor(tab: Tab | undefined): Promise<boolean> {
 		if (!tab) {
 			return true;
 		}
@@ -433,6 +454,35 @@ export class Workbench extends Disposable {
 		}
 		this.removeTab(tab);
 		return true;
+	}
+
+	async closeOtherEditors(tab: Tab | undefined): Promise<void> {
+		if (tab) {
+			await this.closeEditors(this.tabs.filter(other => other !== tab));
+		}
+	}
+	async closeEditorsToTheRight(tab: Tab | undefined): Promise<void> {
+		if (tab) {
+			await this.closeEditors(this.tabs.slice(this.tabs.indexOf(tab) + 1));
+		}
+	}
+	async closeSavedEditors(): Promise<void> {
+		await this.closeEditors(this.tabs.filter(tab => !tab.isDirty));
+	}
+	async closeAllEditors(): Promise<void> {
+		await this.closeEditors([...this.tabs]);
+	}
+	/** Najpierw pyta o niezapisane pliki. Rezygnacja przy którymkolwiek zostawia pozostałe karty. */
+	private async closeEditors(tabs: readonly Tab[]): Promise<void> {
+		if (!(await this.closeUnsavedEditors(tabs))) {
+			return;
+		}
+		// Aktywna na końcu. Inaczej po każdym zamknięciu aktywna stawałaby się następna i zmieniała kolejność ostatnich plików.
+		for (const tab of tabs.toSorted((a, b) => Number(a === this.activeTab) - Number(b === this.activeTab))) {
+			if (this.tabs.includes(tab)) {
+				this.removeTab(tab);
+			}
+		}
 	}
 
 	private async saveBeforeClosing(document: TextDocument): Promise<boolean> {
@@ -501,6 +551,18 @@ export class Workbench extends Disposable {
 		// Bez otwartego katalogu nie ma drzewa plików, ale wyszukiwanie w otwartych plikach działa.
 		if (this.explorer || this.sideBarView !== 'explorer') {
 			this.showSideBar(this.sideBarView);
+		}
+	}
+	/** Zaznacza plik w eksploratorze i przenosi tam fokus. */
+	async revealInExplorer(resource: URI | undefined): Promise<void> {
+		if (!resource) {
+			return;
+		}
+		if (await this.explorer?.reveal(resource)) {
+			this.showSideBar('explorer');
+		} else {
+			// Np. plik spoza otwartego katalogu albo z `.git`, którego drzewo nie pokazuje.
+			this.fail(`The explorer does not show '${nameOf(resource)}'.`);
 		}
 	}
 	/** Jak w VS Code, z eksploratora ten sam skrót wraca do edytora. */
@@ -582,8 +644,8 @@ export class Workbench extends Disposable {
 	}
 
 	/** Pyta po kolei o niezapisane pliki. Zwraca `false`, gdy użytkownik zrezygnował. */
-	private async closeUnsavedEditors(): Promise<boolean> {
-		for (const document of this.documents.filter(candidate => candidate.isDirty)) {
+	private async closeUnsavedEditors(tabs: readonly Tab[] = this.tabs): Promise<boolean> {
+		for (const document of tabs.filter(isDocument).filter(candidate => candidate.isDirty)) {
 			this.activate(document, true);
 			if (!(await this.closeEditor(document))) {
 				return false;
@@ -598,10 +660,13 @@ export class Workbench extends Disposable {
 		this.menuBar.open();
 		this.requestRender();
 	}
-	/** Menu w miejscu kliknięcia. Jego pozycje dotyczą tego, co ma teraz fokus. */
-	private openContextMenu(menu: MenuId): void {
+	/** Menu w miejscu kliknięcia. Jego pozycje dotyczą tego, co ma teraz fokus, albo podanej karty. */
+	private openContextMenu(menu: MenuId, tab?: Tab): void {
 		this.updateContextKeys();
-		this.menuBar.open(menu, this.mousePosition);
+		if (tab) {
+			this.updateTabContextKeys(tab);
+		}
+		this.menuBar.open(menu, this.mousePosition, tab);
 		this.requestRender();
 	}
 
@@ -699,7 +764,7 @@ export class Workbench extends Disposable {
 			explorer: () => this.explorer,
 			hasExplorerFocus: () => this.hasExplorerFocus,
 			focusExplorer: () => this.showSideBar('explorer'),
-			activeFile: () => (this.active?.isUntitled ? undefined : this.active?.uri),
+			activeFile: () => this.activeFile,
 			documentsIn: resource => this.documentsIn(resource),
 			openFile: file => this.openFile(file),
 			openUntitled: () => this.newUntitledFile(),
@@ -751,11 +816,17 @@ export class Workbench extends Disposable {
 		this.isPanelMaximized = !this.isPanelMaximized;
 		this.showPanel();
 	}
-	createTerminal(): void {
+	createTerminal(folder?: string): void {
 		this.isPanelVisible = true;
 		this.layoutPanel();
-		this.panel.create();
+		this.panel.create(folder);
 		this.setFocus('panel');
+	}
+	/** Nowy terminal w katalogu zaznaczonym w eksploratorze albo w tym, w którym leży plik. */
+	openInTerminal(): void {
+		const item = this.hasExplorerFocus ? this.explorer?.focused : undefined,
+			file = this.activeFile;
+		this.createTerminal((item ? folderOf(item).uri : file && parentOf(file))?.path);
 	}
 	/** Wkleja tekst skopiowany w programie. */
 	pasteIntoTerminal(): void {
@@ -763,10 +834,7 @@ export class Workbench extends Disposable {
 		this.panel.paste(this.clipboard);
 	}
 	copyTerminalSelection(): void {
-		const { selectedText } = this.panel;
-		if (selectedText) {
-			this.copyText(selectedText);
-		}
+		this.copyText(this.panel.selectedText);
 	}
 	private get panelRows(): number {
 		if (!this.isPanelVisible) {
@@ -836,6 +904,7 @@ export class Workbench extends Disposable {
 			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
 			reportError: message => this.fail(message),
 			focus: () => this.setFocus('sideBar'),
+			showMenu: () => this.openContextMenu(MenuId.SearchContext),
 			navigate: action => this.navigate(action),
 		});
 	}
@@ -866,14 +935,26 @@ export class Workbench extends Disposable {
 		const { viewModel } = editor,
 			copiesWholeLine = editor.getOption(EditorOption.emptySelectionClipboard);
 		const { sourceText } = viewModel.getPlainTextToCopy(viewModel.getSelections(), copiesWholeLine, false);
-		const text = Array.isArray(sourceText) ? sourceText.join('\n') : sourceText;
+		this.copyText(Array.isArray(sourceText) ? sourceText.join('\n') : sourceText);
+	}
+
+	copyPath(resource: URI | undefined): void {
+		this.copyText(resource?.path ?? '');
+	}
+	/** Plik spoza otwartego katalogu ma tylko pełną ścieżkę. */
+	copyRelativePath(resource: URI | undefined): void {
+		if (resource && this.explorer?.contains(resource)) {
+			this.copyText(this.pathSegments(resource).join('/'));
+		} else {
+			this.copyPath(resource);
+		}
+	}
+
+	/** Pusty tekst nie zmienia schowka. */
+	copyText(text: string): void {
 		if (!text) {
 			return;
 		}
-		this.copyText(text);
-	}
-
-	private copyText(text: string): void {
 		this.clipboard = text;
 		if (Buffer.byteLength(this.clipboard) > MAX_TERMINAL_CLIPBOARD_BYTES) {
 			this.notify('info', 'The selection is too large for the terminal clipboard. You can still paste it inside term-code.');
@@ -1086,7 +1167,7 @@ export class Workbench extends Disposable {
 			if (previous && previous !== tab) {
 				carryFind(previous.editor, tab.editor);
 			}
-			void this.explorer?.reveal(tab.uri);
+			this.revealing = this.explorer?.reveal(tab.uri);
 		}
 		if (moveFocus) {
 			this.focusEditor();
@@ -1206,6 +1287,12 @@ export class Workbench extends Disposable {
 					this.navigation = undefined;
 				}
 				this.isWaiting = false;
+			}
+			if (this.revealing && this.hasExplorerFocus) {
+				// Pisania to nie wstrzymuje, ale klawisz w eksploratorze dotyczy już otwartego pliku.
+				void this.navigate(this.revealing);
+				this.revealing = undefined;
+				continue;
 			}
 			this.handleInput(this.inputQueue.shift()!);
 		}
@@ -1401,6 +1488,7 @@ export class Workbench extends Disposable {
 		contextKeys.createKey<boolean>('explorerResourceCut', false).set(this.fileOperations.cutItem !== undefined);
 		contextKeys.createKey<boolean>('fileCopied', false).set(this.fileOperations.canPaste);
 		this.updateMenuContextKeys(isExplorerFocused);
+		this.updateTabContextKeys(this.activeTab);
 		EditorContextKeys.textInputFocus.bindTo(contextKeys).set(this.focusedInput !== undefined);
 		this.quickInput.updateContextKeys();
 		if (this.active) {
@@ -1424,6 +1512,17 @@ export class Workbench extends Disposable {
 			.set(isExplorerFocused ? explorer?.focused?.parent !== undefined : active !== undefined && (explorer?.contains(active.uri) ?? false));
 	}
 
+	/** Od tych kluczy zależą pozycje menu karty. Jak w VS Code, na czas otwierania menu opisują klikniętą kartę. */
+	private updateTabContextKeys(tab: Tab | undefined): void {
+		const { contextKeys } = this.services,
+			file = fileOf(tab);
+		contextKeys.createKey<number>('groupEditorsCount', 0).set(this.tabs.length);
+		contextKeys.createKey<boolean>('activeEditorIsLastInGroup', false).set(tab === this.tabs.at(-1));
+		contextKeys.createKey<boolean>('activeEditorIsDirty', false).set(tab?.isDirty ?? false);
+		contextKeys.createKey<boolean>('isFileSystemResource', false).set(file !== undefined);
+		contextKeys.createKey<boolean>('editorIsInFolder', false).set(file !== undefined && (this.explorer?.contains(file) ?? false));
+	}
+
 	private showStatus(message: string): void {
 		this.statusMessage = message;
 		this.requestRender();
@@ -1443,7 +1542,7 @@ export class Workbench extends Disposable {
 			this.mousePosition = event;
 			// Cel kliknięcia wyznacza narysowana klatka, a wcześniejsze klawisze mogły już zmienić stan okna.
 			this.renderNow();
-			if (this.overlay && !isInside(this.overlay, event) && !this.overlay.dismiss()) {
+			if (this.overlay && !isInside(this.overlay, event) && !this.overlay.dismiss(event)) {
 				this.mouse.cancel();
 				this.requestRender();
 				return;
@@ -1478,7 +1577,13 @@ export class Workbench extends Disposable {
 			return hit;
 		}
 		// Miejsce, w którym nic nie ma, należy do części okna i przenosi do niej fokus.
-		return { target: { press: () => this.setFocus(part) }, origin: point };
+		const press = ({ button }: MouseEvent): void => {
+			this.setFocus(part);
+			if (button === 'right' && part === 'editor' && !this.activeTab) {
+				this.openContextMenu(MenuId.EmptyEditorGroupContext);
+			}
+		};
+		return { target: { press }, origin: point };
 	}
 
 	private partAt({ x, y }: Point): Part | undefined {
@@ -1501,24 +1606,40 @@ export class Workbench extends Disposable {
 		};
 	}
 
-	/** Lewy przycisk przechodzi do karty i ją przeciąga, a środkowy ją zamyka. */
+	/**
+	 * Lewy przycisk przechodzi do karty i ją przeciąga, środkowy ją zamyka, a prawy otwiera jej menu. Jak w VS Code, menu
+	 * karty w tle do niej nie przechodzi.
+	 */
 	private tabTargets(tab: Tab, index: number): { readonly target: MouseTarget; readonly closeTarget: MouseTarget } {
 		const close = (): void => this.run(this.closeEditor(tab)),
-			closeWithMiddle = ({ button }: MouseEvent): void => {
+			pressAnywhere = ({ button }: MouseEvent): void => {
 				if (button === 'middle') {
 					close();
+				} else if (button === 'right') {
+					this.openContextMenu(MenuId.EditorTitleContext, tab);
 				}
 			};
 		const press = (event: MouseEvent): void => {
-			closeWithMiddle(event);
+			pressAnywhere(event);
 			if (event.button === 'left') {
 				this.activate(tab, true);
 			}
 		};
 		return {
 			target: new TabMouse(index, { press }, newIndex => this.moveTab(tab, newIndex)),
-			closeTarget: new TabPlace(index, { press: closeWithMiddle, click: close }),
+			closeTarget: new TabPlace(index, { press: pressAnywhere, click: close }),
 		};
+	}
+	/** Pasek za ostatnią kartą. */
+	private get tabStripTarget(): MouseTarget {
+		return new TabPlace(this.tabs.length - 1, {
+			press: ({ button }) => {
+				this.setFocus('editor');
+				if (button === 'right') {
+					this.openContextMenu(MenuId.EditorTabsBarContext);
+				}
+			},
+		});
 	}
 
 	/**
@@ -1634,24 +1755,6 @@ export class Workbench extends Disposable {
 				box = views.notification(theme, width, severity, message).map(row => withTarget(row, close));
 			put(columns - width - 1, statusY - box.length, box);
 		}
-		if (this.menuBar.isOpen) {
-			const { origin } = this.menuBar,
-				box = menu(theme, this.menuBar, rows - TITLE_BAR_ROWS),
-				width = rowWidth(box[0]!);
-			// Przy krawędzi okna menu przesuwa się tak, żeby było całe widoczne.
-			this.overlay = {
-				origin: { x: Math.max(0, Math.min(origin.x, columns - width)), y: Math.max(0, Math.min(origin.y, rows - box.length)) },
-				width,
-				height: box.length,
-				dismiss: () => {
-					this.menuBar.close();
-					return false;
-				},
-				scroll: lines => this.menuBar.viewport.scroll(lines),
-			};
-			put(this.overlay.origin.x, this.overlay.origin.y, box);
-			cursor = undefined;
-		}
 		const quickInput = this.quickInput.render(columns, rows);
 		if (quickInput) {
 			this.overlay = {
@@ -1666,6 +1769,26 @@ export class Workbench extends Disposable {
 			};
 			put(quickInput.x, 0, quickInput.rows);
 			cursor = quickInput.cursor && { x: quickInput.x + quickInput.cursor.x, y: quickInput.cursor.y };
+		}
+		// Po liście wyboru, bo jej pole też ma menu.
+		if (this.menuBar.isOpen) {
+			const { origin } = this.menuBar,
+				box = menu(theme, this.menuBar, rows - TITLE_BAR_ROWS),
+				width = rowWidth(box[0]!);
+			// Przy krawędzi okna menu przesuwa się tak, żeby było całe widoczne.
+			this.overlay = {
+				origin: { x: Math.max(0, Math.min(origin.x, columns - width)), y: Math.max(0, Math.min(origin.y, rows - box.length)) },
+				width,
+				height: box.length,
+				dismiss: ({ button }) => {
+					this.menuBar.close();
+					// Prawy przycisk obok od razu otwiera następne menu.
+					return button === 'right';
+				},
+				scroll: lines => this.menuBar.viewport.scroll(lines),
+			};
+			put(this.overlay.origin.x, this.overlay.origin.y, box);
+			cursor = undefined;
 		}
 		const dialogWidth = Math.min(MAX_DIALOG_WIDTH, columns - 4),
 			recorder = this.hasEditorFocus ? this.keybindingsEditor?.renderRecorder(dialogWidth) : undefined,
@@ -1710,7 +1833,7 @@ export class Workbench extends Disposable {
 				isDirty: tab.isDirty,
 				...this.tabTargets(tab, i),
 			})),
-			endTarget: new TabPlace(this.tabs.length - 1, { press: () => this.setFocus('editor') }),
+			endTarget: this.tabStripTarget,
 			// W prawo karta staje za tą, której miejsce zajmuje, a w lewo przed nią.
 			dropBefore: index === undefined || dropIndex === undefined ? undefined : dropIndex + (dropIndex > index ? 1 : 0),
 		});
