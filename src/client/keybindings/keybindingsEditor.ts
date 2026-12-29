@@ -1,0 +1,500 @@
+import { MenuId, MenuRegistry, type ResolvedKeybinding } from '../../upstream/commands.js';
+import { Disposable, EditorExtensionsRegistry, Emitter, type ContextKeyService } from '../../upstream/editor.js';
+import {
+	CONTEXT_KEYBINDING_FOCUS,
+	CONTEXT_KEYBINDINGS_EDITOR,
+	CONTEXT_KEYBINDINGS_SEARCH_FOCUS,
+	CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE,
+	KeybindingsEditorModel,
+	type IExtensionService,
+	type IKeybindingItemEntry,
+	type KeybindingsEditingService,
+} from '../../upstream/keybindings.js';
+import type { TerminalCodeEditor } from '../editor/codeEditor.js';
+import { formAction, formRow } from '../editor/form.js';
+import type { RenderedView } from '../editor/renderer.js';
+import type { EditorServices } from '../editor/services.js';
+import { TextInput } from '../editor/textInput.js';
+import type { InputEvent } from '../terminal/input.js';
+import { fit, type Row } from '../terminal/screen.js';
+import { KEYMAP, type Keybindings } from '../workbench/keybindings.js';
+import type { ListView } from '../workbench/list.js';
+import { scrollTopFor } from '../workbench/views.js';
+import { isPlainKey, KeyRecorder, pressedKeys } from './keyRecorder.js';
+import { findWhenError } from './keybindingsFile.js';
+import * as renderer from './renderer.js';
+import type { UserKeybindings } from './userKeybindings.js';
+
+/** Miejsce, na którym może być fokus. */
+type Stop = 'search' | 'record' | 'sort' | 'list';
+
+const BACKGROUND = 'editor.background',
+	FOREGROUND = 'foreground';
+/** Wiersz szukania i nagłówek tabeli. */
+const HEADER_ROWS = 2;
+/** W niższym oknie opis wybranego skrótu i podpowiedzi zabrałyby całą listę. */
+const MIN_ROWS_WITH_FOOTER = 12;
+const SEARCH_PLACEHOLDER = 'Type to search in keybindings',
+	RECORDING_PLACEHOLDER = 'Recording Keys. Press Escape to exit',
+	WHEN_PLACEHOLDER = 'Type when context. Press Enter to confirm or Escape to cancel.';
+
+export interface KeybindingsEditorHost {
+	copy(text: string): void;
+	reportError(message: string): void;
+	/** Następne klawisze czekają na wynik, bo dotyczą już zmienionych skrótów. */
+	navigate<T>(change: Promise<T>): Promise<T>;
+}
+
+/** Nagrywanie nowego skrótu w oknie nad listą. */
+interface Recording {
+	readonly recorder: KeyRecorder;
+	warning: string | undefined;
+	readonly accept: (key: string) => void;
+}
+
+/**
+ * Karta „Keyboard Shortcuts”. Odpowiada `keybindingsEditor.ts` z VS Code: lista, filtrowanie i zapis są oryginalne,
+ * a tu jest obsługa klawiatury i rysowanie. Menu pod prawym przyciskiem myszy zastępuje lista działań pod spacją.
+ */
+export class KeybindingsEditor extends Disposable implements ListView {
+	readonly name = 'Keyboard Shortcuts';
+	readonly isDirty = false;
+	private readonly didChange = this._register(new Emitter<void>());
+	readonly onDidChange = this.didChange.event;
+
+	private readonly model: KeybindingsEditorModel;
+	private readonly search: TextInput;
+	private readonly labels = commandLabels();
+	private stop: Stop = 'search';
+	private isRecordingSearch = false;
+	private isSortedByPrecedence = false;
+	private readonly searchRecorder = new KeyRecorder();
+	private recording: Recording | undefined;
+	private entries: readonly IKeybindingItemEntry[] = [];
+	private focusedIndex = 0;
+	private scrollTop = 0;
+	private listRows = 1;
+	private refreshing: Promise<void>;
+
+	constructor(
+		private readonly services: EditorServices,
+		private readonly keybindings: Keybindings,
+		private readonly user: UserKeybindings,
+		private readonly editing: KeybindingsEditingService,
+		private readonly host: KeybindingsEditorHost,
+	) {
+		super();
+		this.model = this._register(
+			new KeybindingsEditorModel(KEYMAP, keybindings.service, { extensions: [] } as unknown as IExtensionService),
+		);
+		this.search = this._register(new TextInput(services, SEARCH_PLACEHOLDER));
+		this._register(
+			this.search.onDidChange(() => {
+				this.focusedIndex = 0;
+				this.filter();
+			}),
+		);
+		this._register(this.search.editor.onDidChange(() => this.didChange.fire()));
+		this._register(keybindings.onDidChange(() => (this.refreshing = this.refresh())));
+		this.refreshing = this.refresh();
+	}
+
+	//#region Lista
+	get pageSize(): number {
+		return this.listRows;
+	}
+	/** Pole, do którego trafia pisanie. */
+	get focusedInput(): TerminalCodeEditor | undefined {
+		return this.stop === 'search' ? this.search.editor : undefined;
+	}
+	private get focused(): IKeybindingItemEntry | undefined {
+		return this.entries[this.focusedIndex];
+	}
+
+	/** Strzałka w górę z pierwszego wiersza wraca do pola szukania, tak jak w wyszukiwaniu w projekcie. */
+	move(delta: number): void {
+		if (delta === -1 && this.focusedIndex === 0) {
+			this.focusSearch();
+			return;
+		}
+		this.focusedIndex = Math.max(0, Math.min(this.entries.length - 1, this.focusedIndex + delta));
+		this.didChange.fire();
+	}
+	collapseOrFocusParent(): void {
+		// Lista nie ma pozycji podrzędnych.
+	}
+	expandOrFocusChild(): void {
+		// Jak wyżej.
+	}
+
+	focusSearch(): void {
+		this.focusStop('search');
+		this.search.select();
+	}
+	focusList(): void {
+		if (this.entries.length) {
+			this.focusStop('list');
+		}
+	}
+	private focusStop(stop: Stop): void {
+		this.stop = stop;
+		this.isRecordingSearch &&= stop === 'search';
+		this.didChange.fire();
+	}
+
+	private async refresh(): Promise<void> {
+		try {
+			await this.model.resolve(this.labels);
+			this.filter(this.focused?.id);
+		} catch (error) {
+			this.host.reportError(`Unable to list keybindings: ${error.message}`);
+		}
+	}
+
+	/** Bez `focusedId` albo gdy tej pozycji już nie ma, wybór zostaje w tym samym miejscu listy. */
+	private filter(focusedId?: string): void {
+		this.entries = this.model.fetch(this.search.value, this.isSortedByPrecedence);
+		const index = focusedId === undefined ? -1 : this.entries.findIndex(({ id }) => id === focusedId);
+		this.focusedIndex = index < 0 ? Math.max(0, Math.min(this.focusedIndex, this.entries.length - 1)) : index;
+		if (this.stop === 'list' && !this.entries.length) {
+			this.focusStop('search');
+		}
+		this.didChange.fire();
+	}
+	//#endregion
+
+	//#region Szukanie
+	clearSearch(): void {
+		this.search.value = '';
+	}
+	toggleSortByPrecedence(): void {
+		this.isSortedByPrecedence = !this.isSortedByPrecedence;
+		this.filter(this.focused?.id);
+	}
+	/** Zamiast pisać nazwę skrótu, wystarczy go nacisnąć. */
+	toggleSearchRecording(): void {
+		const isRecording = !this.isRecordingSearch;
+		this.focusStop('search');
+		this.isRecordingSearch = isRecording;
+		this.searchRecorder.clear();
+	}
+	showSame(): void {
+		const key = this.focused && keyOf(this.focused);
+		if (key) {
+			this.search.value = `"${key}"`;
+		}
+	}
+
+	private recordSearch(event: InputEvent): void {
+		for (const key of pressedKeys(event)) {
+			if (isPlainKey(key, 'escape')) {
+				this.isRecordingSearch = false;
+			} else if (this.searchRecorder.press(key)) {
+				this.search.value = `"${this.searchRecorder.label}"`;
+			}
+		}
+	}
+	//#endregion
+
+	//#region Zmiana skrótów
+	/** Pyta o klawisze i zmienia wybrany skrót. `isAdded` dodaje kolejny skrót do tego samego polecenia. */
+	define(isAdded: boolean): void {
+		const entry = this.focused;
+		if (entry) {
+			this.recording = {
+				recorder: new KeyRecorder(),
+				warning: undefined,
+				accept: key => void this.update(entry, key, entry.keybindingItem.when, isAdded),
+			};
+			this.didChange.fire();
+		}
+	}
+
+	/** Pyta o warunek i nie przyjmuje błędnego. */
+	defineWhen(): void {
+		const entry = this.focused,
+			key = entry && keyOf(entry);
+		if (!entry || !key) {
+			return;
+		}
+		const { when } = entry.keybindingItem,
+			box = this.services.host.quickInput().createInputBox();
+		const validate = (): string | undefined => (box.value.trim() ? findWhenError(box.value) : undefined);
+		box.placeholder = WHEN_PLACEHOLDER;
+		box.value = when;
+		box.valueSelection = [when.length, when.length];
+		box.onDidChangeValue(() => (box.validationMessage = validate()));
+		box.onDidAccept(() => {
+			if (!validate()) {
+				box.hide();
+				void this.update(entry, key, box.value.trim(), false);
+			}
+		});
+		box.onDidHide(() => box.dispose());
+		box.show();
+	}
+
+	async remove(): Promise<void> {
+		const item = this.focused?.keybindingItem;
+		if (item?.keybinding) {
+			await this.edit(() => this.editing.removeKeybinding(item.keybindingItem));
+		}
+	}
+
+	/** Przywraca domyślne skróty polecenia. */
+	async reset(): Promise<void> {
+		const item = this.focused?.keybindingItem;
+		if (item && !item.keybindingItem.isDefault && (await this.edit(() => this.editing.resetKeybinding(item.keybindingItem)))) {
+			this.focusEntry(item.command);
+		}
+	}
+
+	private async update(entry: IKeybindingItemEntry, key: string, when: string, isAdded: boolean): Promise<void> {
+		const { keybindingItem: item } = entry;
+		if (key === keyOf(entry) && when === item.when) {
+			return;
+		}
+		const change = (): Promise<void> =>
+			isAdded
+				? this.editing.addKeybinding(item.keybindingItem, key, when || undefined)
+				: this.editing.editKeybinding(item.keybindingItem, key, when || undefined);
+		if (await this.edit(change)) {
+			this.focusEntry(item.command, key);
+		}
+	}
+
+	/** Zwraca `true`, gdy zmiana jest w pliku i już działa. */
+	private edit(change: () => Promise<void>): Promise<boolean> {
+		const apply = async (): Promise<boolean> => {
+			try {
+				await change();
+			} catch (error) {
+				this.host.reportError(`Unable to change the keybinding: ${error.message}`);
+				return false;
+			}
+			await this.user.load();
+			await this.refreshing;
+			return true;
+		};
+		return this.host.navigate(apply());
+	}
+
+	/** Po zmianie wiersz trafia w inne miejsce listy, więc wybór idzie za nim. */
+	private focusEntry(command: string, key?: string): void {
+		const index = this.entries.findIndex(entry => entry.keybindingItem.command === command && (!key || keyOf(entry) === key));
+		if (index >= 0) {
+			this.focusedIndex = index;
+			this.didChange.fire();
+		}
+	}
+	//#endregion
+
+	copyEntry(): void {
+		const { focused } = this;
+		if (focused) {
+			const { command, when } = focused.keybindingItem;
+			this.host.copy(JSON.stringify({ key: keyOf(focused), command, ...(when ? { when } : {}) }, null, '  '));
+		}
+	}
+	copyCommand(): void {
+		this.host.copy(this.focused?.keybindingItem.command ?? '');
+	}
+	copyTitle(): void {
+		this.host.copy(this.focused?.keybindingItem.commandLabel ?? '');
+	}
+
+	/** Wszystko, co można zrobić z wybranym skrótem. */
+	async showActions(): Promise<void> {
+		const item = this.focused?.keybindingItem;
+		if (!item) {
+			return;
+		}
+		const isBound = Boolean(item.keybinding);
+		const actions: readonly (readonly [isShown: boolean, id: string, label: string, run: () => void | Promise<void>])[] = [
+			[true, 'defineKeybinding', isBound ? 'Change Keybinding...' : 'Add Keybinding...', () => this.define(false)],
+			[isBound, 'addKeybinding', 'Add Keybinding...', () => this.define(true)],
+			[isBound, 'removeKeybinding', 'Remove Keybinding', () => this.remove()],
+			[!item.keybindingItem.isDefault, 'resetKeybinding', 'Reset Keybinding', () => this.reset()],
+			[isBound, 'defineWhenExpression', 'Change When Expression', () => this.defineWhen()],
+			[isBound, 'showConflicts', 'Show Same Keybindings', () => this.showSame()],
+			[true, 'copyKeybindingEntry', 'Copy', () => this.copyEntry()],
+			[true, 'copyCommandKeybindingEntry', 'Copy Command ID', () => this.copyCommand()],
+			[Boolean(item.commandLabel), 'copyCommandTitle', 'Copy Command Title', () => this.copyTitle()],
+		];
+		const choices = actions
+			.filter(([isShown]) => isShown)
+			.map(([, id, label, run]) => ({ label, run, keybinding: this.keybindings.lookup(`keybindings.editor.${id}`) }));
+		const picked = await this.services.host.quickInput().pick(choices, { placeHolder: item.commandLabel || item.command });
+		await picked?.run();
+	}
+
+	private recordKeys(recording: Recording, event: InputEvent): void {
+		const { recorder, accept } = recording;
+		for (const key of pressedKeys(event)) {
+			const isEnter = isPlainKey(key, 'enter');
+			if (isEnter || isPlainKey(key, 'escape')) {
+				const { label } = recorder;
+				if (isEnter || !label) {
+					this.recording = undefined;
+				}
+				if (isEnter && label) {
+					accept(label);
+				}
+				recorder.clear();
+				recording.warning = undefined;
+			} else {
+				recording.warning = recorder.press(key) ? undefined : `'${key.key}' cannot be used in a keybinding.`;
+			}
+		}
+	}
+
+	/** Zwraca `true`, gdy zdarzenie zostało obsłużone i nie trafia do skrótów ani do pola szukania. */
+	handleInput(event: InputEvent): boolean {
+		if (this.recording) {
+			this.recordKeys(this.recording, event);
+			return true;
+		}
+		if (this.isRecordingSearch) {
+			this.recordSearch(event);
+			return true;
+		}
+		if (this.stop === 'search' && event.type === 'key' && isPlainKey(event, 'enter')) {
+			this.focusList();
+			return true;
+		}
+		const isOnButton = this.stop === 'record' || this.stop === 'sort',
+			action = formAction(event, isOnButton);
+		if (action === 'next' || action === 'previous') {
+			const stops: readonly Stop[] = ['search', 'record', 'sort', ...(this.entries.length ? (['list'] as const) : [])];
+			this.focusStop(stops[(stops.indexOf(this.stop) + (action === 'next' ? 1 : -1) + stops.length) % stops.length]!);
+		} else if (action === 'press') {
+			if (this.stop === 'record') {
+				this.toggleSearchRecording();
+			} else {
+				this.toggleSortByPrecedence();
+			}
+		}
+		return action !== undefined;
+	}
+
+	//#region Rysowanie
+	render(width: number, rows: number, hasFocus: boolean): RenderedView {
+		const { theme } = this.services,
+			footer = rows >= MIN_ROWS_WITH_FOOTER ? this.footerRows(width) : [];
+		const { row, cursor } = formRow(theme, {
+			width: width - 2,
+			background: BACKGROUND,
+			foreground: FOREGROUND,
+			input: this.search,
+			hasInputFocus: hasFocus && this.stop === 'search',
+			placeholder: this.isRecordingSearch ? RECORDING_PLACEHOLDER : SEARCH_PLACEHOLDER,
+			buttons: [
+				{ label: 'Record', isOn: this.isRecordingSearch, hasFocus: hasFocus && this.stop === 'record' },
+				{ label: 'Sort', isOn: this.isSortedByPrecedence, hasFocus: hasFocus && this.stop === 'sort' },
+			],
+		});
+		const bg = theme.color(BACKGROUND);
+		this.listRows = Math.max(1, rows - HEADER_ROWS - footer.length);
+		return {
+			rows: [
+				fit([{ text: ' ', fg: bg, bg }, ...row], width, bg),
+				renderer.headerRow(theme, width),
+				...this.entryRows(width, hasFocus),
+				...footer,
+			].slice(0, rows),
+			cursor: cursor === undefined ? undefined : { x: cursor + 1, y: 0 },
+		};
+	}
+
+	/** Okno nagrywania skrótu; bez wartości, gdy nic nie jest nagrywane. */
+	renderRecorder(width: number): { rows: Row[]; cursor: { x: number; y: number } } | undefined {
+		if (!this.recording) {
+			return undefined;
+		}
+		const { recorder, warning } = this.recording,
+			{ label } = recorder,
+			{ x, y } = renderer.RECORDER_FIELD;
+		const names = label ? this.model.fetch(`"${label}"`).map(({ keybindingItem: item }) => item.commandLabel || item.command) : [];
+		return {
+			rows: renderer.recorder(this.services.theme, width, { label, warning, existing: [...new Set(names)] }),
+			cursor: { x: x + label.length, y },
+		};
+	}
+
+	private entryRows(width: number, hasFocus: boolean): Row[] {
+		const { theme } = this.services,
+			bg = theme.color(BACKGROUND);
+		this.scrollTop = scrollTopFor(this.focusedIndex, this.scrollTop, this.listRows, this.entries.length);
+		if (!this.entries.length) {
+			const note = renderer.noteRow(theme, width, 'No matching keybindings');
+			return Array.from({ length: this.listRows }, (_, y) => (y ? fit([], width, bg) : note));
+		}
+		return Array.from({ length: this.listRows }, (_, y) => {
+			const entry = this.entries[this.scrollTop + y];
+			return entry
+				? renderer.entryRow(theme, width, entry, { isFocused: entry === this.focused, hasListFocus: hasFocus && this.stop === 'list' })
+				: fit([], width, bg);
+		});
+	}
+
+	private footerRows(width: number): Row[] {
+		const { theme } = this.services;
+		return [...renderer.detailRows(theme, width, this.focused), renderer.hintRow(theme, width, this.hints())];
+	}
+
+	private hints(): renderer.Hint[] {
+		const hint = (command: string, text: string): renderer.Hint => ({ key: this.keybindings.label(command), text });
+		if (this.isRecordingSearch) {
+			return [{ key: 'Escape', text: 'Stop Recording Keys' }];
+		}
+		if (this.stop !== 'list') {
+			return [
+				{ key: 'Enter', text: 'Go to List' },
+				hint('keybindings.editor.recordSearchKeys', 'Record Keys'),
+				hint('keybindings.editor.toggleSortByPrecedence', 'Sort by Precedence'),
+			];
+		}
+		const isBound = this.focused !== undefined && keyOf(this.focused) !== '',
+			change = hint('keybindings.editor.defineKeybinding', isBound ? 'Change' : 'Add'),
+			more = hint('list.toggleExpand', 'More');
+		return isBound
+			? [change, more, hint('keybindings.editor.addKeybinding', 'Add'), hint('keybindings.editor.removeKeybinding', 'Remove')]
+			: [change, more];
+	}
+	//#endregion
+
+	get isSearchFocused(): boolean {
+		return this.stop === 'search';
+	}
+	get isListFocused(): boolean {
+		return this.stop === 'list' && this.focused !== undefined;
+	}
+	get hasSearchValue(): boolean {
+		return this.search.value !== '';
+	}
+}
+
+/** Skrót w zapisie z `keybindings.json`; pusty, gdy polecenie go nie ma, czego typ z VS Code nie mówi. */
+function keyOf({ keybindingItem: { keybinding } }: IKeybindingItemEntry): string {
+	return (keybinding as ResolvedKeybinding | undefined)?.getUserSettingsLabel() ?? '';
+}
+
+/** Klucze kontekstu z VS Code. Bez karty ze skrótami albo bez jej fokusu wszystkie są wyłączone. */
+export function updateKeybindingsContextKeys(contextKeys: ContextKeyService, editor: KeybindingsEditor | undefined): void {
+	CONTEXT_KEYBINDINGS_EDITOR.bindTo(contextKeys).set(editor !== undefined);
+	CONTEXT_KEYBINDINGS_SEARCH_FOCUS.bindTo(contextKeys).set(editor?.isSearchFocused ?? false);
+	CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE.bindTo(contextKeys).set(editor?.hasSearchValue ?? false);
+	CONTEXT_KEYBINDING_FOCUS.bindTo(contextKeys).set(editor?.isListFocused ?? false);
+}
+
+/** Nazwy poleceń z tych samych źródeł co w VS Code: akcje edytora i paleta poleceń. */
+function commandLabels(): Map<string, string> {
+	const labels = new Map(Array.from(EditorExtensionsRegistry.getEditorActions(), ({ id, label }) => [id, label]));
+	for (const item of MenuRegistry.getMenuItems(MenuId.CommandPalette)) {
+		if ('command' in item) {
+			const { id, title } = item.command;
+			labels.set(id, typeof title === 'string' ? title : title.value);
+		}
+	}
+	return labels;
+}

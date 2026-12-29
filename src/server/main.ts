@@ -6,6 +6,7 @@ import * as http from 'node:http';
 import { Socket } from 'node:net';
 import { parseArgs } from 'node:util';
 import { SERVER_SHUTDOWN_TIMEOUT_MS } from '../shared/limits.js';
+import { userDirectory } from '../shared/userData.js';
 import { createServer } from '../upstream/agentServer.js';
 import type { ServerParsedArgs } from '../upstream/server.js';
 import { whenWritesSettled } from './services.js';
@@ -26,7 +27,9 @@ function required(name: keyof typeof values): string {
 	return value;
 }
 
-fs.mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+for (const directory of [dataDirectory, userDirectory(dataDirectory)]) {
+	fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+}
 
 // Pozostałe pola to przełączniki wiersza poleceń VS Code, których nie używamy.
 const args = {

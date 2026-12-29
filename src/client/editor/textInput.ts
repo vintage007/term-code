@@ -8,7 +8,7 @@ import {
 	type IEditorOptions,
 } from '../../upstream/editor.js';
 import { fit, type Row } from '../terminal/screen.js';
-import { ellipsize } from '../terminal/text.js';
+import { ellipsize, sanitize } from '../terminal/text.js';
 import { TerminalCodeEditor } from './codeEditor.js';
 import type { EditorServices } from './services.js';
 
@@ -86,7 +86,8 @@ export class TextInput extends Disposable {
 			: fit(
 					[
 						{
-							text: ellipsize(placeholder, width),
+							// Bywa nazwą z pliku użytkownika, np. polecenia z `keybindings.json`.
+							text: ellipsize(sanitize(placeholder), width),
 							fg: theme.color('input.placeholderForeground', BACKGROUND),
 							bg: theme.color(BACKGROUND),
 						},

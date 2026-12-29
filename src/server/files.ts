@@ -1,4 +1,5 @@
 import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
 import {
 	AbstractDiskFileSystemProviderChannel,
 	AbstractSessionFileWatcher,
@@ -26,6 +27,8 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	constructor(
 		log: ILogService,
 		private readonly recovery: RecoveryStore,
+		/** Nowe pliki w tym katalogu może czytać tylko użytkownik. */
+		private readonly privateDirectory: string,
 	) {
 		super(log);
 	}
@@ -52,7 +55,11 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 		const before = await stat(file);
 		// Nowy plik nie ma treści do stracenia.
 		if (!before) {
-			return super.writeFile(resource, content, options);
+			await super.writeFile(resource, content, options);
+			if (path.dirname(file) === this.privateDirectory) {
+				await fs.chmod(file, 0o600);
+			}
+			return;
 		}
 		const discardCopy = await this.keepCopy(file, content);
 		try {

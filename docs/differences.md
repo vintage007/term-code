@@ -4,7 +4,7 @@
 
 ## Skróty
 
-Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje klawisza `Cmd`.
+Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje klawisza `Cmd`. Każdy z nich można zmienić: [Własne skróty](keymap.md#własne-skróty).
 
 | Skrót | VS Code | term-code | Powód |
 |---|---|---|---|
@@ -55,6 +55,12 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Czas szukania w projekcie | najwyżej 5 minut; potem wyniki są niepełne i program to mówi | katalogiem może być nawet `/` |
 | Szybkie otwieranie | tylko pliki, bez symboli (`@`, `#`) i samego `:` | symbole wymagają rozszerzeń językowych, czyli kolejnego etapu |
 | Bardzo duże katalogi | szybkie otwieranie przeszukuje do 300 tys. plików i mówi, gdy lista jest niepełna; pełna ścieżka działa zawsze | lista jest w pamięci serwera, a katalogiem może być nawet `/` |
+| Edytor skrótów: działania | lista pod spacją zamiast menu pod prawym przyciskiem | program nie obsługuje jeszcze myszy |
+| Edytor skrótów: `↓`, `↑` i `Enter` w polu szukania | przechodzą na listę i z powrotem | `Ctrl+↓` przechwytuje macOS |
+| Edytor skrótów: warunek „when” | osobne pole, bez podpowiadania nazw | podpowiedzi czekają na kolejny etap |
+| Edytor skrótów: okno nagrywania | wymienia nazwy poleceń z tym samym skrótem, a nie tylko ich liczbę | liczby nie da się kliknąć, żeby je zobaczyć |
+| Błędy w `keybindings.json` | opisuje je powiadomienie po zapisaniu; poprawne wpisy działają | nie ma jeszcze podkreślania błędów w JSON |
+| Skrót z samego modyfikatora, np. `shift shift` | niedostępny | terminal nie przekazuje naciśnięcia samego `Shift` |
 | Historia poleceń i opcje szukania | pamiętane do końca programu | jeszcze niezrobione |
 | Kodowanie plików | tylko UTF-8; innych plików nie otwiera | zapis zmieniłby ich treść |
-| Ustawienia użytkownika | jeszcze nieobsługiwane | kolejny etap |
+| Ustawienia użytkownika (`settings.json`) | jeszcze nieobsługiwane; własne skróty już działają | kolejny etap |

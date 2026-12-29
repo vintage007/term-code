@@ -9,6 +9,12 @@ import {
 	MenuRegistry,
 } from '../../upstream/commands.js';
 import { CommandsRegistry, ContextKeyExpr, EditorContextKeys, type ContextKeyExpression } from '../../upstream/editor.js';
+import {
+	CONTEXT_KEYBINDING_FOCUS as inKeybindingsList,
+	CONTEXT_KEYBINDINGS_EDITOR as inKeybindings,
+	CONTEXT_KEYBINDINGS_SEARCH_FOCUS as inKeybindingsSearch,
+	CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE,
+} from '../../upstream/keybindings.js';
 import { QuickPickFocus } from '../../upstream/quickInput.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
 import type { Workbench } from './workbench.js';
@@ -272,6 +278,84 @@ const COMMANDS: readonly Definition[] = [
 		w => w.search.replaceAll(),
 		[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Enter],
 		ContextKeyExpr.and(isReplaceActive, inSearchView),
+	],
+
+	[
+		'workbench.action.openGlobalKeybindings',
+		'Preferences: Open Keyboard Shortcuts',
+		w => w.openKeybindings(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyS)],
+	],
+	['workbench.action.openGlobalKeybindingsFile', 'Preferences: Open Keyboard Shortcuts (JSON)', w => w.openKeybindingsFile()],
+	['keybindings.editor.defineKeybinding', undefined, w => w.keybindingsEditor?.define(false), [KeyCode.Enter], inKeybindingsList],
+	[
+		'keybindings.editor.addKeybinding',
+		undefined,
+		w => w.keybindingsEditor?.define(true),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyA)],
+		inKeybindingsList,
+	],
+	[
+		'keybindings.editor.defineWhenExpression',
+		undefined,
+		w => w.keybindingsEditor?.defineWhen(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyE)],
+		inKeybindingsList,
+	],
+	// Klawiatura Apple nie ma osobnego Delete.
+	[
+		'keybindings.editor.removeKeybinding',
+		undefined,
+		w => w.keybindingsEditor?.remove(),
+		[KeyCode.Delete, KeyCode.Backspace],
+		inKeybindingsList,
+	],
+	['keybindings.editor.resetKeybinding', undefined, w => w.keybindingsEditor?.reset()],
+	['keybindings.editor.showConflicts', undefined, w => w.keybindingsEditor?.showSame()],
+	[
+		'keybindings.editor.copyKeybindingEntry',
+		undefined,
+		w => w.keybindingsEditor?.copyEntry(),
+		[KeyMod.CtrlCmd | KeyCode.KeyC],
+		inKeybindingsList,
+	],
+	['keybindings.editor.copyCommandKeybindingEntry', undefined, w => w.keybindingsEditor?.copyCommand()],
+	['keybindings.editor.copyCommandTitle', undefined, w => w.keybindingsEditor?.copyTitle()],
+	[
+		'keybindings.editor.searchKeybindings',
+		undefined,
+		w => w.keybindingsEditor?.focusSearch(),
+		[KeyMod.CtrlCmd | KeyCode.KeyF],
+		inKeybindings,
+	],
+	[
+		'keybindings.editor.recordSearchKeys',
+		undefined,
+		w => w.keybindingsEditor?.toggleSearchRecording(),
+		[KeyMod.Alt | KeyCode.KeyK],
+		inKeybindingsSearch,
+	],
+	[
+		'keybindings.editor.toggleSortByPrecedence',
+		undefined,
+		w => w.keybindingsEditor?.toggleSortByPrecedence(),
+		[KeyMod.Alt | KeyCode.KeyP],
+		inKeybindings,
+	],
+	// Zwykła strzałka, bo pole ma jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS.
+	[
+		'keybindings.editor.focusKeybindings',
+		undefined,
+		w => w.keybindingsEditor?.focusList(),
+		[KeyMod.CtrlCmd | KeyCode.DownArrow, KeyCode.DownArrow],
+		inKeybindingsSearch,
+	],
+	[
+		'keybindings.editor.clearSearchResults',
+		undefined,
+		w => w.keybindingsEditor?.clearSearch(),
+		[KeyCode.Escape],
+		ContextKeyExpr.and(inKeybindingsSearch, CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE),
 	],
 
 	['list.focusDown', undefined, w => w.list?.move(1), [KeyCode.DownArrow], inList],
