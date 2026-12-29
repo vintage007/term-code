@@ -20,12 +20,13 @@ export type KeyResolution =
 	| { readonly kind: 'command'; readonly id: string; readonly args: unknown }
 	/** Pierwsza część dwuczęściowego skrótu, np. `Ctrl+K`. */
 	| { readonly kind: 'chord'; readonly label: string }
-	| { readonly kind: 'none'; readonly wasChord: boolean };
+	/** `failedChord` to dwuczęściowy skrót, który nic nie znaczy, np. `Ctrl+K, Q`. */
+	| { readonly kind: 'none'; readonly failedChord: string | undefined };
 
 /** Domyślne skróty VS Code oraz nasze, rozstrzygane tym samym kodem co w VS Code. */
 export class Keybindings {
 	private readonly resolver: KeybindingResolver;
-	private chords: string[] = [];
+	private chords: { readonly dispatch: string; readonly label: string }[] = [];
 
 	constructor(private readonly contextKeys: ContextKeyService) {
 		const items = KeybindingsRegistry.getDefaultKeybindingsForOS(KEYMAP).flatMap(({ keybinding, command, commandArgs, when }) => {
@@ -36,20 +37,28 @@ export class Keybindings {
 	}
 
 	resolve(event: KeyEvent): KeyResolution {
-		const pressed = USLayoutResolvedKeybinding.getDispatchStr(toChord(event)),
-			wasChord = this.chords.length > 0;
-		if (!pressed) {
-			return { kind: 'none', wasChord: false };
-		}
-		const result = this.resolver.resolve(this.contextKeys.getContext(null), this.chords, pressed);
+		const chord = toChord(event),
+			dispatch = USLayoutResolvedKeybinding.getDispatchStr(chord) ?? event.key,
+			label = (chord.keyCode !== KeyCode.Unknown && new USLayoutResolvedKeybinding([chord], KEYMAP).getLabel()) || event.key,
+			previous = this.chords;
+		const result = this.resolver.resolve(
+			this.contextKeys.getContext(null),
+			previous.map(part => part.dispatch),
+			dispatch,
+		);
 		if (result.kind === ResultKind.MoreChordsNeeded) {
-			this.chords.push(pressed);
-			return { kind: 'chord', label: new USLayoutResolvedKeybinding([toChord(event)], KEYMAP).getLabel() ?? pressed };
+			this.chords = [...previous, { dispatch, label }];
+			return { kind: 'chord', label };
 		}
 		this.chords = [];
 		return result.kind === ResultKind.KbFound && result.commandId
 			? { kind: 'command', id: result.commandId, args: result.commandArgs }
-			: { kind: 'none', wasChord };
+			: { kind: 'none', failedChord: previous.length ? [...previous.map(part => part.label), label].join(', ') : undefined };
+	}
+
+	/** Czeka na drugą część skrótu, np. po `Ctrl+K`. */
+	get isChordPending(): boolean {
+		return this.chords.length > 0;
 	}
 
 	cancelChord(): void {

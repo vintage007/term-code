@@ -10,6 +10,9 @@ import pty from 'node-pty';
 /** Z zapasem na wolne maszyny, np. runner CI. Udany test nie czeka do końca limitu. */
 const WAIT_MS = 15_000;
 const POLL_MS = 5;
+/** Program otacza każdą klatkę tymi kodami, żeby terminal pokazał ją w całości. */
+const FRAME_START = '\x1b[?2026h',
+	FRAME_END = '\x1b[?2026l';
 
 export const KEY = {
 	enter: '\r',
@@ -28,6 +31,10 @@ export const KEY = {
 	shiftF3: '\x1b[1;2R',
 	f6: '\x1b[17~',
 	alt: (letter: string): string => `\x1b${letter}`,
+	nextTab: '\x1d',
+	previousTab: '\x1b[91;5u',
+	showExplorer: '\x1b[101;6u',
+	ctrlDigit: (digit: number): string => `\x1b[${48 + digit};5u`,
 	ctrl: (letter: string): string => String.fromCharCode(letter.charCodeAt(0) - 0x60),
 	pageUp: '\x1b[91;6u',
 	pageDown: '\x1b[93;6u',
@@ -72,6 +79,7 @@ export class App {
 	private readonly term: InstanceType<typeof xterm.Terminal>;
 	private readonly child: pty.IPty;
 	exitCode: number | undefined;
+	private unparsedChunks = 0;
 
 	constructor(fixture: Fixture, target: string, { cols = 100, rows = 30, env = {}, knowsKittyKeys = false }: AppOptions = {}) {
 		this.term = new xterm.Terminal({ cols, rows, allowProposedApi: true });
@@ -97,7 +105,8 @@ export class App {
 		});
 		this.child.onData(data => {
 			this.output += data;
-			this.term.write(data);
+			this.unparsedChunks++;
+			this.term.write(data, () => this.unparsedChunks--);
 			if (knowsKittyKeys && data.includes('\x1b[?u')) {
 				this.child.write('\x1b[?0u');
 			}
@@ -123,6 +132,10 @@ export class App {
 			{ length: this.term.rows },
 			(_, y) => this.term.buffer.active.getLine(this.term.buffer.active.viewportY + y)?.translateToString(true) ?? '',
 		);
+	}
+	/** Pseudoterminal dzieli klatkę na porcje. Dopóki nie nadejdzie cała, ekran jest mieszanką starej i nowej. */
+	private get isFrameComplete(): boolean {
+		return !this.unparsedChunks && this.output.lastIndexOf(FRAME_END) >= this.output.lastIndexOf(FRAME_START);
 	}
 	get cursor(): { x: number; y: number } {
 		return { x: this.term.buffer.active.cursorX, y: this.term.buffer.active.cursorY };
@@ -152,7 +165,7 @@ export class App {
 				? what
 				: (): boolean => this.screen.some(line => (typeof what === 'string' ? line.includes(what) : what.test(line)));
 		const deadline = Date.now() + WAIT_MS;
-		while (!isMet()) {
+		while (!((this.isFrameComplete || this.exitCode !== undefined) && isMet())) {
 			if (Date.now() > deadline) {
 				throw new Error(`Nie doczekano się: ${description}\n${this.screen.join('\n')}`);
 			}

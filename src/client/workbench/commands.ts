@@ -39,7 +39,12 @@ const COMMANDS: readonly Definition[] = [
 		w => w.switchEditor(1),
 		[KeyMod.CtrlCmd | KeyCode.PageDown, KeyMod.CtrlCmd | KeyCode.BracketRight],
 	],
-	['workbench.action.previousEditor', 'View: Open Previous Editor', w => w.switchEditor(-1), [KeyMod.CtrlCmd | KeyCode.PageUp]],
+	[
+		'workbench.action.previousEditor',
+		'View: Open Previous Editor',
+		w => w.switchEditor(-1),
+		[KeyMod.CtrlCmd | KeyCode.PageUp, KeyMod.CtrlCmd | KeyCode.BracketLeft],
+	],
 	...Array.from({ length: 9 }, (_, i): Definition => [
 		`workbench.action.openEditorAtIndex${i + 1}`,
 		undefined,
@@ -52,7 +57,9 @@ const COMMANDS: readonly Definition[] = [
 		w => w.toggleSideBar(),
 		[KeyMod.CtrlCmd | KeyCode.KeyB],
 	],
-	['workbench.view.explorer', 'View: Show Explorer', w => w.focusExplorer(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE]],
+	// Jak w VS Code, z eksploratora ten sam skrót wraca do edytora.
+	['workbench.view.explorer', 'View: Show Explorer', w => w.focusOtherPart(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE]],
+	['workbench.action.focusSideBar', 'View: Focus into Primary Side Bar', w => w.focusExplorer(), [KeyMod.CtrlCmd | KeyCode.Digit0]],
 	['workbench.action.focusActiveEditorGroup', 'View: Focus Active Editor Group', w => w.focusEditor()],
 	['workbench.action.focusFirstEditorGroup', 'View: Focus First Editor Group', w => w.focusEditor(), [KeyMod.CtrlCmd | KeyCode.Digit1]],
 	['workbench.action.focusNextPart', 'View: Focus Next Part', w => w.focusOtherPart(), [KeyCode.F6]],

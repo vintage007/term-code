@@ -23,7 +23,7 @@ import { SaveConflictError, TextDocument } from '../editor/document.js';
 import { carryFind } from '../editor/find.js';
 import { Languages } from '../editor/languages.js';
 import { createEditorServices, type EditorServices } from '../editor/services.js';
-import type { InputEvent, KeyEvent } from '../terminal/input.js';
+import { characterKey, type InputEvent, type KeyEvent } from '../terminal/input.js';
 import type { Row } from '../terminal/screen.js';
 import type { Terminal } from '../terminal/terminal.js';
 import { Theme } from '../theme.js';
@@ -592,6 +592,8 @@ export class Workbench extends Disposable {
 			this.requestRender();
 		} else if (event.type === 'key') {
 			this.handleKey(event);
+		} else if (event.type === 'text' && (this.keybindings.isChordPending || !this.focusedInput)) {
+			this.handleCharacterKey(event.text);
 		} else if (event.type === 'text' || event.type === 'paste') {
 			this.keybindings.cancelChord();
 			const { focusedInput } = this;
@@ -604,6 +606,16 @@ export class Workbench extends Disposable {
 		}
 	}
 
+	/** Znak jest klawiszem, a nie tekstem, gdy kończy dwuczęściowy skrót albo nie ma pola, do którego mógłby trafić. */
+	private handleCharacterKey(text: string): void {
+		const [char, ...rest] = Array.from(text);
+		if (rest.length) {
+			// Reszta może już być tekstem albo dotyczyć widoku, który otworzy pierwszy znak.
+			this.inputQueue.unshift({ type: 'text', text: rest.join('') });
+		}
+		this.handleKey(characterKey(char!));
+	}
+
 	private handleKey(event: KeyEvent): void {
 		this.updateContextKeys();
 		const resolution = this.keybindings.resolve(event);
@@ -611,7 +623,9 @@ export class Workbench extends Disposable {
 			void this.executeCommand(resolution.id, resolution.args).catch(error => this.fail(error.message));
 		} else if (resolution.kind === 'chord') {
 			this.statusMessage = `(${resolution.label}) was pressed. Waiting for second key of chord...`;
-		} else if (!resolution.wasChord && event.key === 'enter' && this.focusedInput?.isSimpleWidget === false) {
+		} else if (resolution.failedChord) {
+			this.statusMessage = `The key combination (${resolution.failedChord}) is not a command.`;
+		} else if (event.key === 'enter' && this.focusedInput?.isSimpleWidget === false) {
 			this.focusedInput.trigger('keyboard', 'type', { text: '\n' });
 		}
 	}
