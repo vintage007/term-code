@@ -1,0 +1,15 @@
+/** Wczytanie tych modułów rejestruje polecenia edytora VS Code razem z domyślnymi skrótami. */
+import 'vs/editor/browser/coreCommands.js';
+import 'vs/editor/contrib/comment/browser/comment.js';
+import 'vs/editor/contrib/indentation/browser/indentation.js';
+import 'vs/editor/contrib/linesOperations/browser/linesOperations.js';
+import 'vs/editor/contrib/wordOperations/browser/wordOperations.js';
+import 'vs/editor/contrib/wordPartOperations/browser/wordPartOperations.js';
+
+export { KeyCode, KeyCodeUtils, KeyMod, KeyChord } from 'vs/base/common/keyCodes.js';
+export { decodeKeybinding, KeyCodeChord } from 'vs/base/common/keybindings.js';
+export { OperatingSystem } from 'vs/base/common/platform.js';
+export { KeybindingResolver, ResultKind } from 'vs/platform/keybinding/common/keybindingResolver.js';
+export { KeybindingsRegistry, KeybindingWeight } from 'vs/platform/keybinding/common/keybindingsRegistry.js';
+export { ResolvedKeybindingItem } from 'vs/platform/keybinding/common/resolvedKeybindingItem.js';
+export { USLayoutResolvedKeybinding } from 'vs/platform/keybinding/common/usLayoutResolvedKeybinding.js';

@@ -1,0 +1,56 @@
+export { Color } from 'vs/base/common/color.js';
+export { Event, Emitter } from 'vs/base/common/event.js';
+export { Disposable, DisposableStore, toDisposable, type IDisposable } from 'vs/base/common/lifecycle.js';
+export { URI } from 'vs/base/common/uri.js';
+export type { ICodeEditor } from 'vs/editor/browser/editorBrowser.js';
+export { ICodeEditorService } from 'vs/editor/browser/services/codeEditorService.js';
+export type { IEditorConfiguration } from 'vs/editor/common/config/editorConfiguration.js';
+export {
+	ComputeOptionsMemory,
+	ConfigurationChangedEvent,
+	EditorOption,
+	editorOptionsRegistry,
+	type FindComputedEditorOptionValueById,
+	type IComputedEditorOptions,
+	type IEditorOptions,
+	type IEnvironmentalOptions,
+} from 'vs/editor/common/config/editorOptions.js';
+export { FontInfo } from 'vs/editor/common/config/fontInfo.js';
+export { Position } from 'vs/editor/common/core/position.js';
+export { Range } from 'vs/editor/common/core/range.js';
+export { Selection } from 'vs/editor/common/core/selection.js';
+export { WordOperations } from 'vs/editor/common/cursor/cursorWordOperations.js';
+export { CursorChangeReason } from 'vs/editor/common/cursorEvents.js';
+export { CursorState } from 'vs/editor/common/cursorCommon.js';
+export { Handler, ScrollType, type ICommand } from 'vs/editor/common/editorCommon.js';
+export { EditorContextKeys } from 'vs/editor/common/editorContextKeys.js';
+export { StandardTokenType } from 'vs/editor/common/encodedTokenAttributes.js';
+export { TokenizationRegistry } from 'vs/editor/common/languages.js';
+export { ILanguageService, type ILanguageSelection } from 'vs/editor/common/languages/language.js';
+export { ILanguageConfigurationService, LanguageConfigurationService } from 'vs/editor/common/languages/languageConfigurationRegistry.js';
+export { ModesRegistry, PLAINTEXT_LANGUAGE_ID } from 'vs/editor/common/languages/modesRegistry.js';
+export { EndOfLinePreference, type IIdentifiedSingleEditOperation, type ICursorStateComputer } from 'vs/editor/common/model.js';
+export { TextModel } from 'vs/editor/common/model/textModel.js';
+export { LanguageService } from 'vs/editor/common/services/languageService.js';
+export { ITreeSitterLibraryService } from 'vs/editor/common/services/treeSitter/treeSitterLibraryService.js';
+export { ViewEventHandler } from 'vs/editor/common/viewEventHandler.js';
+export { VerticalRevealType, type ViewRevealRangeRequestEvent } from 'vs/editor/common/viewEvents.js';
+export { MonospaceLineBreaksComputerFactory } from 'vs/editor/common/viewModel/monospaceLineBreaksComputer.js';
+export { ViewModel } from 'vs/editor/common/viewModel/viewModelImpl.js';
+export { AccessibilitySupport } from 'vs/platform/accessibility/common/accessibility.js';
+export { CommandsRegistry } from 'vs/platform/commands/common/commands.js';
+export { IConfigurationService } from 'vs/platform/configuration/common/configuration.js';
+export { ContextKeyExpr, IContextKeyService, type ContextKeyExpression } from 'vs/platform/contextkey/common/contextkey.js';
+export { ContextKeyService } from 'vs/platform/contextkey/browser/contextKeyService.js';
+export { IDialogService } from 'vs/platform/dialogs/common/dialogs.js';
+export { InstantiationService } from 'vs/platform/instantiation/common/instantiationService.js';
+export { ServiceCollection } from 'vs/platform/instantiation/common/serviceCollection.js';
+export { ILogService, NullLogService } from 'vs/platform/log/common/log.js';
+export { INotificationService } from 'vs/platform/notification/common/notification.js';
+export { ITelemetryService } from 'vs/platform/telemetry/common/telemetry.js';
+export { NullTelemetryService } from 'vs/platform/telemetry/common/telemetryUtils.js';
+export { IThemeService } from 'vs/platform/theme/common/themeService.js';
+export { IUndoRedoService } from 'vs/platform/undoRedo/common/undoRedo.js';
+export { UndoRedoService } from 'vs/platform/undoRedo/common/undoRedoService.js';
+export { EditSources } from 'vs/editor/common/textModelEditSource.js';
+export type { ServicesAccessor } from 'vs/platform/instantiation/common/instantiation.js';

@@ -1,0 +1,184 @@
+/** Uruchamia gotowy program w pseudoterminalu i czyta ekran tak, jak widzi go użytkownik. */
+import unicode11 from '@xterm/addon-unicode11';
+import xterm from '@xterm/headless';
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import pty from 'node-pty';
+
+const WAIT_MS = 3_000;
+const POLL_MS = 5;
+
+export const KEY = {
+	enter: '\r',
+	escape: '\x1b',
+	up: '\x1b[A',
+	down: '\x1b[B',
+	right: '\x1b[C',
+	left: '\x1b[D',
+	home: '\x1b[H',
+	end: '\x1b[F',
+	tab: '\t',
+	backspace: '\x7f',
+	f6: '\x1b[17~',
+	ctrl: (letter: string): string => String.fromCharCode(letter.charCodeAt(0) - 0x60),
+	pageUp: '\x1b[91;6u',
+	pageDown: '\x1b[93;6u',
+	shiftRight: '\x1b[1;2C',
+	shiftDown: '\x1b[1;2B',
+	ctrlHome: '\x1b[1;5H',
+	ctrlEnd: '\x1b[1;5F',
+	paste: (text: string): string => `\x1b[200~${text}\x1b[201~`,
+};
+
+export interface Fixture {
+	readonly root: string;
+	readonly work: string;
+	readonly data: string;
+	readonly file: (name: string) => string;
+	readonly remove: () => void;
+}
+
+export function createFixture(files: Record<string, string | Buffer>): Fixture {
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-e2e-'))),
+		work = path.join(root, 'projekt'),
+		data = path.join(root, 'dane');
+	fs.mkdirSync(work);
+	const file = (name: string): string => path.join(work, name);
+	for (const [name, content] of Object.entries(files)) {
+		fs.mkdirSync(path.dirname(file(name)), { recursive: true });
+		fs.writeFileSync(file(name), content);
+	}
+	return { root, work, data, file, remove: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+interface AppOptions {
+	readonly cols?: number;
+	readonly rows?: number;
+	readonly env?: Record<string, string>;
+	readonly knowsKittyKeys?: boolean;
+}
+
+export class App {
+	/** Surowe dane wysłane do terminala. */
+	output = '';
+	private readonly term: InstanceType<typeof xterm.Terminal>;
+	private readonly child: pty.IPty;
+	exitCode: number | undefined;
+
+	constructor(fixture: Fixture, target: string, { cols = 100, rows = 30, env = {}, knowsKittyKeys = false }: AppOptions = {}) {
+		this.term = new xterm.Terminal({ cols, rows, allowProposedApi: true });
+		this.term.loadAddon(new unicode11.Unicode11Addon());
+		this.term.unicode.activeVersion = '11';
+		const runtime = path.join(fixture.root, 'r');
+		fs.mkdirSync(runtime, { recursive: true, mode: 0o700 });
+		this.child = pty.spawn(process.execPath, [path.resolve('out/cli.mjs'), target], {
+			cols,
+			rows,
+			cwd: fixture.work,
+			name: 'xterm-256color',
+			env: {
+				PATH: process.env['PATH']!,
+				HOME: fixture.root,
+				LANG: 'en_US.UTF-8',
+				TERM: 'xterm-256color',
+				COLORTERM: 'truecolor',
+				TERM_CODE_DATA_DIR: fixture.data,
+				XDG_RUNTIME_DIR: runtime,
+				...env,
+			},
+		});
+		this.child.onData(data => {
+			this.output += data;
+			this.term.write(data);
+			if (knowsKittyKeys && data.includes('\x1b[?u')) {
+				this.child.write('\x1b[?0u');
+			}
+		});
+		this.term.onData(data => this.child.write(data));
+		this.child.onExit(({ exitCode }) => {
+			this.exitCode = exitCode;
+		});
+	}
+
+	get serverPid(): number {
+		const processes = execFileSync('ps', ['-axo', 'pid,ppid'], { encoding: 'utf8' }).split('\n');
+		return processes.map(line => line.trim().split(/\s+/).map(Number)).find(([, parent]) => parent === this.child.pid)![0]!;
+	}
+	get isRestored(): boolean {
+		const core = (
+			this.term as unknown as { _core: { coreService: { isCursorHidden: boolean; decPrivateModes: { bracketedPasteMode: boolean } } } }
+		)._core.coreService;
+		return this.term.buffer.active.type === 'normal' && !core.isCursorHidden && !core.decPrivateModes.bracketedPasteMode;
+	}
+	get screen(): string[] {
+		return Array.from(
+			{ length: this.term.rows },
+			(_, y) => this.term.buffer.active.getLine(this.term.buffer.active.viewportY + y)?.translateToString(true) ?? '',
+		);
+	}
+	get cursor(): { x: number; y: number } {
+		return { x: this.term.buffer.active.cursorX, y: this.term.buffer.active.cursorY };
+	}
+	get status(): string {
+		return this.screen.at(-1)!;
+	}
+	color(x: number, y: number): { fg: number; bg: number } {
+		const cell = this.term.buffer.active.getLine(y)!.getCell(x)!;
+		return { fg: cell.getFgColor(), bg: cell.getBgColor() };
+	}
+
+	send(...input: string[]): void {
+		this.child.write(input.join(''));
+	}
+	kill(signal: string): void {
+		this.child.kill(signal);
+	}
+	resize(cols: number, rows: number): void {
+		this.term.resize(cols, rows);
+		this.child.resize(cols, rows);
+	}
+
+	async until(what: string | RegExp | (() => boolean), description = String(what)): Promise<void> {
+		const isMet =
+			typeof what === 'function'
+				? what
+				: (): boolean => this.screen.some(line => (typeof what === 'string' ? line.includes(what) : what.test(line)));
+		const deadline = Date.now() + WAIT_MS;
+		while (!isMet()) {
+			if (Date.now() > deadline) {
+				throw new Error(`Nie doczekano się: ${description}\n${this.screen.join('\n')}`);
+			}
+			await new Promise(resolve => setTimeout(resolve, POLL_MS));
+		}
+	}
+
+	/** Wysyła klawisze i czeka na efekt. */
+	async press(input: string, expected: string | RegExp | (() => boolean), description?: string): Promise<void> {
+		this.send(input);
+		await this.until(expected, description);
+	}
+	async exited(): Promise<void> {
+		await this.until(() => this.exitCode !== undefined, 'koniec programu');
+	}
+}
+
+export async function withApp(
+	files: Record<string, string | Buffer>,
+	run: (app: App, fixture: Fixture) => Promise<void>,
+	options: AppOptions & { target?: string } = {},
+): Promise<void> {
+	const fixture = createFixture(files),
+		app = new App(fixture, options.target ?? '.', options);
+	try {
+		await run(app, fixture);
+	} finally {
+		if (app.exitCode === undefined) {
+			app.kill('SIGKILL');
+		}
+		// Serwer kończy się sam, gdy zniknie klient; katalog można usunąć dopiero po nim.
+		await new Promise(resolve => setTimeout(resolve, 100));
+		fixture.remove();
+	}
+}

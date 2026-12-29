@@ -1,0 +1,116 @@
+/**
+ * Zastępuje `vs/server/node/serverServices.ts`. Oryginał zawsze włącza telemetrię, agentów AI, MCP i zarządzanie
+ * rozszerzeniami. Tu są tylko usługi, których używa term-code; kolejne kanały dochodzą razem z funkcjami.
+ */
+import * as path from 'node:path';
+import { RECOVERY_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
+import {
+	Emitter,
+	Event,
+	IConfigurationService,
+	IEnvironmentService,
+	ILogService,
+	INativeEnvironmentService,
+	InstantiationService,
+	IPCServer,
+	IProductService,
+	IServerLifetimeService,
+	ITelemetryService,
+	LogService,
+	NullTelemetryService,
+	product,
+	REMOTE_FILE_SYSTEM_CHANNEL_NAME,
+	ServerEnvironmentService,
+	ServerLifetimeService,
+	ServiceCollection,
+	type ClientConnectionEvent,
+	type DisposableStore,
+	type IInstantiationService,
+	type IMessagePassingProtocol,
+	type IServerChannel,
+	type RemoteAgentConnectionContext,
+	type ServerConnectionToken,
+	type ServerParsedArgs,
+} from '../upstream/server.js';
+import { FileSystemChannel, RecoverableFileSystemProvider } from './files.js';
+import { FileLogger } from './log.js';
+import { RecoveryStore } from './recovery.js';
+
+export class SocketServer<TContext = string> extends IPCServer<TContext> {
+	private readonly didConnect: Emitter<ClientConnectionEvent>;
+
+	constructor() {
+		const emitter = new Emitter<ClientConnectionEvent>();
+		super(emitter.event);
+		this.didConnect = emitter;
+	}
+
+	acceptConnection(protocol: IMessagePassingProtocol, onDidClientDisconnect: Event<void>): void {
+		this.didConnect.fire({ protocol, onDidClientDisconnect });
+	}
+}
+
+let files: RecoverableFileSystemProvider | undefined;
+
+/** Kończy się, gdy żaden zapis nie jest w toku. */
+export async function whenWritesSettled(): Promise<void> {
+	await files?.whenIdle();
+}
+
+export async function setupServerServices(
+	_token: ServerConnectionToken,
+	args: ServerParsedArgs,
+	dataDirectory: string,
+	disposables: DisposableStore,
+): Promise<{ socketServer: SocketServer<RemoteAgentConnectionContext>; instantiationService: IInstantiationService }> {
+	const services = new ServiceCollection();
+	const productService: IProductService = { _serviceBrand: undefined, ...product };
+	const environment = new ServerEnvironmentService(args, productService);
+	const log = disposables.add(new LogService(new FileLogger(path.join(dataDirectory, 'logs'), 'server')));
+	services.set(IProductService, productService);
+	services.set(IEnvironmentService, environment);
+	services.set(INativeEnvironmentService, environment);
+	services.set(ILogService, log);
+	services.set(ITelemetryService, NullTelemetryService);
+	services.set(IConfigurationService, {
+		getValue: () => undefined,
+		onDidChangeConfiguration: Event.None,
+	} as unknown as IConfigurationService);
+	const instantiationService = new InstantiationService(services);
+	services.set(
+		IServerLifetimeService,
+		instantiationService.createInstance(ServerLifetimeService, { enableAutoShutdown: false }, code => process.exit(code)),
+	);
+
+	const recovery = new RecoveryStore(path.join(dataDirectory, 'recovery'));
+	files = new RecoverableFileSystemProvider(log, recovery);
+	const socketServer = new SocketServer<RemoteAgentConnectionContext>();
+	socketServer.registerChannel(REMOTE_FILE_SYSTEM_CHANNEL_NAME, disposables.add(new FileSystemChannel(files, log, environment)));
+	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
+	return { socketServer, instantiationService };
+}
+
+class RecoveryChannel implements IServerChannel<RemoteAgentConnectionContext> {
+	constructor(private readonly recovery: RecoveryStore) {}
+
+	async call<T>(_context: RemoteAgentConnectionContext, command: string, argument?: unknown): Promise<T> {
+		switch (command) {
+			case 'take':
+				return (await this.recovery.take()) satisfies RecoveredFile[] as T;
+			case 'preserve': {
+				const { file, content } = argument as { file?: unknown; content?: unknown };
+				if (typeof file !== 'string' || typeof content !== 'string' || !path.isAbsolute(file)) {
+					throw new Error('Niepoprawne dane do zachowania');
+				}
+				await this.recovery.add(file, Buffer.from(content));
+				return undefined as T;
+			}
+			default:
+				throw new Error(`Nieznane polecenie ${command}`);
+		}
+	}
+
+	listen<T>(): Event<T> {
+		throw new Error('Kanał nie ma zdarzeń');
+	}
+}

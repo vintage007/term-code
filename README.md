@@ -1,0 +1,64 @@
+# term-code
+
+Edytor kodu działający w całości w terminalu, w wyglądzie i obsłudze możliwie najbliższy VS Code. Powstaje na kodzie [Code - OSS](https://github.com/microsoft/vscode). Jest przeznaczony na serwery bez interfejsu graficznego i przeglądarki, np. bastion hosty.
+
+Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
+
+## Stan
+
+Działa pierwsza część wersji lokalnej: eksplorator plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych. W kolejności powstaną: paleta poleceń, wyszukiwanie, terminal i Git.
+
+## Uruchomienie
+
+```sh
+make setup                 # raz: submoduł VS Code, Node i zależności
+make run ARGS=~/projekt    # katalog albo plik; bez ARGS bieżący katalog
+```
+
+Bez `make`, po zbudowaniu: `.tools/node/bin/node out/cli.mjs ~/projekt`.
+
+Wspierane systemy: Linux x64 i arm64 z glibc 2.28 lub nowszym oraz macOS 13.5 lub nowszy na Apple Silicon.
+
+## Skróty
+
+Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przekazuje `Cmd`. Różnice opisuje [docs/differences.md](docs/differences.md).
+
+| Skrót | Działanie |
+|---|---|
+| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
+| `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
+| `Ctrl+]`, `Alt+1`…`Alt+9` | następna karta, karta o numerze |
+| `Ctrl+B`, `F6` | pokaż lub ukryj pasek boczny, przejdź między paskiem a edytorem |
+| `Ctrl+Shift+[`, `Ctrl+Shift+]` | strona w górę, strona w dół |
+| `Enter`, `Spacja`, `←`, `→` w eksploratorze | otwórz, podejrzyj, zwiń, rozwiń |
+
+W edytorze działają polecenia VS Code dotyczące kursora, słów, wierszy, wcięć i komentarzy.
+
+## Budowa
+
+Klient (interfejs) i serwer (pliki) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
+
+| Katalog | Zawartość |
+|---|---|
+| `src/cli` | uruchamianie programu i serwera |
+| `src/client` | interfejs: terminal, edytor, okno |
+| `src/server` | serwer VS Code ograniczony do potrzebnych usług |
+| `src/shared` | umowa między klientem a serwerem, limity |
+| `src/upstream` | jedyne miejsce, które importuje moduły VS Code |
+| `lib/vscode` | źródła VS Code przypięte do wydania |
+
+## Bezpieczeństwo i dane
+
+- Serwer słucha tylko na gnieździe Unix w prywatnym katalogu i wymaga jednorazowego tokenu. Nie otwiera portów i kończy się razem z klientem.
+- Program nie zbiera telemetrii i nie łączy się z siecią.
+- Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
+- Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
+- Dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Inny katalog ustawia `TERM_CODE_DATA_DIR`.
+
+## Rozwój
+
+`make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności.
+
+## Licencja
+
+[MIT](LICENSE), © 2026 Robert Wasilewski. Zawiera kod Code - OSS, © Microsoft Corporation, na licencji MIT. Teksty licencji i informacje o składnikach obcych trafiają przy budowaniu do `out/licenses`.

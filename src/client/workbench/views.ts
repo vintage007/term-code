@@ -1,0 +1,228 @@
+import type { Span, Row } from '../terminal/screen.js';
+import { fit } from '../terminal/screen.js';
+import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
+import type { Theme } from '../theme.js';
+import type { ExplorerItem } from './explorer.js';
+
+export const ACTIVITY_WIDTH = 4;
+const BORDER = '│',
+	ACTIVE_MARK = '▎',
+	DIRTY = '●',
+	CLOSE = '×',
+	EXPANDED = '⌄',
+	COLLAPSED = '›';
+const EXPLORER_ICON = '≡';
+const INDENT = 2;
+
+export function activityBar(theme: Theme, rows: number, isExplorerVisible: boolean): Row[] {
+	const bg = theme.color('activityBar.background'),
+		fg = theme.color(isExplorerVisible ? 'activityBar.foreground' : 'activityBar.inactiveForeground');
+	return Array.from({ length: rows }, (_, y) =>
+		fit(
+			y === 0
+				? [
+						{ text: isExplorerVisible ? ACTIVE_MARK : ' ', fg: theme.color('activityBar.activeBorder'), bg },
+						{ text: EXPLORER_ICON, fg, bg },
+					]
+				: [],
+			ACTIVITY_WIDTH,
+			bg,
+		),
+	);
+}
+
+export interface SideBarState {
+	readonly title: string;
+	readonly items: readonly ExplorerItem[];
+	readonly focusedItem: ExplorerItem | undefined;
+	readonly activePath: string | undefined;
+	readonly hasFocus: boolean;
+	readonly scrollTop: number;
+}
+
+/** Wiersze nagłówka nad listą plików. */
+export const SIDE_BAR_HEADER_ROWS = 2;
+
+export function sideBar(theme: Theme, rows: number, width: number, state: SideBarState): Row[] {
+	const background = theme.color('sideBar.background'),
+		foreground = theme.color('sideBar.foreground');
+	const line = (text: string, style: Partial<Span> = {}): Row => [
+		...fit([{ text: ellipsize(sanitize(text), width - 1), fg: foreground, bg: background, ...style }], width - 1, style.bg ?? background),
+		{ text: BORDER, fg: theme.color('sideBar.border'), bg: background },
+	];
+	const list = Array.from({ length: rows - SIDE_BAR_HEADER_ROWS }, (_, y): Row => {
+		const item = state.items[state.scrollTop + y];
+		if (!item) {
+			return line('');
+		}
+		const isFocused = state.hasFocus && item === state.focusedItem,
+			isActive = item.uri.path === state.activePath;
+		const color = isFocused ? 'list.focusBackground' : isActive ? 'list.inactiveSelectionBackground' : undefined;
+		const text = `${' '.repeat(2 + item.depth * INDENT)}${item.isDirectory ? (item.isExpanded ? EXPANDED : COLLAPSED) : ' '} ${item.name}`;
+		return line(text, color ? { bg: theme.color(color, 'sideBar.background'), selected: true } : {});
+	});
+	return [
+		line(' EXPLORER', { fg: theme.color('sideBarTitle.foreground') }),
+		line(` ${EXPANDED} ${state.title.toUpperCase()}`, { fg: theme.color('sideBarSectionHeader.foreground'), bold: true }),
+		...list,
+	];
+}
+
+export interface Tab {
+	readonly name: string;
+	readonly isActive: boolean;
+	readonly isDirty: boolean;
+}
+
+/** Karty. Jeśli wszystkie się nie mieszczą, aktywna zawsze jest widoczna. */
+export function tabs(theme: Theme, width: number, items: readonly Tab[]): Row {
+	const strip = theme.color('editorGroupHeader.tabsBackground');
+	const labels = items.map(tab => `${sanitize(tab.name)} ${tab.isDirty ? DIRTY : CLOSE} `);
+	const active = items.findIndex(tab => tab.isActive);
+	let first = 0;
+	while (first < active && labels.slice(first, active + 1).reduce((sum, label) => sum + cellWidth(label) + 1, 0) > width) {
+		first++;
+	}
+	return fit(
+		items.slice(first).flatMap((tab, i): Row => {
+			const bg = theme.color(tab.isActive ? 'tab.activeBackground' : 'tab.inactiveBackground');
+			return [
+				{ text: tab.isActive ? ACTIVE_MARK : ' ', fg: theme.color('tab.activeBorderTop'), bg },
+				{
+					text: labels[first + i]!,
+					fg: theme.color(tab.isActive ? 'tab.activeForeground' : 'tab.inactiveForeground'),
+					bg,
+					selected: tab.isActive,
+				},
+			];
+		}),
+		width,
+		strip,
+	);
+}
+
+export function breadcrumbs(theme: Theme, width: number, segments: readonly string[]): Row {
+	const bg = theme.color('breadcrumb.background');
+	return fit(
+		[{ text: ellipsize(`  ${segments.map(sanitize).join(` ${COLLAPSED} `)}`, width), fg: theme.color('breadcrumb.foreground'), bg }],
+		width,
+		bg,
+	);
+}
+
+export function statusBar(theme: Theme, width: number, left: string, right: readonly string[]): Row {
+	const bg = theme.color('statusBar.background'),
+		fg = theme.color('statusBar.foreground');
+	// W wąskim terminalu znikają najpierw informacje najbardziej z prawej.
+	let shown = [...right];
+	const text = (): string => (shown.length ? `${shown.join('  ')} ` : '');
+	while (shown.length && cellWidth(text()) + 4 + Math.min(cellWidth(left), 20) > width) {
+		shown = shown.slice(0, -1);
+	}
+	const leftWidth = Math.max(0, width - 4 - cellWidth(text()));
+	return fit(
+		[
+			{ text: ' >< ', fg: theme.color('statusBarItem.remoteForeground'), bg: theme.color('statusBarItem.remoteBackground') },
+			...fit([{ text: ellipsize(` ${sanitize(left)}`, leftWidth), fg, bg }], leftWidth, bg),
+			{ text: text(), fg, bg },
+		],
+		width,
+		bg,
+	);
+}
+
+export function welcome(theme: Theme, width: number, rows: number, shortcuts: readonly (readonly [string, string])[]): Row[] {
+	const bg = theme.color('editor.background'),
+		nameWidth = Math.max(...shortcuts.map(([name]) => name.length)),
+		first = Math.max(0, Math.floor((rows - shortcuts.length) / 2));
+	return Array.from({ length: rows }, (_, y) => {
+		const shortcut = shortcuts[y - first];
+		if (!shortcut) {
+			return fit([], width, bg);
+		}
+		const text = `${shortcut[0].padStart(nameWidth)}   ${shortcut[1]}`;
+		return fit(
+			[{ text: ' '.repeat(Math.max(0, Math.floor((width - nameWidth * 2 - 3) / 2))) + text, fg: theme.color('descriptionForeground'), bg }],
+			width,
+			bg,
+		);
+	});
+}
+
+export type Severity = 'info' | 'error';
+const SEVERITY = { info: ['ⓘ', 'notificationsInfoIcon.foreground'], error: ['⊗', 'notificationsErrorIcon.foreground'] } as const;
+const MAX_NOTIFICATION_LINES = 6;
+
+export function notification(theme: Theme, width: number, severity: Severity, message: string): Row[] {
+	const bg = theme.color('notifications.background'),
+		fg = theme.color('notifications.foreground'),
+		[icon, color] = SEVERITY[severity];
+	const lines = wrap(sanitize(message), width - 6).slice(0, MAX_NOTIFICATION_LINES);
+	return box(
+		theme,
+		width,
+		bg,
+		lines.map((text, i) => [
+			{ text: i === 0 ? ` ${icon} ` : '   ', fg: theme.color(color), bg },
+			{ text, fg, bg },
+		]),
+	);
+}
+
+export interface DialogState {
+	readonly message: string;
+	readonly detail: string;
+	readonly buttons: readonly string[];
+	readonly focusedButton: number;
+}
+
+export function dialog(theme: Theme, width: number, { message, detail, buttons, focusedButton }: DialogState): Row[] {
+	const bg = theme.color('editorWidget.background'),
+		fg = theme.color('editorWidget.foreground');
+	const text = (value: string, bold: boolean): Row[] => wrap(sanitize(value), width - 6).map(line => [{ text: `  ${line}`, fg, bg, bold }]);
+	const row = buttons.flatMap((label, i): Row => {
+		const isFocused = i === focusedButton,
+			name = isFocused ? 'button' : 'button.secondary';
+		const background = theme.color(isFocused ? 'button.background' : 'button.secondaryBackground', 'editorWidget.background');
+		return [
+			{ text: '  ', fg, bg },
+			{
+				text: isFocused ? `[${label}]` : ` ${label} `,
+				fg: theme.color(`${name}${isFocused ? '.f' : 'F'}oreground`),
+				bg: background,
+				bold: isFocused,
+				selected: isFocused,
+			},
+		];
+	});
+	return box(theme, width, bg, [[], ...text(message, true), [], ...text(detail, false), [], row, []]);
+}
+
+function box(theme: Theme, width: number, bg: string, content: readonly Row[]): Row[] {
+	const fg = theme.color('editorWidget.border'),
+		edge = (left: string, right: string): Row => [{ text: left + '─'.repeat(width - 2) + right, fg, bg }];
+	return [
+		edge('┌', '┐'),
+		...content.map((row): Row => [{ text: BORDER, fg, bg }, ...fit(row, width - 2, bg), { text: BORDER, fg, bg }]),
+		edge('└', '┘'),
+	];
+}
+
+/** Dzieli tekst na wiersze między słowami; dłuższe niż wiersz słowa dzieli w środku. */
+export function wrap(text: string, width: number): string[] {
+	const lines: string[] = [''];
+	for (let word of text.split(' ')) {
+		while (cellWidth(word) > width) {
+			const head = ellipsize(word, width).slice(0, -1);
+			lines.push(head);
+			word = word.slice(head.length);
+		}
+		const last = lines.at(-1)!;
+		if (cellWidth(last) + cellWidth(word) + 1 <= width) {
+			lines[lines.length - 1] = last ? `${last} ${word}` : word;
+		} else {
+			lines.push(word);
+		}
+	}
+	return lines.filter((line, i) => line || i > 0);
+}

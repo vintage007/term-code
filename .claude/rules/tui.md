@@ -15,6 +15,8 @@ paths:
 - Identyfikatory i nazwy poleceń, domyślne skróty, format `settings.json`, `keybindings.json` i motywów pochodzą z VS Code. Nie wymyślaj własnych odpowiedników.
 - Przed budową widoku sprawdź w `lib/vscode`, jak działa oryginał. Świadome odstępstwa zapisuj w `docs/differences.md` z powodem.
 
+- Teksty interfejsu są po angielsku, jak w VS Code. Polecenia i skróty rejestruj w rejestrach VS Code (`src/client/workbench/commands.ts`).
+
 ## Ograniczenia terminala
 - Zakładaj pracę przez SSH i w `tmux`. Interfejs działa od 80×24 i reaguje na zmianę rozmiaru.
 - Każda funkcja jest dostępna z klawiatury; mysz jest dodatkiem.
