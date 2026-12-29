@@ -22,7 +22,8 @@ Zasady dotyczą plików, które powstają lub są zmieniane. Nie dodawaj CI, kon
 - Poprawnie obsługuje sygnały i zmianę rozmiaru terminala.
 
 ## CI/CD (GitLab)
-- Minimum dla każdego MR: format, typy, lint, testy, build, `make audit` i skan sekretów. Błąd któregokolwiek blokuje scalenie. Wyjątek: zmiany w samej dokumentacji (`docs/`, `.claude/`, pliki `.md`) nie uruchamiają pipeline.
+- Minimum dla każdego MR: format, typy, lint, testy, build, `make audit` i skan sekretów. Błąd któregokolwiek blokuje scalenie. Wyjątek: zmiany w samej dokumentacji (`docs/`, `.claude/`, pliki `.md`) uruchamiają tylko skan sekretów. Pipeline musi mieć każdy MR, bo bez niego „Pipelines must succeed” blokuje scalenie.
+- Testy działają na Linuksie x64 i arm64. Testy na macOS uruchamiaj lokalnie, dopóki nie ma runnera.
 - Obrazy zadań przypinaj do digestu, a zewnętrzne `include` do pełnego SHA. Ustaw `timeout` i cache.
 - Submoduł pobieraj płytko (`GIT_SUBMODULE_DEPTH: 1`), bo historia VS Code jest bardzo duża.
 - Artefakty buduj raz i publikuj te same, które przeszły testy; do wydań dołączaj sumy kontrolne.

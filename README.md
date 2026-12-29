@@ -57,7 +57,7 @@ Klient (interfejs) i serwer (pliki) to dwa procesy połączone gniazdem Unix. Ro
 
 ## Rozwój
 
-`make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności. GitLab CI powtarza to dla każdego merge requesta i szuka sekretów w historii Git; pomija zmiany w samej dokumentacji.
+`make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności. GitLab CI powtarza to dla każdego merge requesta (testy na x64 i arm64) i szuka sekretów w historii Git; dla zmian w samej dokumentacji szuka tylko sekretów.
 
 ## Licencja
 

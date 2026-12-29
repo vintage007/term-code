@@ -17,3 +17,8 @@
     key: { files: [package-lock.json] }
     paths: [.cache/npm]
     policy: pull
+  rules:
+    # Samej dokumentacji wystarcza skan sekretów. Wzorzec wymienia tylko ją,
+    # więc nowy rodzaj pliku domyślnie przechodzi wszystkie kontrole.
+    - changes:
+        regexp: '\A(?!(docs|\.claude)/|.*\.md\z)'
