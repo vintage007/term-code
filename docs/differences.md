@@ -12,7 +12,7 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+]`, `Ctrl+[` | zwiększenie i zmniejszenie wcięcia wiersza | następna i poprzednia karta | `Ctrl+PageDown` i `Ctrl+PageUp` wymagają brakujących klawiszy; wcięcie zmieniają `Tab` i `Shift+Tab` |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
 
-`Ctrl+Shift+P` i `Shift+Enter` w oknie szukania docierają tylko z terminali z rozszerzonymi klawiszami (niżej). Zawsze działają `F1` i `Shift+F3`.
+`Ctrl+Shift+P`, `Ctrl+Shift+F`, `Ctrl+Shift+H` i `Shift+Enter` w oknie szukania docierają tylko z terminali z rozszerzonymi klawiszami (niżej). Zawsze działają `F1`, a w nim „Find in Files” i „Replace in Files”, oraz `Shift+F3`.
 
 Skróty opcji szukania (`Alt+C`, `Alt+W`, `Alt+R`, `Alt+L`) na Macu często wpisują znak, np. „ć”, bo tak działa `Option`. Opcje włącza wtedy `Tab` i spacja. Tak samo dostępna jest zamiana wszystkich trafień (`All`), bo wiele terminali nie odróżnia `Ctrl+Alt+Enter` od `Alt+Enter`.
 
@@ -36,6 +36,13 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Schowek | `Ctrl+V` wkleja tekst skopiowany w programie; tekst z komputera wkleja skrót terminala | program nie odczytuje schowka użytkownika |
 | Okno szukania | zajmuje wiersz nad treścią, zamiast ją przykrywać | w wąskim terminalu zasłaniałoby trafienia |
 | Pole szukania | jeden wiersz, bez historii pod strzałkami | jeszcze niezrobione; nowy wiersz znajdzie `\n` w wyrażeniu regularnym |
+| Szukanie w projekcie | wyniki jako lista plików, bez drzewa katalogów, edytora wyników i szukania tylko w otwartych plikach | jeszcze niezrobione |
+| Strzałki w polach szukania w projekcie | przechodzą do następnego pola i do wyników | pola mają jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS |
+| Podgląd zamiany w projekcie | na liście wyników, bez porównania plików obok siebie | nie ma jeszcze widoku porównania |
+| Zamiana w plikach, które nie są otwarte | nie można jej cofnąć; program o tym uprzedza | VS Code cofa ją dla wielu plików naraz, a u nas cofanie działa w karcie |
+| Zamiana po zmianie pliku na dysku | pomija miejsca, których treść się zmieniła, i podaje ich liczbę | bezpieczeństwo: na serwerze pliki zmieniają też inni |
+| Pliki większe niż 50 MB | szukanie w projekcie je pomija | program ich nie otwiera, a długi wiersz musiałby zmieścić się w pamięci |
+| Czas szukania w projekcie | najwyżej 5 minut; potem wyniki są niepełne i program to mówi | katalogiem może być nawet `/` |
 | Szybkie otwieranie | tylko pliki, bez symboli (`@`, `#`) i samego `:` | symbole wymagają rozszerzeń językowych, czyli kolejnego etapu |
 | Bardzo duże katalogi | szybkie otwieranie przeszukuje do 300 tys. plików i mówi, gdy lista jest niepełna; pełna ścieżka działa zawsze | lista jest w pamięci serwera, a katalogiem może być nawet `/` |
 | Historia poleceń i opcje szukania | pamiętane do końca programu | jeszcze niezrobione |

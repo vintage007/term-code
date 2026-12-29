@@ -1,5 +1,6 @@
 import { EXCLUDED_NAMES } from '../../shared/exclude.js';
 import { Disposable, DisposableStore, Emitter, type IDisposable, type URI } from '../../upstream/editor.js';
+import type { ListView } from './list.js';
 import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
 
 const EXCLUDED = new Set(EXCLUDED_NAMES);
@@ -15,12 +16,14 @@ export interface ExplorerItem {
 }
 
 /** Drzewo plików. Zawartość katalogu wczytuje i obserwuje dopiero po rozwinięciu. */
-export class Explorer extends Disposable {
+export class Explorer extends Disposable implements ListView {
 	readonly root: ExplorerItem;
 	private readonly watchers = new Map<ExplorerItem, IDisposable>();
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
 	private focusedItem: ExplorerItem | undefined;
+	/** Ustawia okno, gdy zna wysokość listy. */
+	pageSize = 1;
 
 	constructor(
 		folder: URI,

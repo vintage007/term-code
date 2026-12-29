@@ -36,6 +36,70 @@ export interface FileSearchResult {
 	readonly isIncomplete: boolean;
 }
 
+/** Przeszukiwany katalog i ograniczenia, które dotyczą tylko jego. Wzorce mają składnię `glob` z VS Code. */
+export interface TextSearchFolder {
+	/** Bezwzględna ścieżka katalogu. */
+	readonly path: string;
+	/** Brak oznacza wszystkie pliki. */
+	readonly includes?: readonly string[];
+	readonly excludes: readonly string[];
+}
+
+export interface TextSearchQuery {
+	readonly pattern: string;
+	readonly isRegExp: boolean;
+	readonly isCaseSensitive: boolean;
+	readonly isWordMatch: boolean;
+	readonly isMultiline: boolean;
+	readonly folders: readonly TextSearchFolder[];
+	/** Brak oznacza wszystkie pliki. */
+	readonly includes?: readonly string[];
+	readonly excludes: readonly string[];
+	readonly ignoreGlobCase: boolean;
+	/** Pomija pliki wymienione w `.gitignore` i `.ignore`. */
+	readonly useIgnoreFiles: boolean;
+	/** Tyle znaków za początkiem trafienia zawiera podgląd wiersza. */
+	readonly charsPerLine: number;
+}
+
+export interface TextRange {
+	/** Wiersze i kolumny liczone od zera. */
+	readonly startLineNumber: number;
+	readonly startColumn: number;
+	readonly endLineNumber: number;
+	readonly endColumn: number;
+}
+
+/** Trafienia w jednym fragmencie pliku: `source` to miejsce w pliku, a `preview` w tekście podglądu. */
+export interface TextSearchMatches {
+	readonly previewText: string;
+	readonly rangeLocations: { readonly source: TextRange; readonly preview: TextRange }[];
+}
+
+export interface TextSearchFile {
+	/** Bezwzględna ścieżka pliku. */
+	readonly path: string;
+	readonly results: TextSearchMatches[];
+}
+
+/** Ostatnim zdarzeniem jest zawsze `done` albo `error`. */
+export type TextSearchEvent =
+	| { readonly type: 'files'; readonly files: readonly TextSearchFile[] }
+	| {
+			readonly type: 'done';
+			/** Jest więcej trafień, niż obejmuje limit. */
+			readonly limitHit: boolean;
+			readonly timedOut: boolean;
+			/** Ostrzeżenia, np. o zapętlonych dowiązaniach. */
+			readonly warnings: readonly string[];
+	  }
+	| { readonly type: 'error'; readonly message: string };
+
+export interface SearchChannelEvents {
+	/** Szuka w treści plików. Szukanie trwa, dopóki klient nasłuchuje; wyrejestrowanie je przerywa. */
+	text: { args: TextSearchQuery; event: TextSearchEvent };
+}
+
 export interface SearchChannelCommands {
 	files: { args: FileSearchQuery; result: FileSearchResult };
 	/** Zwalnia listę plików o podanym kluczu. */

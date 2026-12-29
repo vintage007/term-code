@@ -10,14 +10,14 @@ import type { InputEvent } from '../terminal/input.js';
 import { fit, type Row, type Span } from '../terminal/screen.js';
 import { cellWidth } from '../terminal/text.js';
 import type { EditorHeader, TerminalCodeEditor } from './codeEditor.js';
+import { formAction, formRow, type FormRow } from './form.js';
 import type { RenderedView } from './renderer.js';
 import { TextInput } from './textInput.js';
 
 /** Potrzebuje go także kontroler szukania z VS Code. */
 export const NLS_NO_RESULTS = 'No results';
 
-const MAX_WIDTH = 64,
-	MIN_INPUT_WIDTH = 6;
+const MAX_WIDTH = 64;
 /** Mieści „999 of 999”, więc przy typowej liczbie trafień pole nie zmienia szerokości. */
 const MIN_COUNT_WIDTH = 10;
 
@@ -109,24 +109,13 @@ export class FindWidget extends Disposable implements EditorHeader {
 		if (!stop) {
 			return false;
 		}
-		const isOnButton = !this.focusedInput;
-		if (event.type === 'key' && !event.ctrl && !event.alt && !event.meta) {
-			if (event.key === 'tab') {
-				this.focusNextStop(event.shift ? -1 : 1);
-				return true;
-			}
-			if (event.key === 'enter' && isOnButton) {
-				this.press(stop);
-				return true;
-			}
+		const action = formAction(event, !this.focusedInput);
+		if (action === 'next' || action === 'previous') {
+			this.focusNextStop(action === 'next' ? 1 : -1);
+		} else if (action === 'press') {
+			this.press(stop);
 		}
-		if (event.type === 'text' && isOnButton) {
-			if (event.text === ' ') {
-				this.press(stop);
-			}
-			return true;
-		}
-		return false;
+		return action !== undefined;
 	}
 
 	render(width: number, isEditorFocused: boolean): RenderedView {
@@ -151,39 +140,30 @@ export class FindWidget extends Disposable implements EditorHeader {
 		};
 	}
 
-	/** Pole, przyciski i opcjonalny tekst z prawej. Kursor terminala pokazuje, gdzie jest fokus. */
+	/** Pole, przyciski i opcjonalny tekst z prawej. */
 	private line(
 		width: number,
 		isEditorFocused: boolean,
 		stop: 'find' | 'replace',
 		buttons: readonly (Toggle | 'replaceAll')[],
 		suffix?: Span,
-	): { row: Row; cursor: number | undefined } {
+	): FormRow {
 		const { theme } = this.editor.services,
 			bg = theme.color('editorWidget.background'),
 			gap: Span = { text: ' ', fg: bg, bg };
-		const labels = buttons.map(button => LABELS[button]);
-		const buttonsWidth = labels.reduce((sum, label) => sum + 1 + cellWidth(label), 0),
-			suffixWidth = suffix ? 1 + cellWidth(suffix.text) : 0;
-		const inputWidth = Math.max(MIN_INPUT_WIDTH, width - 2 - buttonsWidth - suffixWidth);
-		const input = (stop === 'find' ? this.findInput : this.replaceInput).render(inputWidth, isEditorFocused && this.focusedStop === stop);
-		const row: Span[] = [gap, ...input.row];
-		let x = 1 + inputWidth,
-			cursor = input.cursor === undefined ? undefined : 1 + input.cursor;
-		buttons.forEach((button, i) => {
-			const isOn = button !== 'replaceAll' && this.isOn(button);
-			row.push(gap, {
-				text: labels[i]!,
-				fg: theme.color(isOn ? 'inputOption.activeForeground' : 'editorWidget.foreground', 'editorWidget.background'),
-				bg: isOn ? theme.color('inputOption.activeBackground', 'editorWidget.background') : bg,
-				selected: isOn,
-			});
-			if (isEditorFocused && this.focusedStop === button) {
-				cursor = x + 1;
-			}
-			x += 1 + cellWidth(labels[i]!);
+		const { row, cursor } = formRow(theme, {
+			width: width - 2 - (suffix ? 1 + cellWidth(suffix.text) : 0),
+			background: 'editorWidget.background',
+			foreground: 'editorWidget.foreground',
+			input: stop === 'find' ? this.findInput : this.replaceInput,
+			hasInputFocus: isEditorFocused && this.focusedStop === stop,
+			buttons: buttons.map(button => ({
+				label: LABELS[button],
+				isOn: button !== 'replaceAll' && this.isOn(button),
+				hasFocus: isEditorFocused && this.focusedStop === button,
+			})),
 		});
-		return { row: suffix ? [...row, gap, suffix] : row, cursor };
+		return { row: [gap, ...row, ...(suffix ? [gap, suffix] : [])], cursor: cursor === undefined ? undefined : cursor + 1 };
 	}
 
 	private get hasNoResults(): boolean {

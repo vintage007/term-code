@@ -9,7 +9,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 | Klawisz w tabelach | Na klawiaturze Apple |
 |---|---|
-| `F1`, `F3`, `F6` | `Fn+F1`, `Fn+F3`, `Fn+F6` |
+| `F1`, `F3`, `F4`, `F6` | `Fn+F1`, `Fn+F3`, `Fn+F4`, `Fn+F6` |
 | `Home`, `End` | `Fn+←`, `Fn+→` |
 | `PageUp`, `PageDown` | `Fn+↑`, `Fn+↓` albo `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* |
 | `Delete` | `Fn+Backspace` |
@@ -25,6 +25,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `F6` | przejdź z edytora do eksploratora i z powrotem |
 | `Ctrl+Shift+E`\* | to samo; pokaże też ukryty pasek boczny |
 | `Ctrl+0`\*, `Ctrl+1`\* | przejdź do paska bocznego, do edytora |
+| `Ctrl+Shift+F`\* | pokaż wyszukiwanie w projekcie |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
 
 W eksploratorze:
@@ -35,6 +36,7 @@ W eksploratorze:
 | `Enter` | otwórz plik i przejdź do niego; zwiń lub rozwiń katalog |
 | `Spacja` | to samo, ale zostań na liście |
 | `→`, `←` | rozwiń katalog, zwiń go lub przejdź do nadrzędnego |
+| `Shift+Alt+F` | szukaj w wybranym katalogu |
 
 ## Pliki i karty
 
@@ -83,6 +85,42 @@ Na liście plików `nazwa:12` otwiera plik w wierszu 12, a `nazwa:12:5` także w
 | `.*` | `Alt+R` | wyrażenie regularne |
 | `≡` | `Alt+L` | tylko w zaznaczonym fragmencie |
 | `AB` | `Alt+P` | zachowaj wielkość liter przy zamianie |
+
+## Szukanie i zamiana w projekcie
+
+| Skrót | Działanie |
+|---|---|
+| `Ctrl+Shift+F`\* | szukaj; zaczyna od zaznaczenia w edytorze |
+| `Ctrl+Shift+H`\* | zamień |
+| `F4`, `Shift+F4` | otwórz następne, poprzednie trafienie |
+| `Tab`, `Shift+Tab` | przejdź między polami, przyciskami i wynikami |
+| `Ctrl+Shift+J`\* albo przycisk `…` | pokaż lub ukryj pola „files to include” i „files to exclude” |
+| `Escape` | przerwij długie szukanie; w polu „Replace” schowaj to pole |
+
+Bez rozszerzonych klawiszy wyszukiwanie otworzysz z palety: `F1` i „Find in Files” albo „Replace in Files”.
+
+W polach:
+
+| Skrót | Działanie |
+|---|---|
+| `Enter` | szukaj od razu, bez czekania na koniec pisania |
+| `↓`, `↑` | następne pole lub wyniki, poprzednie pole |
+| `Alt+C`, `Alt+W`, `Alt+R` | wielkość liter, całe słowa, wyrażenie regularne |
+| `Alt+P` | zachowaj wielkość liter przy zamianie |
+| `Ctrl+Alt+Enter`\* albo przycisk `All` | zamień wszystkie, po potwierdzeniu |
+
+Przycisk `⊘` przy „files to exclude” wyłączony przeszukuje także pliki z `.gitignore` i katalogi takie jak `node_modules`.
+
+Na liście wyników:
+
+| Skrót | Działanie |
+|---|---|
+| `↑`, `↓`, `Home`, `End`, `PageUp`, `PageDown` | poruszaj się po liście; `↑` z pierwszego wiersza wraca do pól |
+| `Enter` | otwórz trafienie i przejdź do niego |
+| `Spacja` | pokaż trafienie, ale zostań na liście; zwiń lub rozwiń plik |
+| `→`, `←` | rozwiń plik, zwiń go lub przejdź do niego z trafienia |
+| `Delete`, `Backspace` | usuń trafienie lub plik z listy; zamiana je pominie |
+| `Ctrl+Shift+1`\* albo „Search: Replace” z palety | zamień trafienie, a na pliku wszystkie jego trafienia |
 
 ## Edycja
 

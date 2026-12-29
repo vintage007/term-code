@@ -12,24 +12,38 @@ const BORDER = '│',
 	CLOSE = '×',
 	EXPANDED = '⌄',
 	COLLAPSED = '›';
-const EXPLORER_ICON = '≡';
 const INDENT = 2;
 
-export function activityBar(theme: Theme, rows: number, isExplorerVisible: boolean): Row[] {
-	const bg = theme.color('activityBar.background'),
-		fg = theme.color(isExplorerVisible ? 'activityBar.foreground' : 'activityBar.inactiveForeground');
-	return Array.from({ length: rows }, (_, y) =>
-		fit(
-			y === 0
+export interface Activity {
+	readonly icon: string;
+	readonly isActive: boolean;
+}
+/** Co tyle wierszy stoją ikony na pasku aktywności. */
+const ACTIVITY_ROWS = 2;
+
+export function activityBar(theme: Theme, rows: number, activities: readonly Activity[]): Row[] {
+	const bg = theme.color('activityBar.background');
+	return Array.from({ length: rows }, (_, y) => {
+		const activity = y % ACTIVITY_ROWS ? undefined : activities[y / ACTIVITY_ROWS];
+		return fit(
+			activity
 				? [
-						{ text: isExplorerVisible ? ACTIVE_MARK : ' ', fg: theme.color('activityBar.activeBorder'), bg },
-						{ text: EXPLORER_ICON, fg, bg },
+						{ text: activity.isActive ? ACTIVE_MARK : ' ', fg: theme.color('activityBar.activeBorder'), bg },
+						{ text: activity.icon, fg: theme.color(activity.isActive ? 'activityBar.foreground' : 'activityBar.inactiveForeground'), bg },
 					]
 				: [],
 			ACTIVITY_WIDTH,
 			bg,
-		),
-	);
+		);
+	});
+}
+
+/** Szerokość krawędzi oddzielającej pasek boczny od edytora. */
+export const SIDE_BAR_BORDER_WIDTH = 1;
+
+export function withSideBarBorder(theme: Theme, rows: readonly Row[]): Row[] {
+	const border: Span = { text: BORDER, fg: theme.color('sideBar.border'), bg: theme.color('sideBar.background') };
+	return rows.map(row => [...row, border]);
 }
 
 export interface SideBarState {
@@ -47,10 +61,8 @@ export const SIDE_BAR_HEADER_ROWS = 2;
 export function sideBar(theme: Theme, rows: number, width: number, state: SideBarState): Row[] {
 	const background = theme.color('sideBar.background'),
 		foreground = theme.color('sideBar.foreground');
-	const line = (text: string, style: Partial<Span> = {}): Row => [
-		...fit([{ text: ellipsize(sanitize(text), width - 1), fg: foreground, bg: background, ...style }], width - 1, style.bg ?? background),
-		{ text: BORDER, fg: theme.color('sideBar.border'), bg: background },
-	];
+	const line = (text: string, style: Partial<Span> = {}): Row =>
+		fit([{ text: ellipsize(sanitize(text), width), fg: foreground, bg: background, ...style }], width, style.bg ?? background);
 	const list = Array.from({ length: rows - SIDE_BAR_HEADER_ROWS }, (_, y): Row => {
 		const item = state.items[state.scrollTop + y];
 		if (!item) {

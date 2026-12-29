@@ -1,6 +1,6 @@
 import * as path from 'node:path';
-import { EXCLUDED_NAMES, SEARCH_EXCLUDED_NAMES } from '../shared/exclude.js';
-import { FILE_LISTING_TIMEOUT_MS, MAX_FILE_LISTS, MAX_FILE_PATTERN_LENGTH, MAX_FILE_RESULTS, MAX_LISTED_FILES } from '../shared/limits.js';
+import { EXCLUDED_NAMES, SEARCH_EXCLUDED_NAMES, toGlobs } from '../shared/exclude.js';
+import { FILE_LISTING_TIMEOUT_MS, MAX_FILE_LISTS, MAX_FILE_RESULTS, MAX_LISTED_FILES } from '../shared/limits.js';
 import type { FileSearchQuery, FileSearchResult } from '../shared/protocol.js';
 import {
 	CancellationToken,
@@ -12,12 +12,17 @@ import {
 	type IProgressMessage,
 	type IRawFileMatch,
 	type ISearchEngineSuccess,
-	type IServerChannel,
 } from '../upstream/search.js';
 
-/** Klucze tworzy VS Code, np. `id#1`. */
-const CACHE_KEY = /^[\w#-]{1,64}$/;
-const EXCLUDE_PATTERN = Object.fromEntries([...EXCLUDED_NAMES, ...SEARCH_EXCLUDED_NAMES].map(name => [`**/${name}`, true]));
+const EXCLUDE_PATTERN = Object.fromEntries(toGlobs([...EXCLUDED_NAMES, ...SEARCH_EXCLUDED_NAMES]).map(glob => [glob, true]));
+
+/** Domyślne `search.useIgnoreFiles`, `useGlobalIgnoreFiles`, `useParentIgnoreFiles` i `followSymlinks`. */
+export const FOLDER_DEFAULTS = {
+	disregardIgnoreFiles: false,
+	disregardGlobalIgnoreFiles: true,
+	disregardParentIgnoreFiles: true,
+	ignoreSymlinks: false,
+};
 
 /** Wczytuje listę plików przez ripgrep. Oryginał nie ma limitów, gdy wyniki są sortowane. */
 class BoundedFileSearchEngine extends FileSearchEngine {
@@ -61,11 +66,7 @@ export class FileSearch {
 			folderQueries: [
 				{
 					folder: URI.file(folder),
-					// Domyślne `search.useIgnoreFiles`, `useGlobalIgnoreFiles`, `useParentIgnoreFiles` i `followSymlinks`.
-					disregardIgnoreFiles: false,
-					disregardGlobalIgnoreFiles: true,
-					disregardParentIgnoreFiles: true,
-					ignoreSymlinks: false,
+					...FOLDER_DEFAULTS,
 				},
 			],
 			excludePattern: EXCLUDE_PATTERN,
@@ -107,38 +108,4 @@ export class FileSearch {
 		this.lists.set(cacheKey, list);
 		return list;
 	}
-}
-
-export class SearchChannel implements IServerChannel<unknown> {
-	private readonly files = new FileSearch();
-
-	async call<T>(_context: unknown, command: string, argument?: unknown, token = CancellationToken.None): Promise<T> {
-		switch (command) {
-			case 'files':
-				return (await this.files.search(parseQuery(argument), token)) as T;
-			case 'forgetFiles':
-				return (await this.files.forget(parseCacheKey(argument))) as T;
-			default:
-				throw new Error(`Nieznane polecenie ${command}`);
-		}
-	}
-
-	listen(): never {
-		throw new Error('Kanał nie ma zdarzeń');
-	}
-}
-
-function parseQuery(argument: unknown): FileSearchQuery {
-	const { folder, pattern, cacheKey } = (argument ?? {}) as Partial<Record<keyof FileSearchQuery, unknown>>;
-	if (typeof folder !== 'string' || !path.isAbsolute(folder) || typeof pattern !== 'string' || pattern.length > MAX_FILE_PATTERN_LENGTH) {
-		throw new Error('Niepoprawne zapytanie o pliki');
-	}
-	return { folder, pattern, cacheKey: parseCacheKey(cacheKey) };
-}
-
-function parseCacheKey(value: unknown): string {
-	if (typeof value !== 'string' || !CACHE_KEY.test(value)) {
-		throw new Error('Niepoprawny klucz listy plików');
-	}
-	return value;
 }

@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { searchText } from '../../src/server/textSearch.js';
+import type { TextSearchEvent } from '../../src/shared/protocol.js';
+import { createSlowFolder } from '../slowFolder.js';
+
+/** Serwer szuka `rg` obok swojego pliku, a tutaj jest nim plik testu. */
+const binaries = path.join(import.meta.dirname, 'bin');
+
+describe('limit czasu wyszukiwania', () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-limit-'));
+	before(() => fs.symlinkSync(path.resolve('out/bin'), binaries));
+	after(() => {
+		fs.rmSync(binaries);
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
+	it('kończy szukanie i mówi, że wyniki są niepełne', async () => {
+		const folder = path.join(root, 'wolne');
+		createSlowFolder(folder);
+		const search = searchText(
+			{
+				pattern: 'nie ma',
+				isRegExp: false,
+				isCaseSensitive: false,
+				isWordMatch: false,
+				isMultiline: false,
+				folders: [{ path: folder, excludes: [] }],
+				excludes: [],
+				ignoreGlobCase: false,
+				useIgnoreFiles: true,
+				charsPerLine: 100,
+			},
+			50,
+		);
+		const event = await new Promise<TextSearchEvent>(resolve => search(resolve));
+		assert.deepEqual(event, { type: 'done', limitHit: false, timedOut: true, warnings: [] });
+	});
+});

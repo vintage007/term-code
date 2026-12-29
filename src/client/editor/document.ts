@@ -1,5 +1,5 @@
 import { MAX_FILE_BYTES } from '../../shared/limits.js';
-import { Disposable, Emitter, EndOfLinePreference, TextModel, type URI } from '../../upstream/editor.js';
+import { Disposable, Emitter, EndOfLinePreference, TextModel, type Range, type URI } from '../../upstream/editor.js';
 import { FileOperationError, FileOperationResult, VSBuffer, type IFileService } from '../../upstream/remote.js';
 import { TerminalCodeEditor } from './codeEditor.js';
 import type { Languages } from './languages.js';
@@ -33,7 +33,7 @@ export class TextDocument extends Disposable {
 	}
 
 	static async open(uri: URI, files: IFileService, services: EditorServices, languages: Languages): Promise<TextDocument> {
-		const { text, version } = await read(uri, files);
+		const { text, version } = await readTextFile(uri, files);
 		const language = services.languages.createByFilepathOrFirstLine(uri, /^.*/.exec(text)![0]);
 		await languages.prepare(language.languageId);
 		const model = services.instantiation.createInstance(TextModel, text, language, MODEL_OPTIONS, uri);
@@ -84,9 +84,23 @@ export class TextDocument extends Disposable {
 		}
 	}
 
+	/** Zamienia fragmenty jednym krokiem cofania. Pomija te, których treść się zmieniła. Zwraca zamienione. */
+	replace(replacements: readonly Replacement[]): Replacement[] {
+		const current = replacements.filter(
+			({ range, expected }) => withPlainLineEnds(this.model.getValueInRange(range)) === withPlainLineEnds(expected),
+		);
+		this.editor.pushUndoStop();
+		this.editor.executeEdits(
+			'searchReplace',
+			current.map(({ range, text }) => ({ range, text })),
+		);
+		this.editor.pushUndoStop();
+		return current;
+	}
+
 	/** `isAllowed` sprawdzamy po odczycie, bo w jego trakcie użytkownik mógł zacząć pisać. */
 	private async reload(isAllowed: () => boolean): Promise<void> {
-		const { text, version } = await read(this.uri, this.files);
+		const { text, version } = await readTextFile(this.uri, this.files);
 		if (!isAllowed()) {
 			return;
 		}
@@ -102,12 +116,22 @@ export class TextDocument extends Disposable {
 	}
 }
 
-interface DiskVersion {
+/** Fragment do zamiany. `expected` chroni przed zamianą w miejscu, które od wyszukania się zmieniło. */
+export interface Replacement {
+	readonly range: Range;
+	readonly expected: string;
+	readonly text: string;
+}
+
+export const withPlainLineEnds = (text: string): string => text.replace(/\r\n/g, '\n');
+
+export interface DiskVersion {
 	readonly etag: string;
 	readonly mtime: number;
 }
 
-async function read(uri: URI, files: IFileService): Promise<{ text: string; version: DiskVersion | undefined }> {
+/** Bez wersji oznacza, że pliku nie ma. */
+export async function readTextFile(uri: URI, files: IFileService): Promise<{ text: string; version: DiskVersion | undefined }> {
 	try {
 		const { value, etag, mtime } = await files.readFile(uri, { limits: { size: MAX_FILE_BYTES } });
 		return { text: decode(value.buffer), version: { etag, mtime } };

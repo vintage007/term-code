@@ -35,7 +35,7 @@ import {
 import { FileSystemChannel, RecoverableFileSystemProvider } from './files.js';
 import { FileLogger } from './log.js';
 import { RecoveryStore } from './recovery.js';
-import { SearchChannel } from './search.js';
+import { SearchChannel } from './searchChannel.js';
 
 export class SocketServer<TContext = string> extends IPCServer<TContext> {
 	private readonly didConnect: Emitter<ClientConnectionEvent>;

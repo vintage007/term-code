@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as os from 'node:os';
@@ -6,7 +8,9 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { startLocalServer, type LocalServer } from '../../src/cli/serverProcess.js';
 import { connect, serverUri, type ServerConnection } from '../../src/client/connection.js';
-import type { FileSearchQuery } from '../../src/shared/protocol.js';
+import { MAX_TEXT_MATCHES } from '../../src/shared/limits.js';
+import type { FileSearchQuery, TextSearchEvent, TextSearchQuery } from '../../src/shared/protocol.js';
+import { createSlowFolder } from '../slowFolder.js';
 import { FileOperationError, FileOperationResult, VSBuffer } from '../../src/upstream/remote.js';
 
 const SERVER = path.resolve('out/server.mjs');
@@ -188,6 +192,154 @@ describe('serwer', () => {
 		] as const) {
 			it(`odrzuca zapytanie: ${name}`, () => assert.rejects(connection.search('files', query as unknown as FileSearchQuery), /Niepoprawn/));
 		}
+	});
+
+	describe('wyszukiwanie w treści', () => {
+		const folder = (): string => file('tresc');
+		const query = (changes: Partial<TextSearchQuery> = {}): TextSearchQuery => ({
+			pattern: 'kot',
+			isRegExp: false,
+			isCaseSensitive: false,
+			isWordMatch: false,
+			isMultiline: false,
+			folders: [{ path: folder(), excludes: ['**/node_modules'] }],
+			excludes: [],
+			ignoreGlobCase: false,
+			useIgnoreFiles: true,
+			charsPerLine: 1000,
+			...changes,
+		});
+		const run = (args: TextSearchQuery): Promise<TextSearchEvent[]> =>
+			new Promise(resolve => {
+				const events: TextSearchEvent[] = [];
+				const listener = connection.onSearchEvent(
+					'text',
+					args,
+				)(event => {
+					events.push(event);
+					if (event.type !== 'files') {
+						resolve(events);
+						setImmediate(() => listener.dispose());
+					}
+				});
+			});
+		/** Trafienia jako `plik:wiersz:kolumna`, posortowane. */
+		const find = async (changes: Partial<TextSearchQuery> = {}): Promise<string[]> => {
+			const events = await run(query(changes));
+			assert.equal(events.at(-1)?.type, 'done', JSON.stringify(events.at(-1)));
+			return events
+				.flatMap(event => (event.type === 'files' ? event.files : []))
+				.flatMap(({ path: name, results }) =>
+					results.flatMap(({ rangeLocations }) =>
+						rangeLocations.map(({ source }) => `${path.relative(folder(), name)}:${source.startLineNumber}:${source.startColumn}`),
+					),
+				)
+				.sort();
+		};
+
+		before(() => {
+			for (const [name, content] of Object.entries({
+				'.gitignore': 'wynik/\n',
+				'a.txt': 'zażółć Kot i kot\nkotek\n',
+				'src/b.ts': 'const kot = 1;\r\nconst pies = kot;\r\n',
+				'src/zły\x1b[2J.ts': 'kot',
+				'wynik/c.txt': 'kot',
+				'node_modules/d.js': 'kot',
+				'obraz.bin': 'kot\0kot',
+			})) {
+				fs.mkdirSync(path.dirname(path.join(folder(), name)), { recursive: true });
+				fs.writeFileSync(path.join(folder(), name), content);
+			}
+			fs.symlinkSync('..', path.join(folder(), 'src/petla'));
+		});
+
+		const A = ['a.txt:0:13', 'a.txt:0:7', 'a.txt:1:0'],
+			B = ['src/b.ts:0:6', 'src/b.ts:1:13'],
+			CONTROL = 'src/zły\x1b[2J.ts:0:0';
+		for (const [name, changes, expected] of [
+			['tekst bez względu na wielkość liter', {}, [...A, ...B, CONTROL]],
+			['wielkość liter', { isCaseSensitive: true, pattern: 'Kot' }, ['a.txt:0:7']],
+			['całe słowa', { isWordMatch: true }, [...A.slice(0, 2), ...B, CONTROL]],
+			['wyrażenie regularne', { isRegExp: true, pattern: '^k.t' }, ['a.txt:1:0', CONTROL]],
+			['wyrażenie z wyprzedzeniem', { isRegExp: true, pattern: 'kot(?=ek)' }, ['a.txt:1:0']],
+			['kilka wierszy', { isRegExp: true, isMultiline: true, pattern: 'kot\\nkotek' }, ['a.txt:0:13']],
+			['tekst podobny do argumentu', { pattern: '--files' }, []],
+			['znaki wyrażenia w zwykłym tekście', { pattern: 'k.t' }, []],
+			['pliki włączone', { includes: ['**/*.ts', '**/*.ts/**'] }, [...B, CONTROL]],
+			['pliki wykluczone', { excludes: ['**/*.ts'] }, A],
+			['pliki ignorowane', { useIgnoreFiles: false }, [...A, ...B, CONTROL, 'wynik/c.txt:0:0']],
+		] as const) {
+			it(`znajduje: ${name}`, async () => assert.deepEqual(await find(changes), [...expected].sort()));
+		}
+
+		it('przeszukuje tylko podany katalog i jego wzorce', async () => {
+			assert.deepEqual(await find({ folders: [{ path: folder(), includes: ['src', 'src/**'], excludes: ['src/zły*'] }] }), B);
+		});
+
+		it('skraca podgląd długiego wiersza i wskazuje w nim trafienie', async () => {
+			fs.mkdirSync(file('dlugi'));
+			fs.writeFileSync(file('dlugi/a.txt'), `${'x'.repeat(5000)}kot${'y'.repeat(5000)}`);
+			const [event] = await run(query({ folders: [{ path: file('dlugi'), excludes: [] }], charsPerLine: 100 }));
+			assert.ok(event?.type === 'files');
+			const { previewText, rangeLocations } = event.files[0]!.results[0]!;
+			assert.ok(previewText.length < 300);
+			assert.equal(previewText.slice(rangeLocations[0]!.preview.startColumn, rangeLocations[0]!.preview.endColumn), 'kot');
+		});
+
+		it('kończy na limicie trafień i mówi o tym', async () => {
+			fs.mkdirSync(file('duzo'));
+			fs.writeFileSync(file('duzo/a.txt'), 'kot\n'.repeat(MAX_TEXT_MATCHES + 1));
+			const events = await run(query({ folders: [{ path: file('duzo'), excludes: [] }] }));
+			assert.deepEqual(events.at(-1), { type: 'done', limitHit: true, timedOut: false, warnings: [] });
+			const count = events.flatMap(event => (event.type === 'files' ? event.files : [])).flatMap(({ results }) => results).length;
+			assert.equal(count, MAX_TEXT_MATCHES);
+		});
+
+		it('przekazuje błąd wyrażenia, a następne zapytanie działa', async () => {
+			const [event] = await run(query({ isRegExp: true, pattern: '(' }));
+			assert.ok(event?.type === 'error');
+			assert.match(event.message, /^Regex parse error/);
+			assert.equal((await find()).length, 6);
+		});
+
+		for (const [name, changes] of [
+			['względny katalog', { folders: [{ path: 'src', excludes: [] }] }],
+			['katalog bez wykluczeń', { folders: [{ path: '/' }] }],
+			['pusty tekst', { pattern: '' }],
+			['za długi tekst', { pattern: 'x'.repeat(40_000) }],
+			['wzorzec innego typu', { includes: [1] }],
+			['za dużo wzorców', { excludes: Array<string>(2000).fill('a') }],
+			['opcja innego typu', { isRegExp: 'tak' }],
+			['za długi podgląd', { charsPerLine: 1e9 }],
+			['ujemny podgląd', { charsPerLine: -1 }],
+		] as const) {
+			it(`odrzuca zapytanie: ${name}`, async () => {
+				const events = await run({ ...query(), ...changes } as unknown as TextSearchQuery);
+				assert.equal(events.length, 1);
+				assert.ok(events[0]?.type === 'error' && events[0].message.startsWith('Niepoprawn'));
+			});
+		}
+
+		it('przerywa program szukający, gdy klient przestaje nasłuchiwać', async () => {
+			// Losowy, bo `ps` pokazuje także polecenia, które uruchomiły ten test.
+			const pattern = `brak-${randomUUID()}`;
+			const isSearching = (): boolean => execFileSync('ps', ['-axo', 'args'], { encoding: 'utf8' }).includes(pattern);
+			const until = async (condition: () => boolean): Promise<void> => {
+				const deadline = Date.now() + 5_000;
+				while (!condition()) {
+					assert.ok(Date.now() < deadline, 'nie doczekano się zmiany');
+					await new Promise(resolve => setTimeout(resolve, 5));
+				}
+			};
+			createSlowFolder(file('wolne'));
+			const listener = connection.onSearchEvent(
+				'text',
+				query({ pattern, folders: [{ path: file('wolne'), excludes: [] }] }),
+			)(() => undefined);
+			await until(isSearching);
+			listener.dispose();
+			await until(() => !isSearching());
+		});
 	});
 
 	it('kończy pracę i sprząta, gdy klient zniknie', async () => {
