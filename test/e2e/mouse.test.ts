@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { KEY, MOUSE, withApp, type App } from './harness.js';
+import { copied, KEY, MOUSE, withApp, type App } from './harness.js';
 
 const files = { 'a.txt': 'raz dwa\ntrzy cztery\n', 'b.txt': 'drugi\n', 'kat/c.txt': 'trzeci\n' };
 const lines = (count: number): string => Array.from({ length: count }, (_, i) => `w${i + 1}.\n`).join('');
@@ -8,9 +8,6 @@ const text = (app: App): string => app.screen.join('\n');
 const has = (app: App, value: string) => (): boolean => text(app).includes(value);
 const hasNot = (app: App, value: string) => (): boolean => !has(app, value)();
 const PROMPT = /│\$ +$/;
-/** Tekst wysłany do schowka przez OSC 52. */
-const copied = (app: App): string[] =>
-	[...app.output.matchAll(/\x1b\]52;c;([^\x07]*)\x07/g)].map(match => Buffer.from(match[1]!, 'base64').toString());
 
 describe('mysz', { concurrency: 4 }, () => {
 	it('w eksploratorze otwiera pliki i rozwija katalogi', () =>

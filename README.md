@@ -51,7 +51,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 W edytorze działają polecenia VS Code dotyczące kursora, słów, wierszy, wcięć i komentarzy.
 
-Mysz działa jak w VS Code: klikanie, zaznaczanie, przeciąganie plików i kart, kółko i menu pod prawym przyciskiem, także w terminalu. Szczegóły: [docs/keymap.md](docs/keymap.md#mysz), a osobno [jak zaznaczyć i skopiować tekst](docs/keymap.md#jak-zaznaczyć-i-skopiować-tekst) i [jak przenieść plik, katalog lub kartę](docs/keymap.md#jak-przenieść-plik-katalog-lub-kartę). To samo da się zrobić z klawiatury; wyjątkiem jest fragment tekstu w terminalu, bo tam klawiatura zaznacza tylko całość („Terminal: Select All”).
+Mysz działa jak w VS Code: klikanie, zaznaczanie, przeciąganie plików i kart, kółko i menu pod prawym przyciskiem, także w terminalu. W iTerm2 prawy przycisk trzeba raz [włączyć w ustawieniach](docs/keymap.md#menu-pod-prawym-przyciskiem). Szczegóły: [docs/keymap.md](docs/keymap.md#mysz), a osobno [jak zaznaczyć i skopiować tekst](docs/keymap.md#jak-zaznaczyć-i-skopiować-tekst) i [jak przenieść plik, katalog lub kartę](docs/keymap.md#jak-przenieść-plik-katalog-lub-kartę). To samo da się zrobić z klawiatury; wyjątkiem jest fragment tekstu w terminalu, bo tam klawiatura zaznacza tylko całość („Terminal: Select All”).
 
 ## Budowa
 

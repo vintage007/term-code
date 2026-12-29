@@ -1,3 +1,4 @@
+import { MenuId } from '../../upstream/commands.js';
 import { Disposable, Emitter } from '../../upstream/editor.js';
 import type { ServerConnection } from '../connection.js';
 import type { RenderedView } from '../editor/renderer.js';
@@ -22,7 +23,7 @@ export interface TerminalPanelHost {
 	/** Przenosi fokus do panelu, bo go kliknięto. */
 	focus(): void;
 	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
-	showMenu(): void;
+	showMenu(menu: MenuId): void;
 }
 
 /** Panel z terminalami. Widać jeden, a pozostałe działają w tle. */
@@ -41,6 +42,15 @@ export class TerminalPanel extends Disposable {
 		release: event => {
 			this.mouseReceiver?.sendMouse(this.clamp(event));
 			this.mouseReceiver = undefined;
+		},
+	};
+	/** Nagłówek panelu poza kartami. */
+	private readonly headerMouse: MouseTarget = {
+		press: ({ button }) => {
+			this.host.focus();
+			if (button === 'right') {
+				this.host.showMenu(MenuId.TerminalTabEmptyAreaContext);
+			}
 		},
 	};
 	private readonly didChange = this._register(new Emitter<void>());
@@ -76,8 +86,8 @@ export class TerminalPanel extends Disposable {
 		}
 	}
 
-	create(): void {
-		const terminal = new TerminalInstance(this.connection, this.host.folder(), this.columns, this.rows);
+	create(folder = this.host.folder()): void {
+		const terminal = new TerminalInstance(this.connection, folder, this.columns, this.rows);
 		// Nowy terminal pojawia się za aktywnym, tak jak karta edytora.
 		this.terminals.splice(this.active ? this.terminals.indexOf(this.active) + 1 : this.terminals.length, 0, terminal);
 		terminal.onDidChange(() => terminal === this.active && this.requestFrame());
@@ -180,7 +190,7 @@ export class TerminalPanel extends Disposable {
 		if (!event.shift && active.sendMouse(event)) {
 			this.mouseReceiver = active;
 		} else if (event.button === 'right') {
-			this.host.showMenu();
+			this.host.showMenu(MenuId.TerminalInstanceContext);
 		} else if (event.button === 'left') {
 			if (event.shift && event.clicks === 1) {
 				active.selection.extend(event);
@@ -221,13 +231,19 @@ export class TerminalPanel extends Disposable {
 		const tabs = terminals.map(terminal => ({
 			name: terminal.title.slice(terminal.title.lastIndexOf('/') + 1),
 			target: {
-				press: (): void => {
+				press: ({ button }: MouseEvent): void => {
 					this.activate(terminal);
 					this.host.focus();
+					if (button === 'right') {
+						this.host.showMenu(MenuId.TerminalTabContext);
+					}
 				},
 			},
 		}));
-		const header = panelHeader(theme, this.columns, 'TERMINAL', tabs, active ? terminals.indexOf(active) : -1);
+		const header = withTarget(
+			panelHeader(theme, this.columns, 'TERMINAL', tabs, active ? terminals.indexOf(active) : -1),
+			this.headerMouse,
+		);
 		if (!active) {
 			return { rows: [header], cursor: undefined };
 		}

@@ -46,6 +46,11 @@ export class Match {
 		return this.matchRange;
 	}
 
+	/** Całe wiersze, w których jest trafienie. */
+	get matchedLines(): readonly string[] {
+		return this.lines.slice(this.preview.startLineNumber, this.preview.endLineNumber + 1);
+	}
+
 	/** Pierwszy wiersz trafienia z tym, co je otacza. */
 	get excerpt(): { readonly before: string; readonly inside: string; readonly after: string } {
 		const line = this.lines[this.preview.startLineNumber]!,

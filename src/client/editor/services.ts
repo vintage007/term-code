@@ -1,3 +1,4 @@
+import type { MenuId } from '../../upstream/commands.js';
 import {
 	ContextKeyService,
 	Event,
@@ -48,8 +49,8 @@ export interface EditorHost {
 	readonly notify: (message: string) => void;
 	/** Pokazuje tekst na pasku stanu do następnego klawisza. */
 	readonly showStatus: (message: string) => void;
-	/** Otwiera menu edytora w miejscu, w którym naciśnięto prawy przycisk myszy. */
-	readonly showEditorMenu: () => void;
+	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	readonly showContextMenu: (menu: MenuId) => void;
 }
 
 /** Usługi, których potrzebują model i polecenia edytora VS Code. */

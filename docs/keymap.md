@@ -37,9 +37,35 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 | Terminal | przeciąganie zaznacza, podwójne kliknięcie słowo, potrójne wiersz; `Ctrl+C` kopiuje |
 | Powiadomienie | kliknięcie zamyka |
 | Kółko | przewija to, co pod wskaźnikiem; z `Shift` edytor w bok |
-| Prawy przycisk (w iTerm2 z `Ctrl`) | menu w eksploratorze, edytorze, terminalu i na liście skrótów |
+| Prawy przycisk | [menu](#menu-pod-prawym-przyciskiem) tego, co kliknięto; w iTerm2 trzeba je raz włączyć |
 
 - **Program w terminalu, który sam obsługuje mysz** (np. `vim` z `mouse=a`, `htop`, `mc`), dostaje kliknięcia i kółko zamiast zaznaczania. `Shift` pozwala mimo to zaznaczać.
+
+### Menu pod prawym przyciskiem
+
+Kliknij prawym przyciskiem, a na gładziku dwoma palcami. Pozycję wybierz kliknięciem albo strzałkami i `Enter`. `Escape` i kliknięcie obok zamykają menu.
+
+**iTerm2 domyślnie otwiera w tym miejscu własne menu.** Żeby prawy przycisk trafiał do programu, wystarczy raz:
+
+1. Otwórz Settings (`Cmd+,`) → Pointer → General.
+2. Zaznacz „Right click reported to apps, does not open menu” (po polsku: „Kliknięcie prawym przyciskiem jest zgłaszane aplikacjom i nie otwiera menu”).
+
+Opcja dotyczy tylko programów, które obsługują mysz, więc w zwykłej powłoce menu iTerm2 zostaje. Bez niej działa `Ctrl` z prawym przyciskiem.
+
+| Miejsce | Co jest w menu |
+|---|---|
+| Plik lub katalog w eksploratorze | utwórz plik lub katalog, otwórz terminal w tym katalogu, szukaj w nim, wytnij, kopiuj, wklej, kopiuj ścieżkę, zmień nazwę, usuń |
+| Karta | zamknij ją, pozostałe, te po prawej, zapisane albo wszystkie; zapisz; kopiuj ścieżkę; pokaż plik w eksploratorze |
+| Edytor | wytnij, kopiuj, wklej, paleta poleceń |
+| Pole tekstowe | cofnij, ponów, wytnij, kopiuj, wklej, zaznacz wszystko |
+| Wynik szukania w projekcie | zamień, usuń z listy, kopiuj ten wiersz, ścieżkę albo wszystkie wyniki; pokaż plik w eksploratorze |
+| Terminal | kopiuj, wklej, zaznacz wszystko, wyczyść, zakończ; na jego karcie „Kill Terminal”, a obok kart „New Terminal” |
+| Lista skrótów | wszystkie działania na skrócie |
+| Pasek obok kart, okno bez kart | nowy plik, otwórz plik |
+
+- **Menu karty dotyczy klikniętej karty**, nawet gdy widać inną.
+- **Przy zamykaniu kilku kart** program pyta po kolei o niezapisane pliki. `Cancel` przerywa i zostawia pozostałe karty.
+- Każdą pozycję uruchomisz też skrótem, który widać obok niej, albo z palety (`F1`).
 
 ### Jak zaznaczyć i skopiować tekst
 
@@ -71,7 +97,7 @@ Tak zaznaczasz w edytorze, w polach tekstowych i w terminalu na dole okna. `Cmd+
 - **Kopia obok pierwowzoru:** naciśnij `Ctrl+C`, a zaraz potem `Ctrl+V`. Powstanie np. `plan copy.md`, a następna to `plan copy 2.md`. Kopiowanie nigdy niczego nie zastępuje.
 - Wklejać można wiele razy, także po otwarciu innego katalogu przez `Ctrl+O`.
 - Kopiuje się to, co jest na dysku. Niezapisane zmiany (`●` na karcie) najpierw zapisz przez `Ctrl+S`.
-- Myszą: prawy przycisk (w iTerm2 z `Ctrl`) i „Copy”, a na katalogu docelowym „Paste”.
+- Myszą: [prawy przycisk](#menu-pod-prawym-przyciskiem) i „Copy”, a na katalogu docelowym „Paste”.
 
 ### Jak przenieść plik, katalog lub kartę
 
@@ -195,6 +221,9 @@ W eksploratorze:
 | `Ctrl+X`, `Ctrl+V` | wytnij, przenieś do zaznaczonego katalogu; `Escape` rezygnuje z wycięcia |
 | `Delete`, `Backspace` | usuń na stałe, po potwierdzeniu |
 | `Shift+Alt+F` | szukaj w wybranym katalogu |
+| `Ctrl+Alt+C`, `Ctrl+Shift+Alt+C`\* | kopiuj pełną ścieżkę, ścieżkę względem otwartego katalogu |
+
+Z palety (`F1`): „Open in Integrated Terminal” otwiera terminal w wybranym katalogu, a „Reveal Active File in Explorer View” zaznacza na liście otwarty plik.
 
 ## Terminal
 
@@ -223,11 +252,16 @@ Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejśc
 | `Ctrl+N`, `Ctrl+O` | nowy plik, otwórz plik lub katalog ([menu File](#menu-file)) |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W` | zamknij kartę pliku; nie działa z terminala |
+| `Ctrl+K W` | zamknij wszystkie karty; o niezapisane pliki program zapyta |
+| `Ctrl+K U` | zamknij karty bez niezapisanych zmian |
+| `Ctrl+K P` | kopiuj pełną ścieżkę otwartego pliku |
 | `Ctrl+]`, `Ctrl+PageDown` | następna karta |
 | `Ctrl+[`\*, `Ctrl+PageUp` | poprzednia karta |
 | `Alt+1`…`Alt+9` | karta o tym numerze |
 | `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | przesuń kartę w lewo, w prawo; także `Ctrl+Shift+PageUp`, `Ctrl+Shift+PageDown` |
 | `Ctrl+Q` | zakończ |
+
+Z palety (`F1`): „Close Other Editors in Group” zostawia tylko aktywną kartę, a „Close Editors to the Right in Group” zamyka karty na prawo od niej.
 
 ## Paleta poleceń i lista plików
 
@@ -299,6 +333,8 @@ Na liście wyników:
 | `Spacja` | pokaż trafienie, ale zostań na liście; zwiń lub rozwiń plik |
 | `→`, `←` | rozwiń plik, zwiń go lub przejdź do niego z trafienia |
 | `Delete`, `Backspace` | usuń trafienie lub plik z listy; zamiana je pominie |
+| `Ctrl+C` | kopiuj trafienie, a na pliku wszystkie jego trafienia; całą listę kopiuje „Search: Copy All” z palety |
+| `Ctrl+Alt+C` na pliku | kopiuj jego ścieżkę |
 | `Ctrl+Shift+1`\* albo „Search: Replace” z palety | zamień trafienie, a na pliku wszystkie jego trafienia |
 
 ## Edycja

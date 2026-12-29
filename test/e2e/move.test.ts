@@ -151,6 +151,13 @@ describe('kopiowanie plików', { concurrency: 4 }, () => {
 			assert.match(app.tabs, /│▎a\.ts ● +$/, 'karta zostaje przy pierwowzorze');
 		}));
 
+	it('skrót zaraz po otwarciu pliku czeka, aż eksplorator go zaznaczy', () =>
+		withApp(project, async (app, { file }) => {
+			await app.until('plik.txt');
+			await app.press(open('src/a.ts') + KEY.showExplorer + COPY + PASTE, isInTree(app, 'a copy.ts', NESTED));
+			assert.ok(!fs.existsSync(file('docs copy')), 'nie dotyczy pierwszej pozycji listy');
+		}));
+
 	it('wkleja także po otwarciu innego katalogu', () =>
 		withApp(project, async (app, { file, root }) => {
 			const other = path.join(root, 'drugi');

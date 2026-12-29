@@ -259,6 +259,10 @@ export class App {
 	}
 }
 
+/** Kolejne teksty wysłane do schowka przez OSC 52. */
+export const copied = (app: App): string[] =>
+	[...app.output.matchAll(/\x1b\]52;c;([^\x07]*)\x07/g)].map(match => Buffer.from(match[1]!, 'base64').toString());
+
 export async function withApp(
 	files: Record<string, string | Buffer>,
 	run: (app: App, fixture: Fixture) => Promise<void>,

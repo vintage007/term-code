@@ -40,7 +40,8 @@ type Definition = readonly [
 	id: string,
 	/** Nazwa w palecie poleceń; bez niej polecenie jest dostępne tylko przez skrót. */
 	title: string | undefined,
-	run: (workbench: Workbench) => unknown,
+	/** `context` to karta, na której otwarto menu; ze skrótu i z palety go nie ma. */
+	run: (workbench: Workbench, context: unknown) => unknown,
 	keys?: readonly number[],
 	when?: ContextKeyExpression,
 ];
@@ -82,7 +83,12 @@ const COMMANDS: readonly Definition[] = [
 		w => w.closeFolder(),
 		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyF)],
 	],
-	['workbench.action.files.saveAs', 'File: Save As...', w => w.saveAs(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyS]],
+	[
+		'workbench.action.files.saveAs',
+		'File: Save As...',
+		(w, context) => w.saveAs(w.documentFor(context)),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyS],
+	],
 	['renameFile', 'File: Rename...', w => w.navigate(w.fileOperations.rename()), [KeyCode.F2], inExplorer],
 	// Klawiatura Apple nie ma osobnego Delete.
 	[
@@ -102,14 +108,58 @@ const COMMANDS: readonly Definition[] = [
 		[KeyCode.Escape],
 		ContextKeyExpr.and(inExplorer, MenuContext.hasCutItem, hasNotification.negate()),
 	],
-	['workbench.action.files.save', 'File: Save', w => w.save(), [KeyMod.CtrlCmd | KeyCode.KeyS]],
+	[
+		'copyFilePath',
+		'File: Copy Path of Active File',
+		(w, context) => w.copyPath(w.resourceFor(context)),
+		[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyC],
+		ContextKeyExpr.and(EditorContextKeys.focus.toNegated(), SearchContext.FileFocusKey.toNegated()),
+	],
+	[
+		'copyRelativeFilePath',
+		'File: Copy Relative Path of Active File',
+		(w, context) => w.copyRelativePath(w.resourceFor(context)),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyMod.Alt | KeyCode.KeyC],
+		EditorContextKeys.focus.toNegated(),
+	],
+	[
+		'workbench.action.files.copyPathOfActiveFile',
+		undefined,
+		w => w.copyPath(w.activeFile),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyP)],
+	],
+	['revealInExplorer', undefined, (w, context) => w.navigate(w.revealInExplorer(w.resourceFor(context)))],
+	[
+		'workbench.files.action.showActiveFileInExplorer',
+		'File: Reveal Active File in Explorer View',
+		w => w.navigate(w.revealInExplorer(w.activeFile)),
+	],
+	['workbench.action.files.save', 'File: Save', (w, context) => w.save(w.documentFor(context)), [KeyMod.CtrlCmd | KeyCode.KeyS]],
 	['workbench.action.files.saveAll', 'File: Save All', w => w.saveAll(), [KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyS)]],
 	['workbench.action.files.revert', 'File: Revert File', w => w.revert()],
 	[
 		'workbench.action.closeActiveEditor',
 		'View: Close Editor',
-		w => w.closeEditor(),
+		(w, context) => w.closeEditor(w.tabFor(context)),
 		[KeyMod.CtrlCmd | KeyCode.KeyW, KeyMod.CtrlCmd | KeyCode.F4],
+	],
+	['workbench.action.closeOtherEditors', 'View: Close Other Editors in Group', (w, context) => w.closeOtherEditors(w.tabFor(context))],
+	[
+		'workbench.action.closeEditorsToTheRight',
+		'View: Close Editors to the Right in Group',
+		(w, context) => w.closeEditorsToTheRight(w.tabFor(context)),
+	],
+	[
+		'workbench.action.closeUnmodifiedEditors',
+		'View: Close Saved Editors in Group',
+		w => w.closeSavedEditors(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyU)],
+	],
+	[
+		'workbench.action.closeEditorsInGroup',
+		'View: Close All Editors in Group',
+		w => w.closeAllEditors(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyW)],
 	],
 	[
 		'workbench.action.nextEditor',
@@ -192,6 +242,8 @@ const COMMANDS: readonly Definition[] = [
 		w => w.createTerminal(),
 		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Backquote],
 	],
+	// VS Code ma to polecenie tylko w menu.
+	['openInIntegratedTerminal', 'Terminal: Open in Integrated Terminal', w => w.openInTerminal()],
 	['workbench.action.terminal.focus', 'Terminal: Focus Terminal', w => w.showPanel()],
 	[
 		'workbench.action.terminal.kill',
@@ -351,6 +403,22 @@ const COMMANDS: readonly Definition[] = [
 		SearchContext.FileMatchOrMatchFocusKey,
 	],
 	[
+		'search.action.copyMatch',
+		undefined,
+		w => w.copyText(w.search.focusedText),
+		[KeyMod.CtrlCmd | KeyCode.KeyC],
+		SearchContext.FileMatchOrMatchFocusKey,
+	],
+	[
+		'search.action.copyPath',
+		'Search: Copy Path',
+		w => w.copyPath(w.search.focusedFile),
+		[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyC],
+		SearchContext.FileFocusKey,
+	],
+	['search.action.copyAll', 'Search: Copy All', w => w.copyText(w.search.allText)],
+	['search.action.revealInSideBar', 'Search: Reveal in Explorer View', w => w.navigate(w.revealInExplorer(w.search.focusedFile))],
+	[
 		'search.action.replace',
 		'Search: Replace',
 		w => w.replaceSearchItem(),
@@ -485,6 +553,18 @@ const COMMANDS: readonly Definition[] = [
 	],
 ];
 
+/** Dodatkowe skróty poleceń okna, które działają tylko w jednym jego miejscu. */
+const LOCAL_KEYS: readonly (readonly [id: string, primary: number, when: ContextKeyExpression])[] = [
+	// W widoku wyszukiwania ten skrót pokazuje pola z wzorcami plików.
+	['workbench.action.terminal.new', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyJ, inSearchView.toNegated()],
+	['copyFilePath', KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyC), EditorContextKeys.focus],
+	[
+		'copyRelativeFilePath',
+		KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyMod.Shift | KeyMod.Alt | KeyCode.KeyC),
+		EditorContextKeys.focus,
+	],
+];
+
 /** Nasze skróty poleceń edytora VS Code. Działają tylko w pliku, a nie w polach tekstowych. */
 const EDITOR_KEYS = [
 	// Strony dla klawiatur bez PageUp i PageDown, zamiast zwijania i rozwijania kodu.
@@ -501,20 +581,16 @@ export function registerWorkbenchCommands(workbench: Workbench): void {
 	registerFileMenu();
 	registerContextMenus();
 	for (const [id, title, run, keys = [], when] of COMMANDS) {
-		CommandsRegistry.registerCommand(id, () => run(workbench));
+		CommandsRegistry.registerCommand(id, (_services, context: unknown) => run(workbench, context));
 		if (title) {
 			MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id, title } });
 		}
 		const [primary = 0, ...secondary] = keys;
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary, secondary });
 	}
-	// W widoku wyszukiwania ten skrót pokazuje pola z wzorcami plików, jak w VS Code.
-	KeybindingsRegistry.registerKeybindingRule({
-		id: 'workbench.action.terminal.new',
-		weight: KeybindingWeight.WorkbenchContrib,
-		when: inSearchView.toNegated(),
-		primary: KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyJ,
-	});
+	for (const [id, primary, when] of LOCAL_KEYS) {
+		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary });
+	}
 	for (const [id, primary] of EDITOR_KEYS) {
 		KeybindingsRegistry.registerKeybindingRule({
 			id,

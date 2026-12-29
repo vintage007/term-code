@@ -25,6 +25,7 @@ import { replaceOnDisk } from './diskReplace.js';
 import { SearchHighlights } from './highlights.js';
 import * as messages from './messages.js';
 import { resultRow } from './renderer.js';
+import { resultsText } from './resultText.js';
 import { FileResult, Match, SearchResults, type ResultItem } from './searchResults.js';
 import type { TextSearch, TextSearchHost } from './textSearch.js';
 
@@ -63,6 +64,8 @@ export interface SearchViewHost extends TextSearchHost {
 	reportError(message: string): void;
 	/** Przenosi fokus na pasek boczny, bo kliknięto w ten widok. */
 	focus(): void;
+	/** Otwiera menu wyników w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	showMenu(): void;
 	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
 	navigate<T>(action: Promise<T>): Promise<T>;
 }
@@ -311,6 +314,18 @@ export class SearchView extends Disposable implements ListView {
 	setAllExpanded(isExpanded: boolean): void {
 		this.changeList(results => results.allFiles.forEach(file => results.setExpanded(file, isExpanded)));
 	}
+	/** Plik wybranego wiersza. */
+	get focusedFile(): URI | undefined {
+		const item = this.results?.focused;
+		return (item instanceof Match ? item.file : item)?.resource;
+	}
+	/** Wybrany wiersz jako tekst, a plik razem z trafieniami. */
+	get focusedText(): string {
+		return resultsText(this.results?.focused ? [this.results.focused] : []);
+	}
+	get allText(): string {
+		return resultsText(this.results?.allFiles ?? []);
+	}
 	dismiss(): void {
 		this.changeList(results => results.focused && results.remove(results.focused));
 		this.keepFocusVisible();
@@ -354,9 +369,12 @@ export class SearchView extends Disposable implements ListView {
 	/** Jak w VS Code: kliknięcie pokazuje trafienie, a podwójne przenosi do niego fokus. Plik zwija się i rozwija. */
 	private itemTarget(item: ResultItem): MouseTarget {
 		return {
-			press: () => {
+			press: ({ button }) => {
 				this.changeList(results => results.focus(item));
 				this.focusClicked('results');
+				if (button === 'right') {
+					this.host.showMenu();
+				}
 			},
 			click: ({ clicks }) => {
 				const isOpening = clicks > 1 && item instanceof Match,

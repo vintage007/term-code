@@ -47,7 +47,10 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 |---|---|---|
 | Uruchomienie bez ścieżki | otwiera bieżący katalog | w terminalu katalog roboczy jest już wybrany |
 | Menu | tylko „File”, z dodanymi „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
-| Menu pod prawym przyciskiem | w eksploratorze, edytorze i terminalu, z pozycjami, które program już obsługuje | pozostałe miejsca jeszcze niezrobione |
+| Menu pod prawym przyciskiem | tylko pozycje, które program już obsługuje; paski aktywności, tytułu i stanu nie mają menu | w VS Code wybiera się tam głównie, co ma być widać, a tego jeszcze nie ma |
+| „Copy Relative Path” na głównym katalogu | niedostępne | VS Code kopiuje wtedy pusty tekst |
+| „Open in Integrated Terminal” | także w palecie | każde polecenie ma działać bez myszy; VS Code ma je tylko w menu |
+| Zamykanie kilku kart naraz | karta znika od razu po odpowiedzi na pytanie o jej zmiany | VS Code zamyka karty dopiero po ostatniej odpowiedzi, a po „Don't Save” i późniejszym „Cancel” odrzuca zmiany w karcie, która zostaje |
 | Mysz: wskazywanie bez klikania | nic nie podświetla i nie pokazuje dymków | każdy ruch myszy obciążałby łącze SSH |
 | Mysz: przeciąganie | zaznacza tekst oraz przenosi pliki w eksploratorze i karty na pasku; nie przenosi tekstu, nie otwiera plików upuszczonych na edytor i nie zmienia rozmiaru paneli | jeszcze niezrobione |
 | Przeciąganie pliku | dokąd trafi, mówi też pasek stanu | terminal nie pokaże nazwy przy wskaźniku, a przy małej liczbie kolorów podświetlenie słabo widać |

@@ -13,7 +13,8 @@ export interface MenuBarHost {
 	readonly commands: ICommandService;
 	/** Skrót polecenia, który działa w bieżącym miejscu. */
 	keyLabel(command: string): string;
-	run(command: string): void;
+	/** `context` to miejsce, na którym otwarto menu, np. karta. */
+	run(command: string, context: unknown): void;
 }
 
 const MNEMONIC_MARK = '&&';
@@ -29,6 +30,7 @@ export class MenuBar implements MenuState {
 	private readonly menus: MenuService;
 	private items: readonly MenuEntry[] | undefined;
 	private focusedIndex = 0;
+	private context: unknown;
 	readonly viewport = new ListViewport();
 	/** Tu ma być lewy górny róg menu, o ile się tam zmieści. */
 	origin = MENU_BAR_ORIGIN;
@@ -53,9 +55,10 @@ export class MenuBar implements MenuState {
 	}
 
 	/** Dostępność pozycji zależy od miejsca, w którym był fokus. */
-	open(menu = MenuId.MenubarFileMenu, origin = MENU_BAR_ORIGIN): void {
+	open(menu = MenuId.MenubarFileMenu, origin = MENU_BAR_ORIGIN, context?: unknown): void {
 		const groups = this.menus.getMenuActions(menu, this.host.contextKeys);
 		this.origin = origin;
+		this.context = context;
 		this.items = groups.flatMap(([, actions], group) =>
 			actions.map((action, i) => ({
 				id: action.id,
@@ -71,6 +74,7 @@ export class MenuBar implements MenuState {
 	}
 	close(): void {
 		this.items = undefined;
+		this.context = undefined;
 	}
 
 	/** Uruchamia dopiero puszczenie przycisku. Po „Exit” trafiłoby ono już do powłoki użytkownika. */
@@ -142,10 +146,10 @@ export class MenuBar implements MenuState {
 	}
 
 	private runFocused(): void {
-		const { focused } = this;
+		const { focused, context } = this;
 		this.close();
 		if (focused) {
-			this.host.run(focused.id);
+			this.host.run(focused.id, context);
 		}
 	}
 }
