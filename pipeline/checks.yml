@@ -9,6 +9,10 @@ static:
 test:
   extends: .node
   stage: check
+  parallel:
+    matrix:
+      - ARCH: [amd64, arm64]
+  tags: [saas-linux-small-$ARCH]
   cache:
     policy: pull-push
   script:
