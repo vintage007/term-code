@@ -42,6 +42,8 @@ export const KEY = {
 	delete: '\x1b[3~',
 	f4: '\x1bOS',
 	ctrlJ: '\n',
+	ctrlShiftJ: '\x1b[106;6u',
+	ctrlShiftW: '\x1b[119;6u',
 	ctrlBacktick: '\x1b[96;5u',
 	newTerminal: '\x1b[96;6u',
 	shiftF4: '\x1b[1;2S',

@@ -10,6 +10,10 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 |---|---|---|---|
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | zwinięcie i rozwinięcie kodu | strona w górę, strona w dół | klawiatura Apple nie ma osobnych PageUp i PageDown |
 | `Ctrl+]`, `Ctrl+[` | zwiększenie i zmniejszenie wcięcia wiersza | następna i poprzednia karta | `Ctrl+PageDown` i `Ctrl+PageUp` wymagają brakujących klawiszy; wcięcie zmieniają `Tab` i `Shift+Tab` |
+| `Ctrl+J` | pokazuje lub ukrywa panel | otwiera terminal, wraca do niego, a z terminala ukrywa panel | jeden skrót, który działa w każdym terminalu, wystarcza do pracy z terminalem i plikami |
+| `Ctrl+Shift+J` poza wyszukiwaniem | brak | kolejny terminal | leży obok `Ctrl+J`; ``Ctrl+Shift+` `` też działa |
+| `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a zaznaczania wystąpień jeszcze nie ma |
+| `Ctrl+Shift+W` w terminalu | zamyka okno programu | kończy powłokę i zamyka jej kartę | życzenie autora; `Ctrl+W` w powłoce usuwa słowo |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
 

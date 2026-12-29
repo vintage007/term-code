@@ -7,10 +7,12 @@ const text = (app: App): string => app.screen.join('\n');
 const has = (app: App, value: string | RegExp) => (): boolean =>
 	typeof value === 'string' ? text(app).includes(value) : value.test(text(app));
 const hasNot = (app: App, value: string | RegExp) => (): boolean => !has(app, value)();
+/** Pusty znak zachęty. Po Ctrl+C trzeba na niego poczekać, bo powłoka odrzuca znaki wpisane w tej samej chwili. */
+const PROMPT = /│\$ +$/;
 /** Otwiera panel i czeka na znak zachęty. */
 const open = async (app: App): Promise<void> => {
 	await app.until('a.txt');
-	await app.press(KEY.ctrlJ, /│\$ +$/, 'znak zachęty');
+	await app.press(KEY.ctrlJ, PROMPT);
 };
 const run = (command: string): string => command + KEY.enter;
 
@@ -24,13 +26,14 @@ describe('terminal', { concurrency: 4 }, () => {
 				x = app.screen[y]!.indexOf('czerwony');
 			assert.notEqual(app.color(x, y).fg, app.color(x + 9, y).fg);
 			await app.press(run('sleep 100'), '1: sleep', 'karta pokazuje działający program');
-			await app.press(KEY.ctrl('c') + run('echo prze""rwane'), 'przerwane');
+			await app.press(KEY.ctrl('c'), PROMPT);
+			await app.press(run('echo prze""rwane'), 'przerwane');
 		}));
 
 	it('przełącza panel i fokus', () =>
 		withApp(files, async app => {
 			await app.press(KEY.ctrl('p') + 'a.txt' + KEY.enter, 'Ln 1, Col 1');
-			await app.press(KEY.ctrlJ, /│\$ +$/, 'znak zachęty');
+			await app.press(KEY.ctrlJ, PROMPT);
 			await app.press(KEY.f6 + KEY.f6 + 'X', /1 {2}Xraz/, 'panel, pasek boczny, edytor');
 			await app.press(KEY.ctrlBacktick + 'echo te""raz' + KEY.enter, 'teraz', 'widoczny terminal dostaje fokus');
 			await app.press(KEY.ctrlBacktick, hasNot(app, 'TERMINAL'), 'z fokusem chowa się');
@@ -39,10 +42,36 @@ describe('terminal', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrlJ, hasNot(app, 'TERMINAL'));
 		}));
 
+	it('Ctrl+J wraca do terminala po otwarciu pliku z eksploratora', () =>
+		withApp(files, async app => {
+			await open(app);
+			await app.press(KEY.showExplorer + KEY.down + KEY.enter, /1 {2}dwa/);
+			await app.press(KEY.ctrlJ + 'echo z po""wrotem' + KEY.enter, 'z powrotem', 'panel zostaje, a pisanie trafia do powłoki');
+			assert.match(app.screen[0]!, /b\.txt ×/, 'plik bez zmian');
+			await app.press(KEY.ctrlJ, hasNot(app, 'TERMINAL'), 'drugie naciśnięcie chowa panel');
+			await app.press(KEY.ctrl('w'), 'Show All Commands', 'Ctrl+W zamyka kartę pliku');
+		}));
+
+	it('Ctrl+Shift+J otwiera kolejny terminal, a w wyszukiwaniu pola z wzorcami', () =>
+		withApp(files, async app => {
+			await app.until('a.txt');
+			await app.press(KEY.ctrlShiftJ, /▎ 1: /);
+			await app.press(KEY.ctrlShiftJ, /▎ 2: /, 'także z fokusem w terminalu');
+			await app.press(KEY.findInFiles + KEY.ctrlShiftJ, 'files to include');
+			assert.ok(!text(app).includes(' 3: '), 'bez nowego terminala');
+			await app.press(KEY.f6 + KEY.ctrlShiftJ, /▎ 3: /, 'z edytora');
+			await app.press(run('sleep 100'), '3: sleep');
+			await app.press(KEY.ctrlShiftW, hasNot(app, ' 3: '), 'Ctrl+Shift+W zamyka terminal razem z działającym programem');
+			await app.press(KEY.ctrlShiftW + KEY.ctrlShiftW, hasNot(app, 'TERMINAL'), 'po ostatnim panel znika');
+		}));
+
 	it('skróty powłoki trafiają do niej, a polecenia okna z listy VS Code działają', () =>
 		withApp(files, async app => {
 			await open(app);
 			await app.press('jeden dwa' + KEY.ctrl('w') + 'trzy', 'jeden trzy', 'Ctrl+W usuwa słowo');
+			await app.press(KEY.ctrl('c'), PROMPT);
+			await app.press(run('cat; echo ko""niec'), '1: cat');
+			await app.press(KEY.ctrl('d'), 'koniec', 'Ctrl+D kończy wejście programu');
 			await app.press(KEY.ctrl('p') + 'b.txt' + KEY.enter, /1 {2}dwa/, 'Ctrl+P otwiera plik');
 			await app.press(KEY.ctrlBacktick + KEY.showExplorer + KEY.down + KEY.enter, 'Ln 1, Col 1', 'Ctrl+Shift+E nie ma kodu dla powłoki');
 		}));
@@ -85,7 +114,7 @@ describe('terminal', { concurrency: 4 }, () => {
 		withApp(files, async app => {
 			await app.press(KEY.ctrl('p') + 'b.txt' + KEY.enter, 'Ln 1, Col 1');
 			await app.press(KEY.shiftRight.repeat(3) + KEY.ctrl('c'), '3 selected');
-			await app.press(KEY.ctrlJ, /│\$ +$/, 'znak zachęty');
+			await app.press(KEY.ctrlJ, PROMPT);
 			await app.press('echo ' + '\x1b[118;6u' + KEY.paste('-wklejone'), 'echo dwa-wklejone');
 			await app.press(KEY.enter, /│dwa-wklejone/);
 		}));
@@ -96,7 +125,8 @@ describe('terminal', { concurrency: 4 }, () => {
 			await app.press(KEY.f1 + 'toggle maximized' + KEY.enter, () => app.screen[0]!.includes('TERMINAL'), 'panel na całą wysokość');
 			await app.press(run('stty size'), /│28 66/);
 			app.resize(30, 8);
-			await app.until(() => app.screen.length === 8 && app.screen[0]!.includes('TERMINAL'));
+			// Nowy układ, a nie tylko nowy rozmiar emulatora: dopiero wtedy program wie o zmianie.
+			await app.until(/EXPLORER │ TERMINAL/);
 			await app.press(run('stty size'), /│6 15/);
 			await app.press(KEY.f6 + KEY.f6, 'Show All', 'fokus w edytorze przywraca układ');
 		}));

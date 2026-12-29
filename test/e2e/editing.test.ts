@@ -53,6 +53,23 @@ describe('edycja', { concurrency: 4 }, () => {
 			{ target: 'a.ts' },
 		));
 
+	it('Ctrl+D usuwa wiersz w pliku, a w polu szukania nic nie zmienia', () =>
+		withApp(
+			{ 'a.txt': 'raz\ndwa\ntrzy\ncztery\n' },
+			async (app, { file }) => {
+				await app.until('Ln 1, Col 1');
+				await app.press(KEY.down + KEY.ctrl('d'), /2 {2}trzy/, 'wiersz z kursorem');
+				await app.press(KEY.shiftDown + KEY.shiftRight + KEY.ctrl('d'), /1 {2}raz/, 'wszystkie zaznaczone wiersze');
+				await app.until(() => !app.screen.join('').includes('trzy') && !app.screen.join('').includes('cztery'));
+				await app.press(KEY.ctrl('z'), /3 {2}cztery/, 'Ctrl+Z cofa');
+				await app.press(KEY.ctrl('f') + 'raz' + KEY.ctrl('d'), '1 of 1');
+				await app.press(KEY.escape, () => !app.screen.join('').includes(' of 1'));
+				await app.press(KEY.ctrl('s'), /a\.txt ×/);
+				assert.equal(read(file('a.txt')), 'raz\ntrzy\ncztery\n');
+			},
+			{ target: 'a.txt' },
+		));
+
 	it('kopiuje, wycina i wkleja', () =>
 		withApp(
 			{ 'a.txt': 'raz dwa' },
