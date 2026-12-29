@@ -7,7 +7,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import pty from 'node-pty';
 
-const WAIT_MS = 3_000;
+/** Z zapasem na wolne maszyny, np. runner CI. Udany test nie czeka do końca limitu. */
+const WAIT_MS = 15_000;
 const POLL_MS = 5;
 
 export const KEY = {
