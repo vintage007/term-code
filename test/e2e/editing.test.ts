@@ -133,6 +133,24 @@ describe('edycja', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
+	it('komunikaty VS Code z treścią pliku nie trafiają na terminal', () =>
+		withApp(
+			// Kolorowanie tak długiego ciągu nawiasów przekracza limit czasu, a VS Code wypisuje wtedy początek wiersza.
+			{ 'a.md': `\x1b]52;c;c2VrcmV0\x07${'['.repeat(18_000)}\n# naglowek\nzwykly\n` },
+			async app => {
+				await app.until('zwykly');
+				const colorOf = (text: string): number => {
+					const y = app.screen.findIndex(line => line.includes(text));
+					return app.color(app.screen[y]!.indexOf(text), y).fg;
+				};
+				// Wiersze są kolorowane po kolei, więc kolor nagłówka pojawia się już po komunikacie o pierwszym.
+				await app.until(() => colorOf('naglowek') !== colorOf('zwykly'), 'pokolorowany nagłówek');
+				assert.ok(!app.output.includes('\x1b]52'), 'sekwencja z pliku');
+				assert.ok(!app.output.includes('Time limit'), 'komunikat VS Code');
+			},
+			{ target: 'a.md' },
+		));
+
 	it('zachowuje BOM i końce linii CRLF', () =>
 		withApp(
 			{ 'a.txt': '\ufeffraz\r\ndwa\r\n' },

@@ -14,6 +14,20 @@ const XTERM_KEYS_ON = '\x1b[>4;2m',
 	XTERM_KEYS_OFF = '\x1b[>4m';
 const LEAVE = '\x1b[?2004l\x1b[0 q\x1b[0m\x1b[?25h\x1b[?1049l';
 
+const CONSOLE_METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const;
+
+/**
+ * Moduły VS Code wypisują ostrzeżenia przez `console`, czasem z treścią otwartego pliku. Na pełnym ekranie zepsułyby
+ * obraz, a sekwencje sterujące z pliku ominęłyby filtr i trafiły do terminala. Zwraca funkcję, która cofa wyciszenie.
+ */
+function muteConsole(): () => void {
+	const original = { ...console };
+	for (const method of CONSOLE_METHODS) {
+		console[method] = () => undefined;
+	}
+	return () => Object.assign(console, original);
+}
+
 /** Terminal użytkownika: tryb pełnoekranowy, klawisze i rysowanie. `restore` zawsze przywraca stan sprzed startu. */
 export class Terminal {
 	readonly screen: Screen;
@@ -26,6 +40,7 @@ export class Terminal {
 	private escapeTimer: NodeJS.Timeout | undefined;
 	private escapeFlush: NodeJS.Immediate | undefined;
 	private leaveKeys = '';
+	private unmuteConsole: () => void = () => undefined;
 	private active = false;
 
 	constructor(
@@ -45,6 +60,7 @@ export class Terminal {
 
 	start(): void {
 		this.active = true;
+		this.unmuteConsole = muteConsole();
 		this.input.setRawMode(true);
 		this.input.setEncoding('utf8');
 		this.input.on('data', (data: string) => this.receive(data));
@@ -73,6 +89,7 @@ export class Terminal {
 		}
 		this.write(this.leaveKeys + LEAVE);
 		this.active = false;
+		this.unmuteConsole();
 		clearTimeout(this.escapeTimer);
 		clearImmediate(this.escapeFlush);
 		this.input.setRawMode(false);

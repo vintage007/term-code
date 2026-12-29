@@ -5,7 +5,7 @@ import type { Replacement } from '../../src/client/editor/document.js';
 import { applyReplacements } from '../../src/client/search/diskReplace.js';
 import { FileResult, Match, SearchResults } from '../../src/client/search/searchResults.js';
 import { Range } from '../../src/upstream/editor.js';
-import type { ITextQuery } from '../../src/upstream/textSearch.js';
+import type { ITextQuery, ITextSearchResult } from '../../src/upstream/textSearch.js';
 
 const replacement = (line: number, column: number, expected: string, text: string): Replacement => ({
 	range: new Range(line, column, line, column + expected.length),
@@ -138,6 +138,31 @@ describe('lista wyników', () => {
 		assert.deepEqual(file.matches.map(label), ['/b.ts:2', '/b.ts:3']);
 		assert.equal(label(results.focused), '/b.ts:2');
 	});
+
+	/** Wynik ponownego przeszukania: trafienia „a” w podanych miejscach, jako nowe obiekty. */
+	const found = (...places: readonly (readonly [line: number, column: number])[]): ITextSearchResult[] =>
+		places.map(([line, column]) => ({
+			previewText: `${' '.repeat(column)}a\n`,
+			rangeLocations: [
+				{
+					source: { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column + 1 },
+					preview: { startLineNumber: 0, startColumn: column, endLineNumber: 0, endColumn: column + 1 },
+				},
+			],
+		}));
+	for (const [name, places, expected] of [
+		['następne w tym samym pliku', [[1, 0]], '/b.ts:2'],
+		['następne przesunięte w tym samym wierszu', [[0, 7]], '/b.ts:1'],
+		['trafienie w następnym pliku, gdy w tym już nie ma dalszych', [], '/a/z.ts:1'],
+	] as const) {
+		it(`gdy odświeżenie usuwa wybrane trafienie, wybiera ${name}`, () => {
+			const results = create(),
+				file = results.fileAt(serverUri('/b.ts'))!;
+			results.focus(file.matches[0]);
+			results.refresh(file, found(...places));
+			assert.equal(label(results.focused), expected);
+		});
+	}
 
 	it('przechodzi po trafieniach także w zwiniętych plikach', () => {
 		const results = create();
