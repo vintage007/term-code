@@ -15,6 +15,15 @@ import { FileOperationError, FileOperationResult, VSBuffer } from '../../src/ups
 
 const SERVER = path.resolve('out/server.mjs');
 const mode = (file: string): number => fs.statSync(file).mode & 0o777;
+/** Katalog na innym dysku niż tymczasowy. Na macOS zwykle go nie ma. */
+const otherDisk = ['/dev/shm', '/var/tmp', os.homedir()].find(folder => {
+	try {
+		fs.accessSync(folder, fs.constants.W_OK);
+		return fs.statSync(folder).dev !== fs.statSync(os.tmpdir()).dev;
+	} catch {
+		return false;
+	}
+});
 
 describe('serwer', () => {
 	let root: string, data: string, work: string, server: LocalServer, connection: ServerConnection;
@@ -129,6 +138,138 @@ describe('serwer', () => {
 		} finally {
 			fs.chmodSync(file('chroniony'), 0o700);
 		}
+	});
+
+	const move = async (from: string, to: string, overwrite = false): Promise<void> => {
+		await connection.files.move(serverUri(file(from)), serverUri(file(to)), overwrite);
+	};
+	const isMoveConflict = (error: unknown): boolean =>
+		error instanceof FileOperationError && error.fileOperationResult === FileOperationResult.FILE_MOVE_CONFLICT;
+
+	it('przenosi plik, katalog i samo dowiązanie', async () => {
+		fs.mkdirSync(file('skad/w'), { recursive: true });
+		fs.mkdirSync(file('dokad'));
+		fs.writeFileSync(file('skad/w/a.txt'), 'raz', { mode: 0o640 });
+		fs.symlinkSync('nie-ma', file('skad/zerwane'));
+		const inode = fs.statSync(file('skad/w/a.txt')).ino;
+		await move('skad', 'dokad/skad');
+		assert.ok(!fs.existsSync(file('skad')));
+		assert.equal(fs.statSync(file('dokad/skad/w/a.txt')).ino, inode);
+		await move('dokad/skad/zerwane', 'dokad/zerwane');
+		assert.equal(fs.readlinkSync(file('dokad/zerwane')), 'nie-ma');
+	});
+
+	it('zajęte miejsce zastępuje tylko na polecenie', async () => {
+		fs.writeFileSync(file('nowy-m.txt'), 'nowy');
+		fs.writeFileSync(file('stary-m.txt'), 'stary');
+		await assert.rejects(move('nowy-m.txt', 'stary-m.txt'), isMoveConflict);
+		assert.equal(fs.readFileSync(file('stary-m.txt'), 'utf8'), 'stary');
+		await move('nowy-m.txt', 'stary-m.txt', true);
+		assert.equal(fs.readFileSync(file('stary-m.txt'), 'utf8'), 'nowy');
+		assert.ok(!fs.existsSync(file('nowy-m.txt')));
+	});
+
+	it('zmienia samą wielkość liter w nazwie', async () => {
+		fs.writeFileSync(file('Litery.txt'), 'x');
+		const insensitive = await connect({ ...server, pathCaseSensitive: !fs.existsSync(file('litery.TXT')) });
+		try {
+			await insensitive.files.move(serverUri(file('Litery.txt')), serverUri(file('litery.txt')));
+		} finally {
+			insensitive.dispose();
+		}
+		assert.ok(fs.readdirSync(work).includes('litery.txt'));
+	});
+
+	it('odmowa przeniesienia zostawia plik na miejscu', { skip: process.getuid?.() === 0 }, async () => {
+		fs.mkdirSync(file('tylko-odczyt'), { mode: 0o500 });
+		fs.writeFileSync(file('zostaje.txt'), 'raz');
+		await assert.rejects(move('zostaje.txt', 'tylko-odczyt/zostaje.txt'), /EACCES|permission/i);
+		assert.equal(fs.readFileSync(file('zostaje.txt'), 'utf8'), 'raz');
+	});
+
+	const copy = async (from: string, to: string): Promise<void> => {
+		await connection.files.copy(serverUri(file(from)), serverUri(file(to)));
+	};
+	/** Uprawnienia razem z bitami `setuid` i `setgid`. */
+	const fullMode = (path: string): number => fs.statSync(path).mode & 0o7777;
+
+	it('kopiuje katalog z uprawnieniami i dowiązaniami, ale bez setuid', async () => {
+		fs.mkdirSync(file('wzor/w'), { recursive: true });
+		fs.mkdirSync(file('obok'));
+		fs.chmodSync(file('wzor/w'), 0o700);
+		for (const name of ['wzor/w/a.sh', 'obok/program']) {
+			fs.writeFileSync(file(name), 'raz');
+			fs.chmodSync(file(name), 0o4750);
+		}
+		fs.symlinkSync('../obok', file('wzor/link'));
+		fs.symlinkSync('nie-ma', file('wzor/zerwane'));
+		await copy('wzor', 'kopia');
+		assert.equal(fs.readFileSync(file('kopia/w/a.sh'), 'utf8'), 'raz');
+		assert.equal(fullMode(file('kopia/w')), 0o700);
+		assert.equal(fullMode(file('kopia/w/a.sh')), 0o750, 'nikt nie uruchomi kopii z uprawnieniami użytkownika');
+		assert.equal(fs.readlinkSync(file('kopia/link')), '../obok');
+		assert.equal(fs.readlinkSync(file('kopia/zerwane')), 'nie-ma');
+		assert.equal(fullMode(file('obok/program')), 0o4750, 'plik za dowiązaniem jest bez zmian');
+		assert.equal(fullMode(file('wzor/w/a.sh')), 0o4750);
+	});
+
+	it('kopia nie zajmuje cudzego miejsca', async () => {
+		fs.writeFileSync(file('k1.txt'), 'nowy');
+		fs.writeFileSync(file('k2.txt'), 'stary');
+		await assert.rejects(copy('k1.txt', 'k2.txt'), isMoveConflict);
+		assert.equal(fs.readFileSync(file('k2.txt'), 'utf8'), 'stary');
+	});
+
+	it('potok w katalogu przerywa kopiowanie, zamiast zawiesić serwer, i nie zostawia niepełnej kopii', async () => {
+		fs.mkdirSync(file('z-potokiem'));
+		fs.writeFileSync(file('z-potokiem/a.txt'), 'raz');
+		execFileSync('mkfifo', [file('z-potokiem/potok')]);
+		await assert.rejects(copy('z-potokiem', 'z-potokiem-2'), /FIFO/);
+		assert.deepEqual(
+			fs.readdirSync(work).filter(name => name.startsWith('.term-code-') || name === 'z-potokiem-2'),
+			[],
+		);
+	});
+
+	describe('przenoszenie na inny dysk', { skip: otherDisk ? false : 'ten system nie ma drugiego dysku do zapisu' }, () => {
+		let outside: string;
+		before(() => {
+			outside = fs.mkdtempSync(path.join(otherDisk!, 'tc-disk-'));
+			fs.symlinkSync(outside, file('inny-dysk'));
+		});
+		after(() => fs.rmSync(outside, { recursive: true, force: true }));
+
+		it('zachowuje dowiązania i uprawnienia, a źródło usuwa na miejscu', async () => {
+			fs.mkdirSync(file('duzy/w'), { recursive: true });
+			fs.writeFileSync(file('duzy/w/tajne.sh'), 'tajne', { mode: 0o750 });
+			fs.writeFileSync(file('duzy/setuid'), '');
+			fs.chmodSync(file('duzy/setuid'), 0o4755);
+			fs.symlinkSync('w/tajne.sh', file('duzy/link'));
+			fs.symlinkSync('nie-ma', file('duzy/zerwane'));
+			const handle = fs.openSync(file('duzy/w/tajne.sh'), 'r');
+			try {
+				await move('duzy', 'inny-dysk/duzy');
+				assert.equal(fs.fstatSync(handle).nlink, 0, 'źródła nie ma pod żadną nazwą');
+			} finally {
+				fs.closeSync(handle);
+			}
+			assert.equal(fs.readFileSync(path.join(outside, 'duzy/link'), 'utf8'), 'tajne');
+			assert.equal(mode(path.join(outside, 'duzy/w/tajne.sh')), 0o750);
+			assert.equal(fullMode(path.join(outside, 'duzy/setuid')), 0o755);
+			assert.equal(fs.readlinkSync(path.join(outside, 'duzy/link')), 'w/tajne.sh');
+			assert.equal(fs.readlinkSync(path.join(outside, 'duzy/zerwane')), 'nie-ma');
+			assert.deepEqual(fs.readdirSync(outside), ['duzy'], 'bez pliku tymczasowego');
+			assert.ok(!fs.existsSync(file('duzy')));
+		});
+
+		it('nieudana kopia znika, a źródło zostaje', { skip: process.getuid?.() === 0 }, async () => {
+			fs.mkdirSync(file('czesciowy'));
+			fs.writeFileSync(file('czesciowy/a.txt'), 'raz');
+			fs.writeFileSync(file('czesciowy/b.txt'), 'dwa', { mode: 0o000 });
+			await assert.rejects(move('czesciowy', 'inny-dysk/czesciowy'), /EACCES|permission/i);
+			assert.deepEqual(fs.readdirSync(file('czesciowy')).sort(), ['a.txt', 'b.txt']);
+			assert.ok(!fs.readdirSync(outside).some(name => name.startsWith('.') || name === 'czesciowy'));
+		});
 	});
 
 	it('podaje katalog domowy, a nieznane polecenie odrzuca', async () => {

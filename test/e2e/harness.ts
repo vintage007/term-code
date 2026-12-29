@@ -61,6 +61,8 @@ export const KEY = {
 	pageUp: '\x1b[91;6u',
 	pageDown: '\x1b[93;6u',
 	shiftRight: '\x1b[1;2C',
+	shiftLeft: '\x1b[1;2D',
+	ctrlShiftPageDown: '\x1b[6;6~',
 	shiftDown: '\x1b[1;2B',
 	ctrlHome: '\x1b[1;5H',
 	ctrlEnd: '\x1b[1;5F',
@@ -216,6 +218,10 @@ export class App {
 	color(x: number, y: number): { fg: number; bg: number } {
 		const cell = this.term.buffer.active.getLine(y)!.getCell(x)!;
 		return { fg: cell.getFgColor(), bg: cell.getBgColor() };
+	}
+
+	isDim(x: number, y: number): boolean {
+		return this.term.buffer.active.getLine(y)!.getCell(x)!.isDim() !== 0;
 	}
 
 	send(...input: string[]): void {

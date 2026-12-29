@@ -13,6 +13,11 @@ export function registerContextMenus(): void {
 			['explorer.newFolder', 'New Folder...'],
 		],
 		'4_search': [['filesExplorer.findInFolder', 'Find in Folder...']],
+		'5_cutcopypaste': [
+			['filesExplorer.cut', 'Cut', MenuContext.hasSelectedItem],
+			['filesExplorer.copy', 'Copy', MenuContext.hasSelectedItem],
+			['filesExplorer.paste', 'Paste', MenuContext.canPasteFile],
+		],
 		'7_modification': [
 			['renameFile', 'Rename...', MenuContext.hasSelectedItem],
 			['deleteFile', 'Delete Permanently', MenuContext.hasSelectedItem],

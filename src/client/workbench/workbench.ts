@@ -39,12 +39,14 @@ import type { Terminal } from '../terminal/terminal.js';
 import { Theme } from '../theme.js';
 import { CommandPalette } from './commandPalette.js';
 import { COMMAND_PALETTE_PREFIX, COMMANDS_SKIPPING_SHELL, registerWorkbenchCommands } from './commands.js';
-import { Explorer, isInFolder, type ExplorerItem } from './explorer.js';
+import { Explorer, folderOf, isInFolder, type ExplorerItem } from './explorer.js';
+import { ExplorerItemMouse } from './explorerMouse.js';
 import { Keybindings } from './keybindings.js';
 import type { ListView } from './list.js';
 import { registerQuickAccess } from './quickAccess.js';
 import { QuickInput } from './quickInput.js';
 import { QuickOpen } from './quickOpen.js';
+import { TabMouse, TabPlace } from './tabMouse.js';
 import * as views from './views.js';
 
 const MIN_SIDE_WIDTH = 30,
@@ -132,7 +134,10 @@ export class Workbench extends Disposable {
 	private dialog: OpenDialog | undefined;
 	/** To, co jest na wierzchu w narysowanej klatce. */
 	private overlay: Overlay | undefined;
-	private readonly mouse = new MouseDispatcher(point => this.targetAt(point));
+	private readonly mouse = new MouseDispatcher(
+		point => this.targetAt(point),
+		() => this.requestRender(),
+	);
 	/** Tu ostatnio naciśnięto przycisk myszy. */
 	private mousePosition: Point = { x: 0, y: 0 };
 	private notifications: { readonly severity: views.Severity; readonly message: string }[] = [];
@@ -453,6 +458,23 @@ export class Workbench extends Disposable {
 		const count = this.tabs.length;
 		if (count) {
 			this.activate(this.tabs[(this.tabs.indexOf(this.activeTab!) + delta + count) % count]!, true);
+		}
+	}
+
+	/** Przesuwa aktywną kartę. Na końcu paska nic nie robi, jak w VS Code. */
+	moveEditor(delta: 1 | -1): void {
+		const index = this.tabs.indexOf(this.activeTab!) + delta;
+		if (this.activeTab && index >= 0 && index < this.tabs.length) {
+			this.moveTab(this.activeTab, index);
+		}
+	}
+	private moveTab(tab: Tab, index: number): void {
+		const from = this.tabs.indexOf(tab);
+		// Zmiana nazwy pliku w trakcie przeciągania zastępuje kartę inną.
+		if (from >= 0) {
+			this.tabs.splice(from, 1);
+			this.tabs.splice(index, 0, tab);
+			this.requestRender();
 		}
 	}
 
@@ -784,7 +806,7 @@ export class Workbench extends Disposable {
 		const { explorer } = this,
 			item = explorer?.focused;
 		if (explorer && item) {
-			const folder = item.isDirectory ? item.uri : item.parent!.uri;
+			const folder = folderOf(item).uri;
 			this.search.searchIn(folder.path === explorer.root.uri.path ? '' : `./${this.pathSegments(folder).join('/')}`);
 			this.showSearch();
 		}
@@ -1211,9 +1233,14 @@ export class Workbench extends Disposable {
 			this.handleWheel(event);
 			return;
 		}
+		const wasDropping = (this.draggedItem?.dropFolder ?? this.draggedTab?.dropIndex) !== undefined;
 		// Klawisz mógł zamknąć widok, w którym trwało przeciąganie.
 		this.mouse.cancel();
 		this.statusMessage = '';
+		if (wasDropping && event.type === 'key' && event.key === 'escape') {
+			// Escape rezygnuje tylko z przeniesienia.
+			return;
+		}
 		if (this.dialog) {
 			if (event.type === 'key') {
 				this.handleDialogKey(event);
@@ -1371,6 +1398,8 @@ export class Workbench extends Disposable {
 		contextKeys.createKey<boolean>('sideBarVisible', false).set(this.isSideBarVisible);
 		contextKeys.createKey<boolean>('notificationToastsVisible', false).set(this.notifications.length > 0);
 		contextKeys.createKey<boolean>('editorIsOpen', false).set(this.activeTab !== undefined);
+		contextKeys.createKey<boolean>('explorerResourceCut', false).set(this.fileOperations.cutItem !== undefined);
+		contextKeys.createKey<boolean>('fileCopied', false).set(this.fileOperations.canPaste);
 		this.updateMenuContextKeys(isExplorerFocused);
 		EditorContextKeys.textInputFocus.bindTo(contextKeys).set(this.focusedInput !== undefined);
 		this.quickInput.updateContextKeys();
@@ -1472,30 +1501,32 @@ export class Workbench extends Disposable {
 		};
 	}
 
-	/** Lewy przycisk przechodzi do karty, a środkowy ją zamyka. */
-	private tabTargets(tab: Tab): { readonly target: MouseTarget; readonly closeTarget: MouseTarget } {
+	/** Lewy przycisk przechodzi do karty i ją przeciąga, a środkowy ją zamyka. */
+	private tabTargets(tab: Tab, index: number): { readonly target: MouseTarget; readonly closeTarget: MouseTarget } {
 		const close = (): void => this.run(this.closeEditor(tab)),
 			closeWithMiddle = ({ button }: MouseEvent): void => {
 				if (button === 'middle') {
 					close();
 				}
 			};
+		const press = (event: MouseEvent): void => {
+			closeWithMiddle(event);
+			if (event.button === 'left') {
+				this.activate(tab, true);
+			}
+		};
 		return {
-			target: {
-				press: event => {
-					closeWithMiddle(event);
-					if (event.button === 'left') {
-						this.activate(tab, true);
-					}
-				},
-			},
-			closeTarget: { press: closeWithMiddle, click: close },
+			target: new TabMouse(index, { press }, newIndex => this.moveTab(tab, newIndex)),
+			closeTarget: new TabPlace(index, { press: closeWithMiddle, click: close }),
 		};
 	}
 
-	/** Jak w VS Code: kliknięcie otwiera plik, a fokus zostaje na liście; podwójne przenosi go do edytora. */
+	/**
+	 * Jak w VS Code: kliknięcie otwiera plik, a fokus zostaje na liście; podwójne przenosi go do edytora. Przeciągnięcie
+	 * przenosi pozycję do innego katalogu.
+	 */
 	private explorerTarget(explorer: Explorer, item: ExplorerItem): MouseTarget {
-		return {
+		return new ExplorerItemMouse(item, {
 			press: ({ button }) => {
 				this.fileOperations.cancelEdit();
 				explorer.focus(item);
@@ -1505,7 +1536,18 @@ export class Workbench extends Disposable {
 				}
 			},
 			click: ({ clicks }) => this.run(this.openFocused(clicks > 1)),
-		};
+			expand: folder => this.run(explorer.expand(folder)),
+			scrollAtEdge: hovered => explorer.scrollAtEdge(hovered),
+			drop: (dragged, folder) => this.run(this.fileOperations.drop(dragged, folder)),
+		});
+	}
+	private get draggedItem(): ExplorerItemMouse | undefined {
+		const { pressedTarget } = this.mouse;
+		return pressedTarget instanceof ExplorerItemMouse ? pressedTarget : undefined;
+	}
+	private get draggedTab(): TabMouse | undefined {
+		const { pressedTarget } = this.mouse;
+		return pressedTarget instanceof TabMouse ? pressedTarget : undefined;
 	}
 	//#endregion
 
@@ -1552,13 +1594,7 @@ export class Workbench extends Disposable {
 		if (!editorAreaRows) {
 			// Powiększony panel zajmuje miejsce edytora.
 		} else if (this.activeTab) {
-			const tabs = this.tabs.map(tab => ({
-				name: tab.name,
-				isActive: tab === this.activeTab,
-				isDirty: tab.isDirty,
-				...this.tabTargets(tab),
-			}));
-			screen.put(editorX, TITLE_BAR_ROWS, views.tabs(theme, editorWidth, tabs));
+			screen.put(editorX, TITLE_BAR_ROWS, this.renderTabs(editorWidth));
 			const view = this.renderTab(this.activeTab, editorWidth, editorAreaRows - TAB_ROWS),
 				y = TITLE_BAR_ROWS + TAB_ROWS;
 			put(editorX, y, view.rows);
@@ -1589,7 +1625,7 @@ export class Workbench extends Disposable {
 			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: panelY + view.cursor.y };
 		}
 		const statusY = TITLE_BAR_ROWS + this.bodyRows;
-		screen.put(0, statusY, views.statusBar(theme, columns, this.statusMessage, this.statusItems()));
+		screen.put(0, statusY, views.statusBar(theme, columns, this.dragMessage ?? this.statusMessage, this.statusItems()));
 
 		if (this.notifications[0]) {
 			const { severity, message } = this.notifications[0],
@@ -1659,6 +1695,27 @@ export class Workbench extends Disposable {
 		return [this.activeTab?.name, this.explorer?.root.name, APPLICATION_NAME].filter(Boolean).join(' - ');
 	}
 
+	/** Terminal nie pokaże nazwy przy wskaźniku, a podświetlenie bywa słabo widoczne, więc skutek opisuje pasek stanu. */
+	private get dragMessage(): string | undefined {
+		const { item, dropFolder } = this.draggedItem ?? {};
+		return item && dropFolder && `Move '${item.name}' into '${dropFolder.name}'`;
+	}
+
+	private renderTabs(width: number): Row {
+		const { index, dropIndex } = this.draggedTab ?? {};
+		return views.tabs(this.theme, width, {
+			items: this.tabs.map((tab, i) => ({
+				name: tab.name,
+				isActive: tab === this.activeTab,
+				isDirty: tab.isDirty,
+				...this.tabTargets(tab, i),
+			})),
+			endTarget: new TabPlace(this.tabs.length - 1, { press: () => this.setFocus('editor') }),
+			// W prawo karta staje za tą, której miejsce zajmuje, a w lewo przed nią.
+			dropBefore: index === undefined || dropIndex === undefined ? undefined : dropIndex + (dropIndex > index ? 1 : 0),
+		});
+	}
+
 	private renderTab(tab: Tab, width: number, rows: number): RenderedView {
 		if (!isDocument(tab)) {
 			return tab.render(width, rows, this.hasEditorFocus);
@@ -1687,6 +1744,8 @@ export class Workbench extends Disposable {
 			items,
 			focusedItem: focused,
 			activePath: this.active?.uri.path,
+			cutItem: this.fileOperations.cutItem,
+			dropFolder: this.draggedItem?.dropFolder,
 			hasFocus: this.hasSideBarFocus,
 			scrollTop: explorer.viewport.update(items.indexOf((edit?.item ?? focused)!), explorer.pageSize, items.length),
 			target: item => this.explorerTarget(explorer, item ?? explorer.root),

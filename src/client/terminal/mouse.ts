@@ -37,10 +37,10 @@ export interface MouseTarget {
 	/** Lewy przycisk naciśnięty i puszczony w tym samym miejscu. */
 	click?(event: MouseEvent): void;
 	/**
-	 * Ruch z wciśniętym przyciskiem, także poza miejscem, w którym się zaczął. Zwraca `true`, gdy wskaźnik jest za krawędzią
-	 * i widok ma się dalej przewijać, choć terminal nie przyśle już żadnego zdarzenia.
+	 * Ruch z wciśniętym przyciskiem, także poza miejscem, w którym się zaczął. `over` to miejsce pod wskaźnikiem. Zwraca
+	 * `true`, gdy ruch ma się powtarzać, choć terminal nie przyśle już żadnego zdarzenia, np. żeby widok dalej się przewijał.
 	 */
-	drag?(event: MouseEvent): boolean;
+	drag?(event: MouseEvent, over: MouseTarget | undefined): boolean;
 	release?(event: MouseEvent): void;
 }
 export interface MouseHit {
@@ -115,7 +115,7 @@ export class ClickCounter {
 	}
 }
 
-/** Co tyle powtarza się przeciąganie poza krawędź widoku. */
+/** Co tyle powtarza się przeciąganie, np. poza krawędź widoku. */
 const DRAG_REPEAT_MS = 50;
 const MIN_DRAG_LINES_PER_SECOND = 30;
 
@@ -134,7 +134,16 @@ export class MouseDispatcher {
 	private pressed: (MouseHit & { readonly button: MouseButton }) | undefined;
 	private repeatTimer: NodeJS.Timeout | undefined;
 
-	constructor(private readonly find: (point: Point) => MouseHit | undefined) {}
+	constructor(
+		private readonly find: (point: Point) => MouseHit | undefined,
+		/** Powtórzony ruch mógł zmienić widok, a nie towarzyszy mu żadne zdarzenie. */
+		private readonly didRepeatDrag: () => void,
+	) {}
+
+	/** Miejsce, w którym naciśnięto przycisk i jeszcze go nie puszczono. */
+	get pressedTarget(): MouseTarget | undefined {
+		return this.pressed?.target;
+	}
 
 	handle(event: MouseEvent): void {
 		clearTimeout(this.repeatTimer);
@@ -148,11 +157,11 @@ export class MouseDispatcher {
 		if (pressed?.button !== event.button) {
 			return;
 		}
-		const local = relativeTo(pressed.origin, event);
 		if (event.action === 'drag') {
-			this.drag(pressed.target, local);
+			this.drag(pressed, event);
 			return;
 		}
+		const local = relativeTo(pressed.origin, event);
 		this.pressed = undefined;
 		pressed.target.release?.(local);
 		if (event.button === 'left' && isSamePoint(this.find(event)?.origin, pressed.origin)) {
@@ -167,9 +176,12 @@ export class MouseDispatcher {
 		this.pressed = undefined;
 	}
 
-	private drag(target: MouseTarget, event: MouseEvent): void {
-		if (target.drag?.(event)) {
-			this.repeatTimer = setTimeout(() => this.drag(target, event), DRAG_REPEAT_MS);
+	private drag(pressed: MouseHit, event: MouseEvent): void {
+		if (pressed.target.drag?.(relativeTo(pressed.origin, event), this.find(event)?.target)) {
+			this.repeatTimer = setTimeout(() => {
+				this.drag(pressed, event);
+				this.didRepeatDrag();
+			}, DRAG_REPEAT_MS);
 		}
 	}
 }

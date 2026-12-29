@@ -101,6 +101,25 @@ export class Explorer extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
+	/**
+	 * Odsłania następny wiersz, gdy przeciągana pozycja jest nad skrajnym widocznym. Zwraca `false`, gdy nie ma czego
+	 * odsłonić.
+	 */
+	scrollAtEdge(item: ExplorerItem): boolean {
+		const { items } = this,
+			index = items.indexOf(item),
+			first = this.viewport.firstVisible,
+			last = Math.min(items.length, first + this.pageSize) - 1;
+		if (index === first && first > 0) {
+			this.scroll(-1);
+		} else if (index === last && last < items.length - 1) {
+			this.scroll(1);
+		} else {
+			return false;
+		}
+		return true;
+	}
+
 	move(delta: number): void {
 		const items = this.items,
 			index = items.indexOf(this.focused!);
@@ -241,7 +260,8 @@ const folderPrefix = ({ path }: URI): string => path.replace(/\/?$/, '/');
 /** Adres pliku, który leży w katalogu, na dowolnym poziomie. */
 export const isInFolder = (uri: URI, folder: URI): boolean => uri.scheme === folder.scheme && uri.path.startsWith(folderPrefix(folder));
 
-function isWithin(item: ExplorerItem | undefined, ancestor: ExplorerItem): boolean {
+/** Ta sama pozycja albo leżąca w niej na dowolnym poziomie. */
+export function isWithin(item: ExplorerItem | undefined, ancestor: ExplorerItem): boolean {
 	for (let current = item; current; current = current.parent) {
 		if (current === ancestor) {
 			return true;
@@ -249,6 +269,9 @@ function isWithin(item: ExplorerItem | undefined, ancestor: ExplorerItem): boole
 	}
 	return false;
 }
+
+/** Katalog, którego dotyczy pozycja: on sam, a przy pliku ten, w którym leży. */
+export const folderOf = (item: ExplorerItem): ExplorerItem => (item.isDirectory ? item : item.parent!);
 
 /** Nowa pozycja stoi pierwsza wśród swoich: katalog na początku, plik za katalogami. */
 function withPlaceholder(children: readonly ExplorerItem[], added: ExplorerItem): ExplorerItem[] {

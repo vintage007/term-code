@@ -15,6 +15,11 @@ export class ListViewport {
 	private top = 0;
 	private isFollowing = true;
 
+	/** Pierwszy wiersz widoczny w ostatniej klatce. */
+	get firstVisible(): number {
+		return this.top;
+	}
+
 	/** Kółko myszy przewija listę także tak, że wybranej pozycji nie widać. */
 	scroll(lines: number): void {
 		this.top += lines;

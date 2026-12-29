@@ -87,7 +87,7 @@ describe('miejsca na ekranie', () => {
 });
 
 describe('kierowanie zdarzeń myszy', () => {
-	let log: string[], hits: (point: Point) => MouseHit | undefined, dispatcher: MouseDispatcher;
+	let log: string[], hits: (point: Point) => MouseHit | undefined, dispatcher: MouseDispatcher, repeats: number;
 	const target = (name: string, isOutside = false): MouseTarget => ({
 		press: ({ x, y, button }) => log.push(`${name} press ${button} ${x},${y}`),
 		click: () => log.push(`${name} click`),
@@ -103,7 +103,11 @@ describe('kierowanie zdarzeń myszy', () => {
 		const left = { target: target('a'), origin: { x: 1, y: 1 } },
 			right = { target: target('b'), origin: { x: 5, y: 1 } };
 		hits = ({ x }) => (x < 5 ? left : x < 9 ? right : undefined);
-		dispatcher = new MouseDispatcher(point => hits(point));
+		repeats = 0;
+		dispatcher = new MouseDispatcher(
+			point => hits(point),
+			() => repeats++,
+		);
 	});
 
 	it('kliknięcie to naciśnięcie i puszczenie w tym samym miejscu', () => {
@@ -124,6 +128,21 @@ describe('kierowanie zdarzeń myszy', () => {
 		dispatcher.handle(event('drag', 7, 0));
 		dispatcher.handle(event('release', 7, 0));
 		assert.deepEqual(log.slice(1), ['a drag 6,-1', 'a release'], 'bez kliknięcia');
+	});
+
+	it('podczas przeciągania podaje miejsce pod wskaźnikiem', () => {
+		const over: (MouseTarget | undefined)[] = [],
+			source: MouseTarget = { drag: (_, place) => (over.push(place), false) },
+			other = target('b');
+		hits = ({ x }) => (x < 9 ? { target: x < 5 ? source : other, origin: { x: 0, y: 0 } } : undefined);
+		dispatcher.handle(event('press', 0, 0));
+		assert.equal(dispatcher.pressedTarget, source);
+		for (const x of [1, 5, 9]) {
+			dispatcher.handle(event('drag', x, 0));
+		}
+		assert.deepEqual(over, [source, other, undefined]);
+		dispatcher.handle(event('release', 9, 0));
+		assert.equal(dispatcher.pressedTarget, undefined);
 	});
 
 	it('prawy przycisk nie klika, a puszczenie innego przycisku niczego nie kończy', () => {
@@ -149,6 +168,7 @@ describe('kierowanie zdarzeń myszy', () => {
 			mock.timers.tick(50);
 			mock.timers.tick(50);
 			assert.deepEqual(log.slice(1), Array(3).fill('a drag 0,5'));
+			assert.equal(repeats, 2, 'każde powtórzenie odświeża ekran');
 			dispatcher.handle(event('release', 0, 5));
 			mock.timers.tick(500);
 			assert.equal(log.filter(line => line.includes('drag')).length, 3);

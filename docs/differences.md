@@ -17,6 +17,7 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+C` w terminalu z zaznaczonym tekstem | na Linuksie przerywa program, na Windows kopiuje | kopiuje i usuwa zaznaczenie; następny przerywa program | klasyczny terminal nie odróżnia `Ctrl+Shift+C` od `Ctrl+C` |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
+| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | brak | przesuwają kartę | skrót z VS Code, `Ctrl+Shift+PageUp` i `Ctrl+Shift+PageDown`, też działa, ale wymaga brakujących klawiszy, a część terminali go przejmuje |
 | `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
 | `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
 | `Backspace` w eksploratorze | brak | usuwa plik, po potwierdzeniu | klawiatura Apple nie ma osobnego Delete |
@@ -48,7 +49,16 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Menu | tylko „File”, z dodanymi „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
 | Menu pod prawym przyciskiem | w eksploratorze, edytorze i terminalu, z pozycjami, które program już obsługuje | pozostałe miejsca jeszcze niezrobione |
 | Mysz: wskazywanie bez klikania | nic nie podświetla i nie pokazuje dymków | każdy ruch myszy obciążałby łącze SSH |
-| Mysz: przeciąganie | tylko zaznacza tekst; nie przenosi tekstu, plików ani kart i nie zmienia rozmiaru paneli | jeszcze niezrobione |
+| Mysz: przeciąganie | zaznacza tekst oraz przenosi pliki w eksploratorze i karty na pasku; nie przenosi tekstu, nie otwiera plików upuszczonych na edytor i nie zmienia rozmiaru paneli | jeszcze niezrobione |
+| Przeciąganie pliku | dokąd trafi, mówi też pasek stanu | terminal nie pokaże nazwy przy wskaźniku, a przy małej liczbie kolorów podświetlenie słabo widać |
+| Pytanie po upuszczeniu pliku | zawsze, bez „Do not ask me again” | nie ma jeszcze ustawień, w których program zapamiętałby odpowiedź |
+| Przeciąganie karty | karta zajmuje miejsce tej, na którą ją upuszczono | VS Code patrzy, na którą połowę karty; w terminalu karta ma tylko kilka znaków |
+| Kopiowanie i przenoszenie plików | jedna pozycja naraz, bez cofania; wklejony plik się nie otwiera | zaznaczania wielu pozycji i cofania jeszcze nie ma; bez kart podglądu każdy wklejony plik zostawiałby otwartą kartę |
+| Wklejenie wyciętego pliku, gdy nazwa jest zajęta | pyta, czy zastąpić albo połączyć katalogi, tak samo jak po przeciągnięciu | VS Code pokazuje wtedy tylko błąd |
+| Kopiowanie plików przeciąganiem z `Ctrl` | brak; `Ctrl+C` i `Ctrl+V` działają | w iTerm2 `Ctrl` z kliknięciem to prawy przycisk |
+| Kopia pliku lub katalogu | pojawia się dopiero w całości; katalogu z potokiem lub gniazdem nie kopiuje | VS Code po błędzie zostawia niepełną kopię, a na potoku zawiesiłby serwer |
+| Kopia programu z bitem `setuid` lub `setgid` | traci ten bit | kopia należy do Ciebie, więc inni uruchamialiby ją z Twoimi uprawnieniami |
+| Przenoszenie na inny dysk | kopiuje dowiązania jako dowiązania, a źródło usuwa w miejscu | VS Code kopiuje to, na co wskazują, gubi zerwane, a źródło przenosi do wspólnego `/tmp` |
 | Mysz: kliknięcie pliku w eksploratorze | otwiera go na stałej karcie | nie ma jeszcze kart podglądu, które VS Code zastępuje następnym plikiem |
 | Mysz: kliknięcie znaku w edytorze | kursor staje przed tym znakiem | terminal podaje komórkę, a nie jej połowę |
 | „Open Recent”, praca z kilkoma katalogami naraz i „Auto Save” w menu | brak | jeszcze niezrobione |
@@ -57,7 +67,7 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Usuwanie plików | na stałe, bez kosza i cofania, zawsze po pytaniu | serwer nie ma kosza; tak samo robi VS Code przy pracy zdalnej |
 | Usuwanie katalogu | od razu, w miejscu | VS Code przenosi go do `/tmp` i kasuje w tle: na wspólnym serwerze treść byłaby tam widoczna, a po zakończeniu programu zostałaby na dysku |
 | Zmiana katalogu | terminale działają dalej, a nowe startują w nowym katalogu | zamknięcie przerwałoby uruchomione w nich programy |
-| Zmiana nazwy otwartego pliku | zachowuje niezapisane zmiany, ale czyści historię cofania | VS Code łączy tę historię z położeniem pliku |
+| Zmiana nazwy lub przeniesienie otwartego pliku | zachowuje niezapisane zmiany, ale czyści historię cofania | VS Code łączy tę historię z położeniem pliku |
 | Wpisywanie nazwy w eksploratorze | przejście w inne miejsce rezygnuje ze zmiany | VS Code zatwierdza wtedy nazwę, a skrótem klawiszowym łatwo wyjść z pola przypadkiem |
 | `↑` z pierwszej pozycji eksploratora | zaznacza cały katalog, tak jak kliknięcie pustego miejsca | w VS Code działa tylko kliknięcie |
 | Karta pliku bez nazwy | zawsze „Untitled-1” | VS Code pokazuje na niej początek treści; jeszcze niezrobione |
