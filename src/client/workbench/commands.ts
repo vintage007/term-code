@@ -18,7 +18,7 @@ import {
 import { QuickPickFocus } from '../../upstream/quickInput.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
 import { registerContextMenus } from '../menu/contextMenus.js';
-import { registerFileMenu } from '../menu/fileMenu.js';
+import { MenuContext, registerFileMenu } from '../menu/fileMenu.js';
 import type { Workbench } from './workbench.js';
 
 export const COMMAND_PALETTE_PREFIX = '>';
@@ -29,6 +29,7 @@ const inExplorer = ContextKeyExpr.has('filesExplorerFocus'),
 	inTerminalSelection = ContextKeyExpr.and(inTerminal, ContextKeyExpr.has('terminalTextSelected')),
 	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
 	inTextInput = EditorContextKeys.textInputFocus,
+	hasNotification = ContextKeyExpr.has('notificationToastsVisible'),
 	inQuickInput = ContextKeyExpr.has('inQuickOpen'),
 	inFilePicker = ContextKeyExpr.and(inQuickInput, ContextKeyExpr.has('inFilesPicker'));
 const digit = (index: number): number => KeyMod.Alt | (KeyCode.Digit0 + index);
@@ -91,6 +92,16 @@ const COMMANDS: readonly Definition[] = [
 		[KeyCode.Delete, KeyCode.Backspace, KeyMod.Shift | KeyCode.Delete],
 		inExplorer,
 	],
+	['filesExplorer.cut', undefined, w => w.fileOperations.cut(), [KeyMod.CtrlCmd | KeyCode.KeyX], inExplorer],
+	['filesExplorer.copy', undefined, w => w.fileOperations.copy(), [KeyMod.CtrlCmd | KeyCode.KeyC], inExplorer],
+	['filesExplorer.paste', undefined, w => w.fileOperations.paste(), [KeyMod.CtrlCmd | KeyCode.KeyV], inExplorer],
+	[
+		'filesExplorer.cancelCut',
+		undefined,
+		w => w.fileOperations.cancelCut(),
+		[KeyCode.Escape],
+		ContextKeyExpr.and(inExplorer, MenuContext.hasCutItem, hasNotification.negate()),
+	],
 	['workbench.action.files.save', 'File: Save', w => w.save(), [KeyMod.CtrlCmd | KeyCode.KeyS]],
 	['workbench.action.files.saveAll', 'File: Save All', w => w.saveAll(), [KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyS)]],
 	['workbench.action.files.revert', 'File: Revert File', w => w.revert()],
@@ -111,6 +122,19 @@ const COMMANDS: readonly Definition[] = [
 		'View: Open Previous Editor',
 		w => w.switchEditor(-1),
 		[KeyMod.CtrlCmd | KeyCode.PageUp, KeyMod.CtrlCmd | KeyCode.BracketLeft],
+	],
+	// Skrót z `Ctrl+K` jest pierwszy, bo działa w każdym terminalu, a listy pokazują pierwszy. Drugi jest z VS Code.
+	[
+		'workbench.action.moveEditorLeftInGroup',
+		'View: Move Editor Left',
+		w => w.moveEditor(-1),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.Shift | KeyCode.LeftArrow), KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.PageUp],
+	],
+	[
+		'workbench.action.moveEditorRightInGroup',
+		'View: Move Editor Right',
+		w => w.moveEditor(1),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.Shift | KeyCode.RightArrow), KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.PageDown],
 	],
 	...Array.from({ length: 9 }, (_, i): Definition => [
 		`workbench.action.openEditorAtIndex${i + 1}`,
@@ -135,7 +159,7 @@ const COMMANDS: readonly Definition[] = [
 	['workbench.action.togglePanel', 'View: Toggle Panel Visibility', w => w.togglePanel()],
 	['workbench.action.toggleMaximizedPanel', 'View: Toggle Maximized Panel', w => w.toggleMaximizedPanel()],
 	['workbench.action.quit', undefined, w => w.quit(), [KeyMod.CtrlCmd | KeyCode.KeyQ]],
-	['notifications.hideToasts', undefined, w => w.hideNotification(), [KeyCode.Escape], ContextKeyExpr.has('notificationToastsVisible')],
+	['notifications.hideToasts', undefined, w => w.hideNotification(), [KeyCode.Escape], hasNotification],
 
 	// `F1` jest pierwszy, bo `Ctrl+Shift+P` dociera tylko z terminali z rozszerzonymi klawiszami, a listy pokazują pierwszy skrót.
 	[

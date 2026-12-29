@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, eksplorator z tworzeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: menu File, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -30,6 +30,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+O` | otwórz katalog, repozytorium albo plik |
 | `Ctrl+N`, `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik bez nazwy, nowy plik w katalogu, nowy katalog |
 | `F2`, `Delete` w eksploratorze | zmień nazwę, usuń na stałe po potwierdzeniu |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` w eksploratorze | skopiuj, wytnij, wklej do zaznaczonego katalogu |
 | `Ctrl+P` | otwórz plik po nazwie; `nazwa:12` przechodzi do wiersza |
 | `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
 | `Ctrl+Shift+F`, `Ctrl+Shift+H` | szukaj, zamień w projekcie; bez rozszerzonych klawiszy: `F1` i „Find in Files” |
@@ -38,6 +39,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
 | `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
+| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | przesuń kartę w lewo, w prawo |
 | `Ctrl+K Ctrl+S` | skróty klawiszowe: zmień, dodaj kolejny do tego samego polecenia, przywróć domyślny |
 | `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
 | `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
@@ -49,7 +51,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 W edytorze działają polecenia VS Code dotyczące kursora, słów, wierszy, wcięć i komentarzy.
 
-Mysz działa jak w VS Code: klikanie, zaznaczanie, kółko i menu pod prawym przyciskiem, także w terminalu. Szczegóły: [docs/keymap.md](docs/keymap.md#mysz), a osobno [jak zaznaczyć i skopiować tekst](docs/keymap.md#jak-zaznaczyć-i-skopiować-tekst). To samo da się zrobić z klawiatury; wyjątkiem jest fragment tekstu w terminalu, bo tam klawiatura zaznacza tylko całość („Terminal: Select All”).
+Mysz działa jak w VS Code: klikanie, zaznaczanie, przeciąganie plików i kart, kółko i menu pod prawym przyciskiem, także w terminalu. Szczegóły: [docs/keymap.md](docs/keymap.md#mysz), a osobno [jak zaznaczyć i skopiować tekst](docs/keymap.md#jak-zaznaczyć-i-skopiować-tekst) i [jak przenieść plik, katalog lub kartę](docs/keymap.md#jak-przenieść-plik-katalog-lub-kartę). To samo da się zrobić z klawiatury; wyjątkiem jest fragment tekstu w terminalu, bo tam klawiatura zaznacza tylko całość („Terminal: Select All”).
 
 ## Budowa
 
@@ -74,6 +76,7 @@ Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. 
 - Treść plików trafia na ekran tylko po zamianie znaków sterujących na widoczne. Komunikaty bibliotek są wyciszone, dopóki program zajmuje ekran.
 - Program nie zbiera telemetrii i nie łączy się z siecią.
 - Usuwanie jest trwałe, bo serwer nie ma kosza, i zawsze wymaga potwierdzenia. Pliki znikają od razu, bez kopii w `/tmp`, a z dowiązania znika tylko ono.
+- Kopiowanie niczego nie zastępuje, a kopia pojawia się dopiero w całości i bez bitów `setuid` i `setgid`. Przeniesienie nie zastępuje niczego bez pytania. Na inny dysk trafia najpierw pełna kopia, a dopiero potem znika źródło, także bez śladu w `/tmp`.
 - Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
 - Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
 - Własne skróty (`User/keybindings.json`), dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Program nie czyta ustawień zainstalowanego VS Code. Inny katalog ustawia `TERM_CODE_DATA_DIR`.

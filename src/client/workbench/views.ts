@@ -5,11 +5,13 @@ import { cellWidth, ellipsize, sanitize, truncate } from '../terminal/text.js';
 import type { RenderedView } from '../editor/renderer.js';
 import type { Theme } from '../theme.js';
 import type { IMatch, IQuickPickItem } from '../../upstream/quickInput.js';
-import type { ExplorerItem } from './explorer.js';
+import { isWithin, type ExplorerItem } from './explorer.js';
 
 export const ACTIVITY_WIDTH = 4;
 const BORDER = '│',
 	ACTIVE_MARK = '▎',
+	/** Tu stanie przeciągana karta. Inny znak niż przy aktywnej, bo terminal może nie mieć kolorów. */
+	DROP_MARK = '┃',
 	DIRTY = '●',
 	CLOSE = '×',
 	EXPANDED = '⌄',
@@ -67,6 +69,10 @@ export interface SideBarState {
 	readonly hasFocus: boolean;
 	readonly scrollTop: number;
 	readonly edit: NameEditView | undefined;
+	/** Pozycja wycięta, czyli czekająca na wklejenie w innym katalogu. */
+	readonly cutItem: ExplorerItem | undefined;
+	/** Katalog, do którego trafi przeciągana pozycja. Podświetlony jest razem z zawartością. */
+	readonly dropFolder: ExplorerItem | undefined;
 	/** Co robi mysz na pozycji. Bez pozycji: na nagłówku i pod listą. */
 	readonly target: (item: ExplorerItem | undefined) => MouseTarget;
 }
@@ -81,14 +87,16 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 		foreground = theme.color('sideBar.foreground');
 	const line = (text: string, style: Partial<Span> = {}): Row =>
 		fit([{ text: ellipsize(sanitize(text), width), fg: foreground, bg: background, ...style }], width, style.bg ?? background);
-	const { edit } = state,
+	const { edit, dropFolder } = state,
+		isRootDrop = dropFolder !== undefined && !dropFolder.parent,
+		dropStyle = { bg: theme.color('list.dropBackground', 'sideBar.background'), selected: true },
 		folderTarget = state.target(undefined),
 		editY = edit ? state.items.indexOf(edit.item) - state.scrollTop : -1;
 	let cursor: RenderedView['cursor'];
 	const list = Array.from({ length: rows - SIDE_BAR_HEADER_ROWS }, (_, y): Row => {
 		const item = state.items[state.scrollTop + y];
 		if (!item) {
-			return withTarget(line(''), folderTarget);
+			return withTarget(line('', isRootDrop ? dropStyle : {}), folderTarget);
 		}
 		if (edit && y === editY) {
 			const prefix = truncate(itemPrefix(item), Math.max(0, width - MIN_NAME_WIDTH)),
@@ -99,8 +107,12 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 		const isFocused = state.hasFocus && item === state.focusedItem,
 			isActive = item.uri.path === state.activePath;
 		const color = isFocused ? 'list.focusBackground' : isActive ? 'list.inactiveSelectionBackground' : undefined;
-		const row = line(itemPrefix(item) + item.name, color ? { bg: theme.color(color, 'sideBar.background'), selected: true } : {});
-		return withTarget(row, state.target(item));
+		const style = color
+			? { bg: theme.color(color, 'sideBar.background'), selected: true }
+			: dropFolder && isWithin(item, dropFolder)
+				? dropStyle
+				: {};
+		return withTarget(line(itemPrefix(item) + item.name, { ...style, dim: item === state.cutItem }), state.target(item));
 	});
 	if (edit?.problem && editY >= 0) {
 		const note = nameProblem(theme, width, edit.problem),
@@ -120,7 +132,11 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 				line(` ${EXPANDED} ${state.title.toUpperCase()}`, {
 					fg: theme.color('sideBarSectionHeader.foreground'),
 					bold: true,
-					...(isRootFocused ? { bg: theme.color('list.focusBackground', 'sideBar.background'), selected: true } : {}),
+					...(isRootFocused
+						? { bg: theme.color('list.focusBackground', 'sideBar.background'), selected: true }
+						: isRootDrop
+							? dropStyle
+							: {}),
 				}),
 			].map(row => withTarget(row, folderTarget)),
 			...list,
@@ -148,8 +164,16 @@ export interface Tab {
 	readonly closeTarget: MouseTarget;
 }
 
+export interface TabStrip {
+	readonly items: readonly Tab[];
+	/** Puste miejsce za ostatnią kartą. */
+	readonly endTarget: MouseTarget;
+	/** Przed kartą o tym numerze stanie przeciągana, a za ostatnią, gdy numer jest równy liczbie kart. */
+	readonly dropBefore: number | undefined;
+}
+
 /** Karty. Jeśli wszystkie się nie mieszczą, aktywna zawsze jest widoczna. */
-export function tabs(theme: Theme, width: number, items: readonly Tab[]): Row {
+export function tabs(theme: Theme, width: number, { items, endTarget, dropBefore }: TabStrip): Row {
 	const strip = theme.color('editorGroupHeader.tabsBackground');
 	const names = items.map(tab => `${sanitize(tab.name)} `),
 		closeMark = (tab: Tab): string => `${tab.isDirty ? DIRTY : CLOSE} `;
@@ -158,26 +182,33 @@ export function tabs(theme: Theme, width: number, items: readonly Tab[]): Row {
 		items.findIndex(tab => tab.isActive),
 		width,
 	);
-	return fit(
-		items.slice(first).flatMap((tab, i): Row => {
-			const bg = theme.color(tab.isActive ? 'tab.activeBackground' : 'tab.inactiveBackground'),
-				style = {
-					fg: theme.color(tab.isActive ? 'tab.activeForeground' : 'tab.inactiveForeground'),
-					bg,
-					selected: tab.isActive,
-				};
-			return withTarget(
-				[
-					{ text: tab.isActive ? ACTIVE_MARK : ' ', fg: theme.color('tab.activeBorderTop'), bg },
-					{ ...style, text: names[first + i]! },
-					{ ...style, text: closeMark(tab), target: tab.closeTarget },
-				],
-				tab.target,
-			);
-		}),
+	const dropMark = (bg: string): Span => ({ text: DROP_MARK, fg: theme.color('tab.dragAndDropBorder'), bg });
+	const row = fit(
+		[
+			...items.slice(first).flatMap((tab, i): Row => {
+				const bg = theme.color(tab.isActive ? 'tab.activeBackground' : 'tab.inactiveBackground'),
+					style = {
+						fg: theme.color(tab.isActive ? 'tab.activeForeground' : 'tab.inactiveForeground'),
+						bg,
+						selected: tab.isActive,
+					};
+				return withTarget(
+					[
+						first + i === dropBefore
+							? dropMark(bg)
+							: { text: tab.isActive ? ACTIVE_MARK : ' ', fg: theme.color('tab.activeBorderTop'), bg },
+						{ ...style, text: names[first + i]! },
+						{ ...style, text: closeMark(tab), target: tab.closeTarget },
+					],
+					tab.target,
+				);
+			}),
+			...(dropBefore === items.length ? [dropMark(strip)] : []),
+		],
 		width,
 		strip,
 	);
+	return withTarget(row, endTarget);
 }
 
 /** Od tej karty zaczyna się pasek, żeby aktywna się na nim zmieściła. */
@@ -289,6 +320,7 @@ export function notification(theme: Theme, width: number, severity: Severity, me
 
 export interface DialogState {
 	readonly message: string;
+	/** Pusty, gdy samo pytanie wystarcza. */
 	readonly detail: string;
 	readonly buttons: readonly string[];
 	readonly focusedButton: number;
@@ -316,7 +348,7 @@ export function dialog(theme: Theme, width: number, { message, detail, buttons, 
 			},
 		];
 	});
-	return box(theme, width, bg, [[], ...text(message, true), [], ...text(detail, false), [], row, []]);
+	return box(theme, width, bg, [[], ...text(message, true), [], ...(detail ? [...text(detail, false), []] : []), row, []]);
 }
 
 export interface QuickPickRow {

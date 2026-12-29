@@ -25,11 +25,11 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 
 | Miejsce | Działanie |
 |---|---|
-| Eksplorator | kliknięcie otwiera plik albo rozwija katalog, podwójne przechodzi do edytora; puste miejsce zaznacza cały katalog |
+| Eksplorator | kliknięcie otwiera plik albo rozwija katalog, podwójne przechodzi do edytora; puste miejsce zaznacza cały katalog; przeciąganie [przenosi](#jak-przenieść-plik-katalog-lub-kartę) |
 | Edytor | kliknięcie ustawia kursor, podwójne zaznacza słowo, potrójne wiersz, poczwórne wszystko; przeciąganie zaznacza, a za krawędzią przewija |
 | Numer wiersza | zaznacza wiersz, przeciąganie kilka |
 | `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, dodaj kursor; o ile terminal je przekazuje |
-| Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka |
+| Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
 | Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny |
 | Listy, pola, przyciski, menu „File”, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka |
 | Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
@@ -63,6 +63,36 @@ Tak zaznaczasz w edytorze, w polach tekstowych i w terminalu na dole okna. `Cmd+
 - iTerm2: zezwól na dostęp do schowka w ustawieniach. Do tego czasu kopiuj przez `Option` i `Cmd+C`, jak wyżej.
 - `tmux`: dopisz do `~/.tmux.conf` wiersz `set -g set-clipboard on`.
 
+### Jak skopiować plik lub katalog
+
+1. W eksploratorze zaznacz plik albo katalog i naciśnij `Ctrl+C`.
+2. Przejdź na katalog docelowy i naciśnij `Ctrl+V`.
+
+- **Kopia obok pierwowzoru:** naciśnij `Ctrl+C`, a zaraz potem `Ctrl+V`. Powstanie np. `plan copy.md`, a następna to `plan copy 2.md`. Kopiowanie nigdy niczego nie zastępuje.
+- Wklejać można wiele razy, także po otwarciu innego katalogu przez `Ctrl+O`.
+- Kopiuje się to, co jest na dysku. Niezapisane zmiany (`●` na karcie) najpierw zapisz przez `Ctrl+S`.
+- Myszą: prawy przycisk (w iTerm2 z `Ctrl`) i „Copy”, a na katalogu docelowym „Paste”.
+
+### Jak przenieść plik, katalog lub kartę
+
+**Plik albo katalog myszą**, w eksploratorze:
+
+1. Naciśnij lewy przycisk na pliku i **nie puszczaj**.
+2. Przesuń wskaźnik na katalog docelowy. Podświetli się, a pasek stanu na dole napisze, co się stanie, np. `Move 'plan.md' into 'docs'`.
+3. Puść przycisk i potwierdź `Enter`.
+
+- Zwinięty katalog rozwinie się, gdy zatrzymasz nad nim wskaźnik na pół sekundy. Przy górnej i dolnej krawędzi lista sama się przewija.
+- Żeby przenieść do głównego katalogu, upuść na jego nazwę albo na puste miejsce pod listą.
+- `Escape` przed puszczeniem przycisku rezygnuje.
+
+**To samo z klawiatury:** zaznacz plik, naciśnij `Ctrl+X`, przejdź na katalog docelowy i naciśnij `Ctrl+V`. Wycięty plik jest przyciemniony, a na dysku nic się nie zmienia aż do wklejenia. `Escape` rezygnuje. Główny katalog zaznaczysz strzałką `↑` z pierwszej pozycji.
+
+**Gdy w katalogu docelowym jest już taka nazwa**, program zapyta. `Replace` usuwa na stałe to, co tam było. Przy dwóch katalogach `Merge` łączy ich zawartość i zastępuje tylko pliki o tych samych nazwach.
+
+Otwarte pliki zostają na swoich kartach razem z niezapisanymi zmianami. Przeniesienia nie da się cofnąć przez `Ctrl+Z`; przenieś plik z powrotem.
+
+**Karta:** przeciągnij ją na miejsce innej karty; `┃` pokazuje, gdzie stanie. Z klawiatury `Ctrl+K Shift+←` i `Ctrl+K Shift+→` przesuwają aktywną kartę o jedno miejsce.
+
 ## Własne skróty
 
 `Ctrl+K Ctrl+S` albo `F1` i „Open Keyboard Shortcuts” otwiera listę wszystkich poleceń i skrótów. Zmiana działa od razu.
@@ -95,7 +125,7 @@ W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudz
 
 ## Menu File
 
-`F10` albo `Alt+F` otwiera menu, w którym jest wszystko, co dotyczy plików i katalogów, razem ze skrótami. Z terminala otworzysz je przez `F1` i „Focus Application Menu”, bo `F10` i `Alt+F` dostaje tam powłoka.
+`F10` albo `Alt+F` otwiera menu z działaniami na plikach i katalogach, razem ze skrótami. Z terminala otworzysz je przez `F1` i „Focus Application Menu”, bo `F10` i `Alt+F` dostaje tam powłoka.
 
 | Klawisz w menu | Działanie |
 |---|---|
@@ -115,6 +145,8 @@ Te skróty działają też bez otwierania menu:
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+Shift+S`\* | zapisz pod inną nazwą; bez rozszerzonych klawiszy: `F10`, `A` |
 | `F2` w eksploratorze | zmień nazwę; ścieżka, np. `docs/a.md`, przenosi plik |
+| `Ctrl+C`, `Ctrl+V` w eksploratorze | [skopiuj](#jak-skopiować-plik-lub-katalog) do zaznaczonego katalogu; tych skrótów nie ma w menu |
+| `Ctrl+X`, `Ctrl+V` w eksploratorze | wytnij i [przenieś](#jak-przenieść-plik-katalog-lub-kartę) do zaznaczonego katalogu |
 | `Delete`, `Backspace` w eksploratorze | usuń na stałe, po potwierdzeniu |
 | `Ctrl+W` | zamknij kartę |
 | `Ctrl+K F` | zamknij katalog |
@@ -159,6 +191,8 @@ W eksploratorze:
 | `→`, `←` | rozwiń katalog, zwiń go lub przejdź do nadrzędnego |
 | `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik, nowy katalog |
 | `F2` | zmień nazwę lub przenieś |
+| `Ctrl+C`, `Ctrl+V` | skopiuj do zaznaczonego katalogu; w tym samym powstaje `nazwa copy` |
+| `Ctrl+X`, `Ctrl+V` | wytnij, przenieś do zaznaczonego katalogu; `Escape` rezygnuje z wycięcia |
 | `Delete`, `Backspace` | usuń na stałe, po potwierdzeniu |
 | `Shift+Alt+F` | szukaj w wybranym katalogu |
 
@@ -192,6 +226,7 @@ Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejśc
 | `Ctrl+]`, `Ctrl+PageDown` | następna karta |
 | `Ctrl+[`\*, `Ctrl+PageUp` | poprzednia karta |
 | `Alt+1`…`Alt+9` | karta o tym numerze |
+| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | przesuń kartę w lewo, w prawo; także `Ctrl+Shift+PageUp`, `Ctrl+Shift+PageDown` |
 | `Ctrl+Q` | zakończ |
 
 ## Paleta poleceń i lista plików

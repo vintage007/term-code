@@ -1,14 +1,12 @@
 import { URI } from '../../upstream/editor.js';
-import type { IFileService } from '../../upstream/remote.js';
-import type { TextDocument } from '../editor/document.js';
 import type { EditorServices } from '../editor/services.js';
 import type { InputEvent } from '../terminal/input.js';
-import { createItem, type Explorer, type ExplorerItem } from '../workbench/explorer.js';
-import { cleanFileName } from './fileNames.js';
+import { createItem, folderOf, isInFolder, type Explorer, type ExplorerItem } from '../workbench/explorer.js';
+import { FileMover, isMoveConflict, type FileMoverHost } from './fileMover.js';
+import { cleanFileName, nextCopyName } from './fileNames.js';
 import { NameEdit } from './nameEdit.js';
 
-export interface FileOperationsHost {
-	readonly files: IFileService;
+export interface FileOperationsHost extends FileMoverHost {
 	/** Drzewo plików, o ile jest otwarty katalog. */
 	explorer(): Explorer | undefined;
 	hasExplorerFocus(): boolean;
@@ -16,13 +14,8 @@ export interface FileOperationsHost {
 	focusExplorer(): void;
 	/** Plik na aktywnej karcie. */
 	activeFile(): URI | undefined;
-	/** Otwarte pliki: podany albo leżące w podanym katalogu. */
-	documentsIn(resource: URI): readonly TextDocument[];
 	openFile(file: URI): Promise<unknown>;
 	openUntitled(): void;
-	/** Karty przeniesionych plików mają pokazywać nowe położenie, a usuniętych zniknąć. */
-	didMove(source: URI, target: URI): Promise<void>;
-	didDelete(resource: URI): void;
 	/** Klawisze naciśnięte przed końcem zmiany poczekają na jej wynik. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined>;
@@ -30,14 +23,44 @@ export interface FileOperationsHost {
 	reportError(message: string): void;
 }
 
-const DELETE = 'Delete';
+const DELETE = 'Delete',
+	MOVE = 'Move',
+	MERGE = 'Merge',
+	REPLACE = 'Replace',
+	CANCEL = 'Cancel';
+const IRREVERSIBLE = 'This action is irreversible!';
 
-/** Tworzenie, zmiana nazwy i usuwanie plików w drzewie. Odpowiada `fileActions.ts` z VS Code, który działa tylko w przeglądarce. */
+/** Jak przenieść pozycję: zwykle, a po pytaniu także zastępując to, co zajmuje jej miejsce, albo łącząc katalogi. */
+type MoveMode = 'move' | 'replace' | 'merge';
+/** Pozycja czekająca na wklejenie. */
+interface PasteSource {
+	readonly item: ExplorerItem;
+	/** Wklejenie ją przeniesie, zamiast skopiować. */
+	readonly isCut: boolean;
+}
+/** W docelowym katalogu jest już pozycja o tej nazwie. */
+interface MoveConflict {
+	/** Oba są katalogami. */
+	readonly canMerge: boolean;
+}
+
+const isSame = (a: ExplorerItem, b: ExplorerItem): boolean => a.uri.toString() === b.uri.toString();
+
+/**
+ * Tworzenie, kopiowanie, przenoszenie, zmiana nazwy i usuwanie plików w drzewie. Odpowiada `fileActions.ts` z VS Code,
+ * który działa tylko w przeglądarce.
+ */
 export class FileOperations {
+	private readonly mover: FileMover;
+	/** Zostaje po otwarciu innego katalogu, więc można wkleić plik z poprzedniego. */
+	private pasteSource: PasteSource | undefined;
+
 	constructor(
 		private readonly services: EditorServices,
 		private readonly host: FileOperationsHost,
-	) {}
+	) {
+		this.mover = new FileMover(host);
+	}
 
 	/** Pyta o nazwę w drzewie, w zaznaczonym katalogu albo obok zaznaczonego pliku. */
 	async create(isDirectory: boolean): Promise<void> {
@@ -63,7 +86,62 @@ export class FileOperations {
 			item = explorer && (await this.selectedItem(explorer));
 		if (explorer && this.canChange(item)) {
 			this.host.focusExplorer();
-			this.startEdit(explorer, item, false, name => this.move(explorer, item, name));
+			this.startEdit(explorer, item, false, name => this.applyRename(explorer, item, name));
+		}
+	}
+
+	/** Pozycja, którą przeniesie wklejenie. */
+	get cutItem(): ExplorerItem | undefined {
+		return this.pasteSource?.isCut ? this.pasteSource.item : undefined;
+	}
+	get canPaste(): boolean {
+		return this.pasteSource !== undefined;
+	}
+
+	/** Wybiera zaznaczoną pozycję do przeniesienia. Na dysku nic się nie zmienia aż do wklejenia. */
+	cut(): void {
+		this.selectForPaste(true);
+	}
+
+	copy(): void {
+		this.selectForPaste(false);
+	}
+
+	cancelCut(): void {
+		if (this.cutItem) {
+			this.pasteSource = undefined;
+		}
+	}
+
+	/** Przenosi wyciętą albo kopiuje skopiowaną pozycję do zaznaczonego katalogu lub do tego, w którym leży zaznaczony plik. */
+	async paste(): Promise<void> {
+		const explorer = this.host.explorer(),
+			source = this.pasteSource;
+		if (!explorer || !source) {
+			return;
+		}
+		const { item, isCut } = source,
+			selected = explorer.focused ?? explorer.root,
+			// Zaraz po skopiowaniu katalog jest nadal zaznaczony, a kopia ma stanąć obok niego.
+			folder = isSame(selected, item) ? (selected.parent ?? selected) : folderOf(selected);
+		if (isCut) {
+			this.pasteSource = undefined;
+		}
+		if (isSame(folder, item) || isInFolder(folder.uri, item.uri)) {
+			this.host.reportError('File to paste is an ancestor of the destination folder');
+		} else if (!isCut) {
+			await this.host.navigate(this.copyInto(explorer, item, folder));
+		} else if (!isSame(folder, item.parent!)) {
+			await this.moveInto(explorer, item, folder);
+		}
+	}
+
+	/** Przenosi pozycję przeciągniętą myszą. Zawsze pyta, bo łatwo puścić przycisk nad innym katalogiem. */
+	async drop(item: ExplorerItem, folder: ExplorerItem): Promise<void> {
+		const explorer = this.host.explorer(),
+			answer = await this.host.ask(`Are you sure you want to move '${item.name}' into '${folder.name}'?`, '', [MOVE, CANCEL]);
+		if (explorer && answer === MOVE) {
+			await this.moveInto(explorer, item, folder);
 		}
 	}
 
@@ -77,8 +155,8 @@ export class FileOperations {
 		const unsaved = this.host.documentsIn(item.uri).filter(document => document.isDirty).length;
 		const answer = await this.host.ask(
 			unsaved ? unsavedQuestion(item, unsaved) : deleteQuestion(item),
-			unsaved ? "Your changes will be lost if you don't save them." : 'This action is irreversible!',
-			[DELETE, 'Cancel'],
+			unsaved ? "Your changes will be lost if you don't save them." : IRREVERSIBLE,
+			[DELETE, CANCEL],
 		);
 		if (answer === DELETE) {
 			await this.host.navigate(this.deleteItem(explorer, item));
@@ -156,18 +234,89 @@ export class FileOperations {
 		}
 	}
 
-	private async move(explorer: Explorer, item: ExplorerItem, typed: string): Promise<void> {
-		const target = URI.joinPath(item.parent!.uri, cleanFileName(typed)),
-			{ isExpanded } = item;
+	private async applyRename(explorer: Explorer, item: ExplorerItem, typed: string): Promise<void> {
 		try {
-			// Trwający zapis utworzyłby plik pod starą nazwą.
-			await Promise.all(this.host.documentsIn(item.uri).map(document => document.whenSaved()));
-			await this.host.files.move(item.uri, target);
+			await this.move(explorer, item, URI.joinPath(item.parent!.uri, cleanFileName(typed)), 'move');
 		} catch (error) {
 			this.host.reportError(`Unable to rename '${item.name}': ${error.message}`);
-			return;
 		}
-		await this.host.didMove(item.uri, target);
+	}
+
+	private selectForPaste(isCut: boolean): void {
+		const item = this.host.explorer()?.focused;
+		if (item?.parent) {
+			this.pasteSource = { item, isCut };
+		}
+	}
+
+	/** Zajętą nazwę zmienia na `a copy.txt`, więc niczego nie zastępuje. */
+	private async copyInto(explorer: Explorer, { uri, name, isDirectory }: ExplorerItem, folder: ExplorerItem): Promise<void> {
+		const { files } = this.host;
+		this.host.showStatus(`Copying '${name}'...`);
+		try {
+			// Kopia ma zawierać cały trwający zapis.
+			await Promise.all(this.host.documentsIn(uri).map(document => document.whenSaved()));
+			let copyName = name;
+			while (await files.exists(URI.joinPath(folder.uri, copyName))) {
+				copyName = nextCopyName(copyName, isDirectory);
+			}
+			const target = URI.joinPath(folder.uri, copyName);
+			await files.copy(uri, target);
+			await explorer.reveal(target);
+		} catch (error) {
+			this.host.reportError(`Unable to copy '${name}': ${error.message}`);
+		}
+		this.host.showStatus('');
+	}
+
+	/** Przenosi do innego katalogu. Gdy nazwa jest w nim zajęta, pyta, co zrobić. */
+	private async moveInto(explorer: Explorer, item: ExplorerItem, folder: ExplorerItem): Promise<void> {
+		const target = URI.joinPath(folder.uri, item.name);
+		try {
+			const conflict = await this.host.navigate(this.moveOrFindConflict(explorer, item, target)),
+				mode = conflict && (await this.askAboutConflict(item, target, conflict));
+			if (mode) {
+				await this.host.navigate(this.move(explorer, item, target, mode));
+			}
+		} catch (error) {
+			this.host.reportError(`Unable to move '${item.name}': ${error.message}`);
+		}
+	}
+
+	/** Bez wyniku pozycja jest już przeniesiona. Inaczej jej nazwa jest zajęta. */
+	private async moveOrFindConflict(explorer: Explorer, item: ExplorerItem, target: URI): Promise<MoveConflict | undefined> {
+		try {
+			await this.move(explorer, item, target, 'move');
+			return undefined;
+		} catch (error) {
+			if (!isMoveConflict(error)) {
+				throw error;
+			}
+			return { canMerge: await this.mover.canMerge(item.uri, target) };
+		}
+	}
+
+	private async askAboutConflict({ name }: ExplorerItem, target: URI, { canMerge }: MoveConflict): Promise<MoveMode | undefined> {
+		const hasUnsaved = this.host.documentsIn(target).some(document => document.isDirty),
+			warning = hasUnsaved ? `${IRREVERSIBLE} Unsaved changes in replaced files will be lost.` : IRREVERSIBLE;
+		const answer = canMerge
+			? await this.host.ask(
+					`A folder with the name '${name}' already exists in the destination folder. Do you want to merge or replace it?`,
+					`Merging combines the contents of the folders and replaces files with the same name. ${warning}`,
+					[MERGE, REPLACE, CANCEL],
+				)
+			: await this.host.ask(
+					`A file or folder with the name '${name}' already exists in the destination folder. Do you want to replace it?`,
+					warning,
+					[REPLACE, CANCEL],
+				);
+		return answer === MERGE ? 'merge' : answer === REPLACE ? 'replace' : undefined;
+	}
+
+	/** Przenosi pozycję i pokazuje ją w nowym miejscu. */
+	private async move(explorer: Explorer, item: ExplorerItem, target: URI, mode: MoveMode): Promise<void> {
+		const { uri, isExpanded } = item;
+		await (mode === 'merge' ? this.mover.merge(uri, target) : this.mover.move(uri, target, { overwrite: mode === 'replace' }));
 		await explorer.load(item.parent!);
 		const moved = await explorer.reveal(target);
 		if (moved && isExpanded) {

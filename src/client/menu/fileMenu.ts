@@ -11,6 +11,10 @@ export const MenuContext = {
 	canRevert: ContextKeyExpr.has('activeEditorCanRevert'),
 	/** Zaznaczono pozycję w eksploratorze albo aktywny plik leży w otwartym katalogu. */
 	hasSelectedItem: ContextKeyExpr.has('explorerItemSelected'),
+	/** Wycięto pozycję eksploratora. Nazwa z VS Code. */
+	hasCutItem: ContextKeyExpr.has('explorerResourceCut'),
+	/** Wycięto albo skopiowano pozycję eksploratora. Nazwa z VS Code. */
+	canPasteFile: ContextKeyExpr.has('fileCopied'),
 } as const;
 
 /** `&&` stoi przed literą, która wybiera pozycję, jak w VS Code. */
