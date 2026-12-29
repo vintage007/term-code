@@ -30,7 +30,7 @@ types:
 	node scripts/typecheck.mjs
 
 test: build ## Testy jednostkowe, serwera i całego programu w emulowanym terminalu
-	node --test --test-force-exit 'out/test/**/*.test.mjs'
+	node --test --test-force-exit --import ./scripts/flush-test-output.mjs 'out/test/**/*.test.mjs'
 
 audit: ## Znane podatności w zależnościach
 	npm audit

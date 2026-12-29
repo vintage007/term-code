@@ -1,0 +1,19 @@
+# Polecenia są w Makefile; w CI tylko środowisko i kolejność.
+# Tu są ustawienia wspólne dla całego pipeline, a zadania w katalogu pipeline/.
+include:
+  - local: /pipeline/common.yml
+  - local: /pipeline/checks.yml
+  - local: /pipeline/security.yml
+
+workflow:
+  rules:
+    # Zmiany w samej dokumentacji niczego nie uruchamiają. Wzorzec wymienia tylko
+    # ją, więc nowy rodzaj pliku domyślnie przechodzi kontrole.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        regexp: '\A(?!(docs|\.claude)/|.*\.md\z)'
+
+stages: [check]
+
+default:
+  interruptible: true
