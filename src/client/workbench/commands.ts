@@ -78,7 +78,7 @@ const COMMANDS: readonly Definition[] = [
 	['workbench.action.focusFirstEditorGroup', 'View: Focus First Editor Group', w => w.focusEditor(), [KeyMod.CtrlCmd | KeyCode.Digit1]],
 	['workbench.action.focusNextPart', 'View: Focus Next Part', w => w.focusNextPart(1), [KeyCode.F6]],
 	['workbench.action.focusPreviousPart', 'View: Focus Previous Part', w => w.focusNextPart(-1), [KeyMod.Shift | KeyCode.F6]],
-	['workbench.action.togglePanel', 'View: Toggle Panel Visibility', w => w.togglePanel(), [KeyMod.CtrlCmd | KeyCode.KeyJ]],
+	['workbench.action.togglePanel', 'View: Toggle Panel Visibility', w => w.togglePanel()],
 	['workbench.action.toggleMaximizedPanel', 'View: Toggle Maximized Panel', w => w.toggleMaximizedPanel()],
 	['workbench.action.quit', undefined, w => w.quit(), [KeyMod.CtrlCmd | KeyCode.KeyQ]],
 	['notifications.hideToasts', undefined, w => w.hideNotification(), [KeyCode.Escape], ContextKeyExpr.has('notificationToastsVisible')],
@@ -102,7 +102,12 @@ const COMMANDS: readonly Definition[] = [
 	['editor.action.clipboardPasteAction', 'Paste', w => w.paste(), [KeyMod.CtrlCmd | KeyCode.KeyV], inTextInput],
 
 	// `Ctrl+J` działa w każdym terminalu, a klasyczny wysyła Ctrl z akcentem tak samo jak `Ctrl+Spacja`.
-	['workbench.action.terminal.toggleTerminal', 'View: Toggle Terminal', w => w.toggleTerminal(), [KeyMod.CtrlCmd | KeyCode.Backquote]],
+	[
+		'workbench.action.terminal.toggleTerminal',
+		'View: Toggle Terminal',
+		w => w.toggleTerminal(),
+		[KeyMod.CtrlCmd | KeyCode.KeyJ, KeyMod.CtrlCmd | KeyCode.Backquote],
+	],
 	[
 		'workbench.action.terminal.new',
 		'Terminal: Create New Terminal',
@@ -110,7 +115,13 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Backquote],
 	],
 	['workbench.action.terminal.focus', 'Terminal: Focus Terminal', w => w.showPanel()],
-	['workbench.action.terminal.kill', 'Terminal: Kill the Active Terminal Instance', w => w.panel.kill()],
+	[
+		'workbench.action.terminal.kill',
+		'Terminal: Kill the Active Terminal Instance',
+		w => w.panel.kill(),
+		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyW],
+		inTerminal,
+	],
 	[
 		'workbench.action.terminal.focusNext',
 		'Terminal: Focus Next Terminal Group',
@@ -298,10 +309,13 @@ const COMMANDS: readonly Definition[] = [
 	],
 ];
 
-/** Skróty stron dla klawiatur bez PageUp i PageDown. Zastępują zwijanie i rozwijanie kodu z VS Code. */
-const PAGE_KEYS = [
-	['cursorPageUp', KeyCode.BracketLeft],
-	['cursorPageDown', KeyCode.BracketRight],
+/** Nasze skróty poleceń edytora VS Code. Działają tylko w pliku, a nie w polach tekstowych. */
+const EDITOR_KEYS = [
+	// Strony dla klawiatur bez PageUp i PageDown, zamiast zwijania i rozwijania kodu.
+	['cursorPageUp', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.BracketLeft],
+	['cursorPageDown', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.BracketRight],
+	// W VS Code zaznacza następne wystąpienie. `Ctrl+Shift+K` do usuwania wiersza nie dociera z klasycznych terminali.
+	['editor.action.deleteLines', KeyMod.CtrlCmd | KeyCode.KeyD],
 ] as const;
 
 /** Te polecenia działają w terminalu, zamiast trafić do powłoki. Lista jest z VS Code; zakończenie programu obsługuje tam system. */
@@ -316,12 +330,19 @@ export function registerWorkbenchCommands(workbench: Workbench): void {
 		const [primary = 0, ...secondary] = keys;
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary, secondary });
 	}
-	for (const [id, key] of PAGE_KEYS) {
+	// W widoku wyszukiwania ten skrót pokazuje pola z wzorcami plików, jak w VS Code.
+	KeybindingsRegistry.registerKeybindingRule({
+		id: 'workbench.action.terminal.new',
+		weight: KeybindingWeight.WorkbenchContrib,
+		when: inSearchView.toNegated(),
+		primary: KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyJ,
+	});
+	for (const [id, primary] of EDITOR_KEYS) {
 		KeybindingsRegistry.registerKeybindingRule({
 			id,
 			weight: KeybindingWeight.WorkbenchContrib + 1,
 			when: EditorContextKeys.editorTextFocus,
-			primary: KeyMod.CtrlCmd | KeyMod.Shift | key,
+			primary,
 		});
 	}
 }

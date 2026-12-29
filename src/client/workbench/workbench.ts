@@ -405,7 +405,7 @@ export class Workbench extends Disposable {
 			this.showPanel();
 		}
 	}
-	/** Jak w VS Code: widoczny terminal bez fokusu najpierw go dostaje. */
+	/** Terminal bez fokusu najpierw go dostaje, więc ten sam skrót otwiera terminal, wraca do niego i go chowa. */
 	toggleTerminal(): void {
 		if (this.hasPanelFocus) {
 			this.hidePanel();
@@ -947,7 +947,7 @@ export class Workbench extends Disposable {
 					['Show All Commands', this.keybindings.label('workbench.action.showCommands')],
 					['Go to File', this.keybindings.label('workbench.action.quickOpen')],
 					['Find in Files', this.keybindings.label('workbench.action.findInFiles')],
-					['Toggle Terminal', this.keybindings.label('workbench.action.togglePanel')],
+					['Toggle Terminal', this.keybindings.label('workbench.action.terminal.toggleTerminal')],
 					['Show Explorer', this.keybindings.label('workbench.view.explorer')],
 					['Toggle Side Bar', this.keybindings.label('workbench.action.toggleSidebarVisibility')],
 					['Quit', this.keybindings.label('workbench.action.quit')],

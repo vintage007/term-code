@@ -27,7 +27,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+0`\*, `Ctrl+1`\* | przejdź do paska bocznego, do edytora |
 | `Ctrl+Shift+F`\* | pokaż wyszukiwanie w projekcie |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
-| `Ctrl+J` | pokaż lub ukryj panel z terminalem |
+| `Ctrl+J` | otwórz terminal lub przejdź do niego; z terminala: ukryj go |
 
 W eksploratorze:
 
@@ -43,18 +43,18 @@ W eksploratorze:
 
 | Skrót | Działanie |
 |---|---|
-| `Ctrl+J` | pokaż terminal albo ukryj; powłoka działa dalej |
-| ``Ctrl+` ``\* | to samo, ale widoczny terminal bez fokusu najpierw go dostaje |
-| ``Ctrl+Shift+` ``\* | nowy terminal; bez rozszerzonych klawiszy: `F1` i „Create New Terminal” |
+| `Ctrl+J`, ``Ctrl+` ``\* | otwórz terminal lub wróć do niego, np. po otwarciu pliku; z terminala: ukryj go, powłoka działa dalej |
+| `Ctrl+Shift+J`\*, ``Ctrl+Shift+` ``\* | kolejny terminal; bez rozszerzonych klawiszy: `F1` i „Create New Terminal” |
+| `Ctrl+Shift+W`\* | zakończ powłokę razem z działającym programem i zamknij jej kartę; po ostatniej znika panel. Bez rozszerzonych klawiszy: `exit` albo `F1` i „Kill the Active Terminal Instance” |
 | `Ctrl+]`, `Ctrl+[`\* | następny, poprzedni terminal |
 | `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* albo `Shift+PageUp`, `Shift+PageDown` | przewiń o stronę |
 | `Ctrl+Shift+↑`, `Ctrl+Shift+↓` | przewiń o wiersz |
 | `Shift+Home`, `Shift+End` | początek, koniec przewiniętej treści |
 | `Ctrl+Shift+V`\* | wklej tekst skopiowany w programie; tekst z komputera wkleja skrót terminala |
 
-Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, „Kill the Active Terminal Instance” kończy powłokę, „Terminal: Clear” czyści treść.
+Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, a „Terminal: Clear” czyści treść.
 
-Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+W`, `Ctrl+R` czy `Ctrl+B`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`.
+Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejścia), `Ctrl+W` (usuń słowo) czy `Ctrl+R`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`.
 
 ## Pliki i karty
 
@@ -62,7 +62,7 @@ Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+W`, `Ctrl+R` czy 
 |---|---|
 | `Ctrl+P`, `Ctrl+E` | otwórz plik po nazwie |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
-| `Ctrl+W` | zamknij kartę |
+| `Ctrl+W` | zamknij kartę pliku; nie działa z terminala |
 | `Ctrl+]`, `Ctrl+PageDown` | następna karta |
 | `Ctrl+[`\*, `Ctrl+PageUp` | poprzednia karta |
 | `Alt+1`…`Alt+9` | karta o tym numerze |
@@ -112,7 +112,7 @@ Na liście plików `nazwa:12` otwiera plik w wierszu 12, a `nazwa:12:5` także w
 | `Ctrl+Shift+H`\* | zamień |
 | `F4`, `Shift+F4` | otwórz następne, poprzednie trafienie |
 | `Tab`, `Shift+Tab` | przejdź między polami, przyciskami i wynikami |
-| `Ctrl+Shift+J`\* albo przycisk `…` | pokaż lub ukryj pola „files to include” i „files to exclude” |
+| `Ctrl+Shift+J`\* w tym widoku albo przycisk `…` | pokaż lub ukryj pola „files to include” i „files to exclude” |
 | `Escape` | przerwij długie szukanie; w polu „Replace” schowaj to pole |
 
 Bez rozszerzonych klawiszy wyszukiwanie otworzysz z palety: `F1` i „Find in Files” albo „Replace in Files”.
@@ -158,7 +158,7 @@ Skróty kursora, zaznaczania, usuwania i schowka działają też w polach teksto
 | `Ctrl+Backspace`\*, `Ctrl+Delete` | usuń słowo przed kursorem, za kursorem |
 | `Alt+↑`, `Alt+↓` | przesuń wiersz |
 | `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | powiel wiersz |
-| `Ctrl+Shift+K`\* | usuń wiersz |
+| `Ctrl+D`, `Ctrl+Shift+K`\* | usuń wiersz z kursorem albo wszystkie zaznaczone; `Ctrl+D` działa tylko w pliku, nie w polach tekstowych |
 | `Ctrl+Enter`\*, `Ctrl+Shift+Enter`\* | nowy wiersz poniżej, powyżej |
 | `Tab`, `Shift+Tab` | zwiększ, zmniejsz wcięcie zaznaczonych wierszy |
 | `Ctrl+/` | dodaj lub usuń komentarz wiersza |

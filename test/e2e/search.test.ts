@@ -23,6 +23,8 @@ const results = (app: App): string[] => {
 };
 /** Komunikat zawija się w wąskim pasku, więc szukamy go w złączonym tekście. */
 const says = (app: App, text: string) => (): boolean => sideBar(app).join('').replace(/\s+/g, ' ').includes(text);
+/** Lista wyników zmienia się razem z treścią edytora, a zapis trwa dłużej: do jego końca karta ma znak `●`. */
+const isSaved = (app: App, content: RegExp) => (): boolean => content.test(app.screen.join('\n')) && app.screen[0]!.includes('a.txt ×');
 const without = (app: App, text: string) => (): boolean => !app.screen.join('\n').includes(text);
 
 describe('wyszukiwanie w projekcie', { concurrency: 4 }, () => {
@@ -192,10 +194,10 @@ describe('zamiana w projekcie', { concurrency: 4 }, () => {
 			await app.press(KEY.replaceInFiles + 'kot' + KEY.down + 'lis' + KEY.up, ALL);
 			await app.press(KEY.down.repeat(3), () => results(app).length > 0);
 			await app.press(KEY.replaceResult, '4 results in 3 files');
-			await app.until(/1 {2}lis i kot/);
+			await app.until(isSaved(app, /1 {2}lis i kot/), 'zapisana zamiana trafienia');
 			assert.equal(read(file('a.txt')), 'lis i kot\nkotek\n');
 			await app.press(KEY.left + KEY.f1 + 'search replace' + KEY.enter, '2 results in 2 files', 'z palety, gdy wybrany jest plik');
-			await app.until(/2 {2}lisek/);
+			await app.until(isSaved(app, /2 {2}lisek/), 'zapisana zamiana w pliku');
 			assert.equal(read(file('a.txt')), 'lis i lis\nlisek\n');
 			await app.press(KEY.f6 + KEY.ctrl('p') + 'a.txt' + KEY.enter + KEY.ctrl('z'), /2 {2}kotek/);
 		}));

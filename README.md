@@ -36,7 +36,9 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
 | `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
 | `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
-| `Ctrl+B`, `Ctrl+J` | pokaż lub ukryj pasek boczny, panel z terminalem |
+| `Ctrl+B` | pokaż lub ukryj pasek boczny |
+| `Ctrl+J`, `Ctrl+Shift+J`, `Ctrl+Shift+W` | terminal: otwórz, wróć do niego lub ukryj; otwórz kolejny; zamknij |
+| `Ctrl+D` | usuń wiersz w pliku |
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | strona w górę, strona w dół |
 | `Enter`, `Spacja`, `←`, `→` w eksploratorze | otwórz, podejrzyj, zwiń, rozwiń |
 
