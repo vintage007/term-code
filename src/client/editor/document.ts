@@ -1,6 +1,6 @@
 import { MAX_FILE_BYTES } from '../../shared/limits.js';
-import { Disposable, Emitter, EndOfLinePreference, TextModel, type Range, type URI } from '../../upstream/editor.js';
-import { FileOperationError, FileOperationResult, VSBuffer, type IFileService } from '../../upstream/remote.js';
+import { Disposable, Emitter, EndOfLinePreference, PLAINTEXT_LANGUAGE_ID, TextModel, URI, type Range } from '../../upstream/editor.js';
+import { FileOperationError, FileOperationResult, Schemas, VSBuffer, type IFileService } from '../../upstream/remote.js';
 import { TerminalCodeEditor } from './codeEditor.js';
 import type { Languages } from './languages.js';
 import { MODEL_OPTIONS, type EditorServices } from './services.js';
@@ -8,8 +8,18 @@ import { MODEL_OPTIONS, type EditorServices } from './services.js';
 /** Plik na dysku jest nowszy niż wersja, którą otwarto. */
 export class SaveConflictError extends Error {}
 
+/** Wersja, której żadna treść nie ma: dokument zostaje zmieniony aż do zapisu. */
+const NEVER_SAVED = -1;
+
+/** Zapisana treść: wersja na dysku i to, czemu odpowiada w edytorze. */
+export interface WrittenCopy {
+	readonly version: DiskVersion;
+	readonly contentVersion: number;
+}
+
 /** Otwarty plik: treść, edytor i związek z wersją na dysku. */
 export class TextDocument extends Disposable {
+	readonly name: string;
 	readonly editor: TerminalCodeEditor;
 	private readonly didChangeState = this._register(new Emitter<void>());
 	readonly onDidChangeState = this.didChangeState.event;
@@ -18,13 +28,13 @@ export class TextDocument extends Disposable {
 
 	private constructor(
 		readonly uri: URI,
-		readonly name: string,
 		private readonly model: TextModel,
 		private version: DiskVersion | undefined,
 		private readonly files: IFileService,
-		services: EditorServices,
+		private readonly services: EditorServices,
 	) {
 		super();
+		this.name = nameOf(uri);
 		// Zwalnianie idzie w kolejności rejestracji: edytor musi odłączyć się od modelu, zanim model zniknie.
 		this.editor = this._register(new TerminalCodeEditor(model, services));
 		this._register(model);
@@ -34,14 +44,42 @@ export class TextDocument extends Disposable {
 
 	static async open(uri: URI, files: IFileService, services: EditorServices, languages: Languages): Promise<TextDocument> {
 		const { text, version } = await readTextFile(uri, files);
-		const language = services.languages.createByFilepathOrFirstLine(uri, /^.*/.exec(text)![0]);
+		const language = services.languages.createByFilepathOrFirstLine(uri, firstLine(text));
 		await languages.prepare(language.languageId);
 		const model = services.instantiation.createInstance(TextModel, text, language, MODEL_OPTIONS, uri);
-		return new TextDocument(uri, uri.path.slice(uri.path.lastIndexOf('/') + 1), model, version, files, services);
+		return new TextDocument(uri, model, version, files, services);
 	}
 
+	/** Nowy plik bez miejsca na dysku. Dostaje je przy pierwszym zapisie. */
+	static createUntitled(name: string, files: IFileService, services: EditorServices): TextDocument {
+		const uri = URI.from({ scheme: Schemas.untitled, path: name });
+		const model = services.instantiation.createInstance(TextModel, '', PLAINTEXT_LANGUAGE_ID, MODEL_OPTIONS, uri);
+		return new TextDocument(uri, model, undefined, files, services);
+	}
+
+	/**
+	 * Ten sam dokument pod innym adresem: po zmianie nazwy pliku albo po zapisie pod nową. Traci tylko historię cofania,
+	 * bo VS Code łączy ją z adresem. Bez `written` zachowuje niezapisane zmiany i wersję z dysku.
+	 */
+	async withUri(uri: URI, languages: Languages, written?: WrittenCopy): Promise<TextDocument> {
+		const language = this.services.languages.createByFilepathOrFirstLine(uri, firstLine(this.text));
+		await languages.prepare(language.languageId);
+		const model = this.services.instantiation.createInstance(TextModel, this.text, language, MODEL_OPTIONS, uri);
+		model.updateOptions(this.model.getOptions());
+		const document = new TextDocument(uri, model, written ? written.version : this.version, this.files, this.services);
+		if (written ? written.contentVersion !== this.model.getAlternativeVersionId() : this.isDirty) {
+			document.savedVersion = NEVER_SAVED;
+		}
+		document.editor.setSelections(this.editor.getSelections());
+		document.editor.revealPosition(this.editor.getPosition());
+		return document;
+	}
+
+	get isUntitled(): boolean {
+		return this.uri.scheme === Schemas.untitled;
+	}
 	get isDirty(): boolean {
-		return this.model.getAlternativeVersionId() !== this.savedVersion;
+		return this.isUntitled ? this.model.getValueLength() > 0 : this.model.getAlternativeVersionId() !== this.savedVersion;
 	}
 	/** Pełna treść razem ze znacznikiem BOM i oryginalnymi końcami linii. */
 	get text(): string {
@@ -53,6 +91,18 @@ export class TextDocument extends Disposable {
 		const save = this.saving.then(() => this.write(options.overwrite));
 		this.saving = save.catch(() => undefined);
 		return save;
+	}
+
+	/** Kończy się, gdy żaden zapis nie jest w toku. */
+	whenSaved(): Promise<void> {
+		return this.saving;
+	}
+
+	/** Zapisuje treść w innym pliku i zastępuje to, co w nim jest. */
+	async writeTo(target: URI): Promise<WrittenCopy> {
+		const contentVersion = this.model.getAlternativeVersionId(),
+			{ etag, mtime } = await this.files.writeFile(target, VSBuffer.fromString(this.text));
+		return { version: { etag, mtime }, contentVersion };
 	}
 
 	private async write(overwrite: boolean): Promise<void> {
@@ -115,6 +165,10 @@ export class TextDocument extends Disposable {
 		this.didChangeState.fire();
 	}
 }
+
+export const nameOf = ({ path }: URI): string => path.slice(path.lastIndexOf('/') + 1);
+
+const firstLine = (text: string): string => /^.*/.exec(text)![0];
 
 /** Fragment do zamiany. `expected` chroni przed zamianą w miejscu, które od wyszukania się zmieniło. */
 export interface Replacement {

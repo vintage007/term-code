@@ -9,6 +9,7 @@ import 'vs/editor/contrib/wordPartOperations/browser/wordPartOperations.js';
 
 export { CommonFindController, FindStartFocusAction, getSelectionSearchString } from 'vs/editor/contrib/find/browser/findController.js';
 export { MenuId, MenuRegistry } from 'vs/platform/actions/common/actions.js';
+export { MenuService } from 'vs/platform/actions/common/menuService.js';
 export { KeyCode, KeyCodeUtils, KeyMod, KeyChord } from 'vs/base/common/keyCodes.js';
 export { decodeKeybinding, KeyCodeChord, type Keybinding, type ResolvedKeybinding } from 'vs/base/common/keybindings.js';
 export { OperatingSystem } from 'vs/base/common/platform.js';

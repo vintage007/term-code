@@ -10,7 +10,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 | Klawisz w tabelach | Na klawiaturze Apple |
 |---|---|
-| `F1`, `F3`, `F4`, `F6` | `Fn+F1`, `Fn+F3`, `Fn+F4`, `Fn+F6` |
+| `F1`, `F2`, `F3`, `F4`, `F6`, `F10` | `Fn` z tym samym klawiszem, np. `Fn+F10` |
 | `Home`, `End` | `Fn+←`, `Fn+→` |
 | `PageUp`, `PageDown` | `Fn+↑`, `Fn+↓` albo `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* |
 | `Delete` | `Fn+Backspace` |
@@ -49,6 +49,51 @@ W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudz
 - **W terminalu** pojedynczy skrót działa tylko dla poleceń z listy VS Code, np. palety; pozostałe klawisze dostaje powłoka. Skrót dwuczęściowy działa zawsze.
 - **Samego `Enter` i `Escape`** nie da się nagrać, bo sterują oknem; wpisz je w pliku jako `enter` i `escape`. `Tab` w oknach szukania jest stały.
 
+## Menu File
+
+`F10` albo `Alt+F` otwiera menu, w którym jest wszystko, co dotyczy plików i katalogów, razem ze skrótami. Z terminala otworzysz je przez `F1` i „Focus Application Menu”, bo `F10` i `Alt+F` dostaje tam powłoka.
+
+| Klawisz w menu | Działanie |
+|---|---|
+| `↑`, `↓`, `Enter` | wybierz i uruchom |
+| podkreślona litera, np. `N`, `O`, `S` | uruchom od razu; `F` przechodzi między „Open Folder” i „Close Folder”, a uruchamia `Enter` |
+| `Escape`, `F10` | zamknij |
+
+Te skróty działają też bez otwierania menu:
+
+| Skrót | Działanie |
+|---|---|
+| `Ctrl+O` | otwórz: wybrany katalog lub repozytorium zastąpi bieżący, a plik otworzy się na karcie |
+| `Ctrl+K Ctrl+O` | otwórz katalog; na liście są same katalogi, a brakujący można utworzyć |
+| `Ctrl+N` | nowy plik bez nazwy; nazwę podasz przy zapisie |
+| `Ctrl+K N` | nowy plik w zaznaczonym katalogu albo obok otwartego pliku |
+| `Ctrl+K Shift+N` | nowy katalog w tym samym miejscu |
+| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
+| `Ctrl+Shift+S`\* | zapisz pod inną nazwą; bez rozszerzonych klawiszy: `F10`, `A` |
+| `F2` w eksploratorze | zmień nazwę; ścieżka, np. `docs/a.md`, przenosi plik |
+| `Delete`, `Backspace` w eksploratorze | usuń na stałe, po potwierdzeniu |
+| `Ctrl+W` | zamknij kartę |
+| `Ctrl+K F` | zamknij katalog |
+| `Ctrl+Q` | zakończ |
+
+- **Nazwa nowego pliku** może zawierać katalogi: `docs/plan.md` utworzy także `docs`. Ukośnik na końcu, np. `docs/`, tworzy sam katalog. `Enter` zatwierdza, `Escape` rezygnuje.
+- **Nowy plik w głównym katalogu:** w eksploratorze naciśnij `↑` na pierwszej pozycji. Zaznaczy się nazwa katalogu i nowy plik powstanie w nim.
+- **„Rename” i „Delete Permanently” z menu** dotyczą pozycji zaznaczonej w eksploratorze, a gdy piszesz w pliku, właśnie tego pliku.
+
+### Okno wyboru pliku lub katalogu
+
+W polu jest ścieżka, a pod nią zawartość katalogu.
+
+| Klawisz | Działanie |
+|---|---|
+| pisanie | zmienia ścieżkę i podpowiada pasującą nazwę; `~` prowadzi do katalogu domowego |
+| `↓`, `↑` | wybierz pozycję; `..` to katalog nadrzędny |
+| `Enter` na katalogu z listy | wejdź do niego |
+| `Enter`, gdy nic nie jest zaznaczone | otwórz lub zapisz to, co jest w polu |
+| `Escape` | zrezygnuj |
+
+Żeby otworzyć inne repozytorium, naciśnij `Ctrl+O` i wpisz początek nazwy: lista zaczyna się od katalogów leżących obok otwartego. Pierwszy `Enter` wchodzi do katalogu, a drugi go otwiera. Żeby otworzyć plik, wybierz go z listy zamiast drugiego `Enter`.
+
 ## Eksplorator i edytor
 
 | Skrót | Działanie |
@@ -68,6 +113,9 @@ W eksploratorze:
 | `Enter` | otwórz plik i przejdź do niego; zwiń lub rozwiń katalog |
 | `Spacja` | to samo, ale zostań na liście |
 | `→`, `←` | rozwiń katalog, zwiń go lub przejdź do nadrzędnego |
+| `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik, nowy katalog |
+| `F2` | zmień nazwę lub przenieś |
+| `Delete`, `Backspace` | usuń na stałe, po potwierdzeniu |
 | `Shift+Alt+F` | szukaj w wybranym katalogu |
 
 ## Terminal
@@ -92,6 +140,7 @@ Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejśc
 | Skrót | Działanie |
 |---|---|
 | `Ctrl+P`, `Ctrl+E` | otwórz plik po nazwie |
+| `Ctrl+N`, `Ctrl+O` | nowy plik, otwórz plik lub katalog ([menu File](#menu-file)) |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W` | zamknij kartę pliku; nie działa z terminala |
 | `Ctrl+]`, `Ctrl+PageDown` | następna karta |

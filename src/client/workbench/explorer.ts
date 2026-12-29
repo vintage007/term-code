@@ -1,5 +1,6 @@
 import { EXCLUDED_NAMES } from '../../shared/exclude.js';
 import { Disposable, DisposableStore, Emitter, type IDisposable, type URI } from '../../upstream/editor.js';
+import type { NameEdit } from '../files/nameEdit.js';
 import type { ListView } from './list.js';
 import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
 
@@ -8,7 +9,9 @@ const EXCLUDED = new Set(EXCLUDED_NAMES);
 export interface ExplorerItem {
 	readonly uri: URI;
 	readonly name: string;
+	/** Także dowiązanie do katalogu. */
 	readonly isDirectory: boolean;
+	readonly isSymbolicLink: boolean;
 	readonly depth: number;
 	readonly parent: ExplorerItem | undefined;
 	children: ExplorerItem[] | undefined;
@@ -22,6 +25,7 @@ export class Explorer extends Disposable implements ListView {
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
 	private focusedItem: ExplorerItem | undefined;
+	private nameEdit: NameEdit | undefined;
 	/** Ustawia okno, gdy zna wysokość listy. */
 	pageSize = 1;
 
@@ -35,12 +39,14 @@ export class Explorer extends Disposable implements ListView {
 			uri: folder,
 			name: folder.path.slice(folder.path.lastIndexOf('/') + 1) || '/',
 			isDirectory: true,
+			isSymbolicLink: false,
 			depth: -1,
 			parent: undefined,
 			children: undefined,
 			isExpanded: false,
 		};
 		this._register(files.onDidFilesChange(event => void this.refresh(event)));
+		this._register({ dispose: () => this.nameEdit?.dispose() });
 		const watchers = this._register(new DisposableStore());
 		watchers.add({
 			dispose: () => {
@@ -51,15 +57,33 @@ export class Explorer extends Disposable implements ListView {
 		});
 	}
 
-	/** Widoczne pozycje od góry do dołu. */
+	/** Widoczne pozycje od góry do dołu, razem z miejscem na nową. */
 	get items(): ExplorerItem[] {
+		const added = this.nameEdit?.isNew ? this.nameEdit.item : undefined;
 		const collect = (item: ExplorerItem): ExplorerItem[] =>
-			item.isExpanded ? (item.children ?? []).flatMap(child => [child, ...collect(child)]) : [];
+			item.isExpanded
+				? (added?.parent === item ? withPlaceholder(item.children ?? [], added) : (item.children ?? [])).flatMap(child => [
+						child,
+						...collect(child),
+					])
+				: [];
 		return collect(this.root);
 	}
 
+	/** Zaznaczona pozycja albo cały katalog, czyli `root`. */
 	get focused(): ExplorerItem | undefined {
 		return this.focusedItem ?? this.items[0];
+	}
+
+	/** Pole z nazwą nowej albo zmienianej pozycji. */
+	get edit(): NameEdit | undefined {
+		return this.nameEdit;
+	}
+	set edit(edit: NameEdit | undefined) {
+		this.nameEdit?.dispose();
+		this.nameEdit = edit;
+		edit?.input.editor.onDidChange(() => this.didChange.fire());
+		this.didChange.fire();
 	}
 
 	focus(item: ExplorerItem | undefined): void {
@@ -72,7 +96,12 @@ export class Explorer extends Disposable implements ListView {
 	move(delta: number): void {
 		const items = this.items,
 			index = items.indexOf(this.focused!);
-		this.focus(items[Math.min(items.length - 1, Math.max(0, index + delta))]);
+		// Nad pierwszą pozycją jest nazwa katalogu. Można ją wybrać, żeby utworzyć w nim plik.
+		if (delta === -1 && index <= 0) {
+			this.focus(this.root);
+		} else {
+			this.focus(items[Math.min(items.length - 1, Math.max(0, index + delta))]);
+		}
 	}
 
 	async expand(item: ExplorerItem): Promise<void> {
@@ -100,6 +129,9 @@ export class Explorer extends Disposable implements ListView {
 	/** Strzałka w lewo: zwija katalog albo przechodzi do nadrzędnego. */
 	collapseOrFocusParent(): void {
 		const item = this.focused;
+		if (item === this.root) {
+			return;
+		}
 		if (item?.isExpanded) {
 			this.collapse(item);
 		} else if (item?.parent && item.parent !== this.root) {
@@ -117,37 +149,49 @@ export class Explorer extends Disposable implements ListView {
 		}
 	}
 
-	/** Rozwija katalogi prowadzące do pliku i go zaznacza. */
-	async reveal(uri: URI): Promise<void> {
-		const prefix = this.root.uri.path.replace(/\/?$/, '/');
-		if (!uri.path.startsWith(prefix)) {
-			return;
-		}
-		let item: ExplorerItem | undefined = this.root;
-		for (const name of uri.path.slice(prefix.length).split('/')) {
-			await this.expand(item);
-			item = item.children?.find(child => child.name === name);
-			if (!item) {
-				return;
-			}
-		}
-		this.focus(item);
+	contains(uri: URI): boolean {
+		return isInFolder(uri, this.root.uri);
 	}
 
-	private async load(item: ExplorerItem): Promise<void> {
+	/** Rozwija katalogi prowadzące do pliku i go zaznacza. Nie ma wyniku, gdy eksplorator go nie pokazuje. */
+	async reveal(uri: URI): Promise<ExplorerItem | undefined> {
+		if (!this.contains(uri)) {
+			return undefined;
+		}
+		let item: ExplorerItem = this.root;
+		for (const name of uri.path.slice(folderPrefix(this.root.uri).length).split('/')) {
+			const find = (): ExplorerItem | undefined => item.children?.find(child => child.name === name),
+				wasExpanded = item.isExpanded;
+			await this.expand(item);
+			if (wasExpanded && !find()) {
+				// Plik mógł powstać przed chwilą, a zdarzenie z dysku jeszcze nie przyszło.
+				await this.load(item);
+			}
+			const child = find();
+			if (!child) {
+				return undefined;
+			}
+			item = child;
+		}
+		this.focus(item);
+		return item;
+	}
+
+	/** Wczytuje zawartość rozwiniętego katalogu, bez czekania na zdarzenie z dysku. */
+	async load(item: ExplorerItem): Promise<void> {
 		try {
 			const { children = [] } = await this.files.resolve(item.uri);
 			const known = new Map(item.children?.map(child => [child.name, child]));
 			item.children = children
 				.filter(child => !EXCLUDED.has(child.name))
 				.sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || compareFileNames(a.name, b.name))
-				.map(({ resource, name, isDirectory }) => {
+				.map(({ resource, name, isDirectory, isSymbolicLink }) => {
 					const existing = known.get(name);
-					if (existing?.isDirectory === isDirectory) {
+					if (existing?.isDirectory === isDirectory && existing.isSymbolicLink === isSymbolicLink) {
 						known.delete(name);
 						return existing;
 					}
-					return { uri: resource, name, isDirectory, depth: item.depth + 1, parent: item, children: undefined, isExpanded: false };
+					return createItem({ uri: resource, name, isDirectory, isSymbolicLink, parent: item });
 				});
 			for (const removed of known.values()) {
 				this.forget(removed, item);
@@ -161,11 +205,11 @@ export class Explorer extends Disposable implements ListView {
 
 	private forget(removed: ExplorerItem, parent: ExplorerItem): void {
 		this.collapse(removed);
-		for (let item = this.focusedItem; item; item = item.parent) {
-			if (item === removed) {
-				this.focusedItem = parent === this.root ? parent.children?.[0] : parent;
-				break;
-			}
+		if (isWithin(this.nameEdit?.item, removed)) {
+			this.edit = undefined;
+		}
+		if (isWithin(this.focusedItem, removed)) {
+			this.focusedItem = parent === this.root ? parent.children?.[0] : parent;
 		}
 	}
 
@@ -173,4 +217,33 @@ export class Explorer extends Disposable implements ListView {
 		const changed = [...this.watchers.keys()].filter(item => event.affects(item.uri, FileChangeType.ADDED, FileChangeType.DELETED));
 		await Promise.all(changed.map(item => this.load(item)));
 	}
+}
+
+type NewItem = Pick<ExplorerItem, 'uri' | 'name' | 'isDirectory' | 'isSymbolicLink'> & { readonly parent: ExplorerItem };
+
+export const createItem = (item: NewItem): ExplorerItem => ({
+	...item,
+	depth: item.parent.depth + 1,
+	children: undefined,
+	isExpanded: false,
+});
+
+const folderPrefix = ({ path }: URI): string => path.replace(/\/?$/, '/');
+
+/** Adres pliku, który leży w katalogu, na dowolnym poziomie. */
+export const isInFolder = (uri: URI, folder: URI): boolean => uri.scheme === folder.scheme && uri.path.startsWith(folderPrefix(folder));
+
+function isWithin(item: ExplorerItem | undefined, ancestor: ExplorerItem): boolean {
+	for (let current = item; current; current = current.parent) {
+		if (current === ancestor) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Nowa pozycja stoi pierwsza wśród swoich: katalog na początku, plik za katalogami. */
+function withPlaceholder(children: readonly ExplorerItem[], added: ExplorerItem): ExplorerItem[] {
+	const folders = added.isDirectory ? 0 : children.filter(child => child.isDirectory).length;
+	return [...children.slice(0, folders), added, ...children.slice(folders)];
 }

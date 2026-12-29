@@ -15,6 +15,10 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a zaznaczania wystąpień jeszcze nie ma |
 | `Ctrl+Shift+W` w terminalu | zamyka okno programu | kończy powłokę i zamyka jej kartę | życzenie autora; `Ctrl+W` w powłoce usuwa słowo |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
+| `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
+| `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
+| `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
+| `Backspace` w eksploratorze | brak | usuwa plik, po potwierdzeniu | klawiatura Apple nie ma osobnego Delete |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
 
 ``Ctrl+` `` klasyczny terminal wysyła tak samo jak `Ctrl+Spacja`, dlatego terminal otwiera zawsze działający `Ctrl+J`.
@@ -40,6 +44,17 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Obszar | term-code | Powód |
 |---|---|---|
 | Uruchomienie bez ścieżki | otwiera bieżący katalog | w terminalu katalog roboczy jest już wybrany |
+| Menu | tylko „File”, z dodanymi „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma pod prawym przyciskiem myszy |
+| „Open Recent”, praca z kilkoma katalogami naraz i „Auto Save” w menu | brak | jeszcze niezrobione |
+| Okna „Open” i „Save As” | ścieżka w polu, a pod nią lista | to okno VS Code do pracy zdalnej; systemowe wymaga środowiska graficznego |
+| Katalog, od którego zaczyna okno „Open” | nadrzędny wobec otwartego | tam zwykle leżą inne repozytoria; VS Code zaczyna od ostatniego pliku, ale pliki z projektu szybciej otwiera `Ctrl+P` |
+| Usuwanie plików | na stałe, bez kosza i cofania, zawsze po pytaniu | serwer nie ma kosza; tak samo robi VS Code przy pracy zdalnej |
+| Usuwanie katalogu | od razu, w miejscu | VS Code przenosi go do `/tmp` i kasuje w tle: na wspólnym serwerze treść byłaby tam widoczna, a po zakończeniu programu zostałaby na dysku |
+| Zmiana katalogu | terminale działają dalej, a nowe startują w nowym katalogu | zamknięcie przerwałoby uruchomione w nich programy |
+| Zmiana nazwy otwartego pliku | zachowuje niezapisane zmiany, ale czyści historię cofania | VS Code łączy tę historię z położeniem pliku |
+| Wpisywanie nazwy w eksploratorze | przejście w inne miejsce rezygnuje ze zmiany | VS Code zatwierdza wtedy nazwę, a bez myszy łatwo wyjść z pola przypadkiem |
+| `↑` z pierwszej pozycji eksploratora | zaznacza cały katalog | w VS Code robi to kliknięcie pustego miejsca |
+| Karta pliku bez nazwy | zawsze „Untitled-1” | VS Code pokazuje na niej początek treści; jeszcze niezrobione |
 | Schowek | `Ctrl+V` wkleja tekst skopiowany w programie; tekst z komputera wkleja skrót terminala | program nie odczytuje schowka użytkownika |
 | Okno szukania | zajmuje wiersz nad treścią, zamiast ją przykrywać | w wąskim terminalu zasłaniałoby trafienia |
 | Pole szukania | jeden wiersz, bez historii pod strzałkami | jeszcze niezrobione; nowy wiersz znajdzie `\n` w wyrażeniu regularnym |

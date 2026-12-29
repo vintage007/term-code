@@ -88,6 +88,54 @@ describe('serwer', () => {
 		assert.deepEqual(fs.readdirSync(path.join(data, 'recovery/pending')), []);
 	});
 
+	const remove = (name: string): Promise<void> => connection.files.del(serverUri(file(name)), { recursive: true });
+
+	it('usuwa katalog od razu, bez przenoszenia go do wspólnego katalogu', async () => {
+		fs.mkdirSync(file('usuwany/w/srodku'), { recursive: true });
+		fs.writeFileSync(file('usuwany/w/srodku/tajne.txt'), 'tajne');
+		const handle = fs.openSync(file('usuwany/w/srodku/tajne.txt'), 'r');
+		try {
+			await remove('usuwany');
+			assert.equal(fs.fstatSync(handle).nlink, 0, 'pliku nie ma pod żadną nazwą');
+		} finally {
+			fs.closeSync(handle);
+		}
+		assert.ok(!fs.existsSync(file('usuwany')));
+	});
+
+	it('usuwa dowiązanie, a nie katalog, na który wskazuje', async () => {
+		fs.mkdirSync(file('cel'));
+		fs.writeFileSync(file('cel/a.txt'), 'zostaje');
+		for (const name of ['do-celu', 'do-celu2']) {
+			fs.symlinkSync('cel', file(name));
+		}
+		await remove('do-celu');
+		await remove('do-celu2/');
+		assert.deepEqual(
+			fs.readdirSync(work).filter(name => name.startsWith('do-celu')),
+			[],
+		);
+		assert.equal(fs.readFileSync(file('cel/a.txt'), 'utf8'), 'zostaje');
+	});
+
+	it('zgłasza błąd, gdy nie może usunąć', { skip: process.getuid?.() === 0 }, async () => {
+		await assert.rejects(remove('nie-ma-takiego'));
+		fs.mkdirSync(file('chroniony'));
+		fs.writeFileSync(file('chroniony/a.txt'), '');
+		fs.chmodSync(file('chroniony'), 0o500);
+		try {
+			await assert.rejects(remove('chroniony'), /EACCES|permission/i);
+			assert.ok(fs.existsSync(file('chroniony/a.txt')));
+		} finally {
+			fs.chmodSync(file('chroniony'), 0o700);
+		}
+	});
+
+	it('podaje katalog domowy, a nieznane polecenie odrzuca', async () => {
+		assert.equal(await connection.environment('userHome', undefined), os.homedir());
+		await assert.rejects(connection.environment('env' as 'userHome', undefined), /Nieznane polecenie/);
+	});
+
 	it('gniazdo, token i dane są dostępne tylko dla użytkownika', () => {
 		const directory = path.dirname(server.socketPath);
 		assert.equal(mode(directory), 0o700);

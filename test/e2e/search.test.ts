@@ -14,7 +14,7 @@ const project = {
 const ALL = '5 results in 3 files';
 const read = (file: string): string => fs.readFileSync(file, 'utf8');
 /** Treść paska bocznego bez paska aktywności i krawędzi. */
-const sideBar = (app: App): string[] => app.screen.map(line => line.slice(4).replace(/ *│.*$/, ''));
+const sideBar = (app: App): string[] => app.screen.slice(1).map(line => line.slice(4).replace(/ *│.*$/, ''));
 /** Wiersze listy wyników, bez licznika na końcu. */
 const results = (app: App): string[] => {
 	const lines = sideBar(app),
@@ -24,7 +24,7 @@ const results = (app: App): string[] => {
 /** Komunikat zawija się w wąskim pasku, więc szukamy go w złączonym tekście. */
 const says = (app: App, text: string) => (): boolean => sideBar(app).join('').replace(/\s+/g, ' ').includes(text);
 /** Lista wyników zmienia się razem z treścią edytora, a zapis trwa dłużej: do jego końca karta ma znak `●`. */
-const isSaved = (app: App, content: RegExp) => (): boolean => content.test(app.screen.join('\n')) && app.screen[0]!.includes('a.txt ×');
+const isSaved = (app: App, content: RegExp) => (): boolean => content.test(app.screen.join('\n')) && app.tabs.includes('a.txt ×');
 const without = (app: App, text: string) => (): boolean => !app.screen.join('\n').includes(text);
 
 describe('wyszukiwanie w projekcie', { concurrency: 4 }, () => {
@@ -60,9 +60,9 @@ describe('wyszukiwanie w projekcie', { concurrency: 4 }, () => {
 			await app.press(KEY.findInFiles + 'kot', ALL);
 			await app.press(KEY.down + KEY.down + ' ', 'Ln 1, Col 4 (3 selected)');
 			await app.press(KEY.down + ' ', 'Ln 1, Col 10 (3 selected)', 'następny klawisz nadal porusza listą');
-			const [current, other] = [app.color(48, 2).bg, app.color(42, 2).bg];
-			assert.notEqual(current, app.color(46, 2).bg, 'bieżące trafienie jest wyróżnione w pliku');
-			assert.notEqual(other, app.color(46, 2).bg, 'pozostałe też');
+			const [current, other] = [app.color(48, 3).bg, app.color(42, 3).bg];
+			assert.notEqual(current, app.color(46, 3).bg, 'bieżące trafienie jest wyróżnione w pliku');
+			assert.notEqual(other, app.color(46, 3).bg, 'pozostałe też');
 			await app.press(KEY.left + ' ', () => results(app)[1]?.includes('b.ts') ?? false, 'plik się zwija');
 			await app.press(KEY.right, () => results(app)[1] === 'Kot i kot', 'strzałka rozwija');
 			await app.press(KEY.f6 + 'Y', 'Kot i Y', 'F6 wraca do edytora');
@@ -159,9 +159,9 @@ describe('wyszukiwanie w projekcie', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('b'), 'EXPLORER');
 			await app.press(KEY.findInFiles, ALL, 'wyniki czekały');
 			app.resize(30, 8);
-			await app.until(() => app.screen.length === 8 && app.screen[0]!.includes('SEARCH'));
+			await app.until(() => app.screen.length === 8 && app.tabs.includes('SEARCH'));
 			app.resize(200, 24);
-			await app.until(() => app.screen[0]!.indexOf('│') > 40, 'szeroki terminal ma szerszy pasek');
+			await app.until(() => app.tabs.indexOf('│') > 40, 'szeroki terminal ma szerszy pasek');
 		}));
 });
 

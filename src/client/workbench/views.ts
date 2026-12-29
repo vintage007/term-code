@@ -1,6 +1,7 @@
 import type { Span, Row } from '../terminal/screen.js';
 import { fit } from '../terminal/screen.js';
-import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
+import { cellWidth, ellipsize, sanitize, truncate } from '../terminal/text.js';
+import type { RenderedView } from '../editor/renderer.js';
 import type { Theme } from '../theme.js';
 import type { IMatch, IQuickPickItem } from '../../upstream/quickInput.js';
 import type { ExplorerItem } from './explorer.js';
@@ -46,39 +47,87 @@ export function withSideBarBorder(theme: Theme, rows: readonly Row[]): Row[] {
 	return rows.map(row => [...row, border]);
 }
 
+/** Pole z nazwą w drzewie plików. */
+export interface NameEditView {
+	readonly item: ExplorerItem;
+	readonly problem: { readonly message: string; readonly isError: boolean } | undefined;
+	render(width: number): { readonly row: Row; readonly cursor: number | undefined };
+}
+
 export interface SideBarState {
 	readonly title: string;
+	/** Zaznaczony jest cały katalog, a nie jedna z pozycji. */
+	readonly isRootFocused: boolean;
 	readonly items: readonly ExplorerItem[];
 	readonly focusedItem: ExplorerItem | undefined;
 	readonly activePath: string | undefined;
 	readonly hasFocus: boolean;
 	readonly scrollTop: number;
+	readonly edit: NameEditView | undefined;
 }
 
 /** Wiersze nagłówka nad listą plików. */
 export const SIDE_BAR_HEADER_ROWS = 2;
+/** Tyle miejsca na nazwę zostaje także w głęboko zagnieżdżonym katalogu. */
+const MIN_NAME_WIDTH = 12;
 
-export function sideBar(theme: Theme, rows: number, width: number, state: SideBarState): Row[] {
+export function sideBar(theme: Theme, rows: number, width: number, state: SideBarState): RenderedView {
 	const background = theme.color('sideBar.background'),
 		foreground = theme.color('sideBar.foreground');
 	const line = (text: string, style: Partial<Span> = {}): Row =>
 		fit([{ text: ellipsize(sanitize(text), width), fg: foreground, bg: background, ...style }], width, style.bg ?? background);
+	const { edit } = state,
+		editY = edit ? state.items.indexOf(edit.item) - state.scrollTop : -1;
+	let cursor: RenderedView['cursor'];
 	const list = Array.from({ length: rows - SIDE_BAR_HEADER_ROWS }, (_, y): Row => {
 		const item = state.items[state.scrollTop + y];
 		if (!item) {
 			return line('');
 		}
+		if (edit && y === editY) {
+			const prefix = truncate(itemPrefix(item), Math.max(0, width - MIN_NAME_WIDTH)),
+				field = edit.render(width - cellWidth(prefix));
+			cursor = field.cursor === undefined ? undefined : { x: cellWidth(prefix) + field.cursor, y: SIDE_BAR_HEADER_ROWS + y };
+			return [{ text: prefix, fg: foreground, bg: background }, ...field.row];
+		}
 		const isFocused = state.hasFocus && item === state.focusedItem,
 			isActive = item.uri.path === state.activePath;
 		const color = isFocused ? 'list.focusBackground' : isActive ? 'list.inactiveSelectionBackground' : undefined;
-		const text = `${' '.repeat(2 + item.depth * INDENT)}${item.isDirectory ? (item.isExpanded ? EXPANDED : COLLAPSED) : ' '} ${item.name}`;
-		return line(text, color ? { bg: theme.color(color, 'sideBar.background'), selected: true } : {});
+		return line(itemPrefix(item) + item.name, color ? { bg: theme.color(color, 'sideBar.background'), selected: true } : {});
 	});
-	return [
-		line(' EXPLORER', { fg: theme.color('sideBarTitle.foreground') }),
-		line(` ${EXPANDED} ${state.title.toUpperCase()}`, { fg: theme.color('sideBarSectionHeader.foreground'), bold: true }),
-		...list,
-	];
+	if (edit?.problem && editY >= 0) {
+		const note = nameProblem(theme, width, edit.problem),
+			// Pod polem, a gdy brakuje tam miejsca, nad nim.
+			start = editY + 1 + note.length <= list.length ? editY + 1 : editY - note.length;
+		note.forEach((row, i) => {
+			if (list[start + i]) {
+				list[start + i] = row;
+			}
+		});
+	}
+	const isRootFocused = state.hasFocus && state.isRootFocused;
+	return {
+		rows: [
+			line(' EXPLORER', { fg: theme.color('sideBarTitle.foreground') }),
+			line(` ${EXPANDED} ${state.title.toUpperCase()}`, {
+				fg: theme.color('sideBarSectionHeader.foreground'),
+				bold: true,
+				...(isRootFocused ? { bg: theme.color('list.focusBackground', 'sideBar.background'), selected: true } : {}),
+			}),
+			...list,
+		],
+		cursor,
+	};
+}
+
+const itemPrefix = ({ depth, isDirectory, isExpanded }: ExplorerItem): string =>
+	`${' '.repeat(2 + depth * INDENT)}${isDirectory ? (isExpanded ? EXPANDED : COLLAPSED) : ' '} `;
+
+function nameProblem(theme: Theme, width: number, { message, isError }: NonNullable<NameEditView['problem']>): Row[] {
+	const kind = isError ? 'error' : 'warning',
+		bg = theme.color(`inputValidation.${kind}Background`),
+		fg = theme.color('sideBar.foreground');
+	return wrap(sanitize(message), width - 2).map(text => fit([{ text: ` ${text}`, fg, bg, selected: true }], width, bg));
 }
 
 export interface Tab {
@@ -248,7 +297,10 @@ export interface QuickPickRow {
 	readonly group: string | undefined;
 }
 export interface QuickPickState {
+	readonly title: readonly Row[];
 	readonly input: Row;
+	/** Opis klawiszy w oknie z przyciskami. */
+	readonly buttons: string | undefined;
 	readonly message: string | undefined;
 	readonly rows: readonly QuickPickRow[];
 	readonly activeItem: IQuickPickItem | undefined;
@@ -261,12 +313,25 @@ export const QUICK_PICK_INPUT_X = 2;
 export const QUICK_PICK_FRAME_ROWS = 3;
 const QUICK_PICK_BACKGROUND = 'quickInput.background';
 
-export function quickPick(theme: Theme, width: number, { input, message, rows, activeItem, isLoading }: QuickPickState): Row[] {
+export function quickPickTitle(theme: Theme, width: number, title: string): Row[] {
+	const bg = theme.color(QUICK_PICK_BACKGROUND);
+	return wrap(sanitize(title), width - QUICK_PICK_INPUT_X * 2).map(text => [
+		{ text: ` ${text}`, fg: theme.color('quickInput.foreground'), bg, bold: true },
+	]);
+}
+
+export function quickPick(
+	theme: Theme,
+	width: number,
+	{ title, input, buttons, message, rows, activeItem, isLoading }: QuickPickState,
+): Row[] {
 	const bg = theme.color(QUICK_PICK_BACKGROUND),
 		innerWidth = width - 2;
-	const note = (text: string, color: string): Row => [{ text: ellipsize(` ${text}`, innerWidth), fg: theme.color(color), bg }];
+	const note = (text: string, color: string): Row => [{ text: ellipsize(` ${sanitize(text)}`, innerWidth), fg: theme.color(color), bg }];
 	return box(theme, width, bg, [
+		...title,
 		[{ text: ' ', fg: bg, bg }, ...input],
+		...(buttons ? [note(buttons, 'descriptionForeground')] : []),
 		...(message ? [note(message, 'editorWarning.foreground')] : []),
 		...(isLoading ? [note('Searching...', 'descriptionForeground')] : []),
 		...rows.map(row => quickPickRow(theme, innerWidth, row, row.item === activeItem)),

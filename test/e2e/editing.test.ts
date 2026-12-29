@@ -16,7 +16,7 @@ describe('edycja', { concurrency: 4 }, () => {
 				'katalogi są przed plikami',
 			);
 			await app.press(KEY.enter + KEY.down + KEY.enter, 'Ln 1, Col 1');
-			assert.match(app.screen[0]!, /app\.ts ×/);
+			assert.match(app.tabs, /app\.ts ×/);
 			assert.match(app.status, /Tab Size: 4 {2}UTF-8 {2}LF {2}TypeScript/);
 			await app.press('let x;\r', /app\.ts ●/);
 			await app.press(KEY.ctrl('s'), /app\.ts ×/);
@@ -28,9 +28,9 @@ describe('edycja', { concurrency: 4 }, () => {
 			{ 'a.ts': CODE },
 			async app => {
 				await app.until('Ln 1, Col 1');
-				await app.until(() => app.color(7, 2).fg !== app.color(14, 2).fg, 'różne kolory słów kluczowych i nazw');
+				await app.until(() => app.color(7, 3).fg !== app.color(14, 3).fg, 'różne kolory słów kluczowych i nazw');
 				await app.press(KEY.down + KEY.end, 'Ln 2, Col 15');
-				assert.deepEqual(app.cursor, { x: 4 + 7 + 4 + 'return a + b;'.length, y: 3 });
+				assert.deepEqual(app.cursor, { x: 4 + 7 + 4 + 'return a + b;'.length, y: 4 });
 			},
 			{ target: 'a.ts' },
 		));
@@ -116,7 +116,7 @@ describe('edycja', { concurrency: 4 }, () => {
 			async app => {
 				await app.until('Ln 1, Col 1');
 				await app.press(KEY.down.repeat(700), 'Ln 701, Col 1');
-				assert.match(app.screen[0]!, /a\.txt ×/);
+				assert.match(app.tabs, /a\.txt ×/);
 			},
 			{ target: 'a.txt' },
 		));

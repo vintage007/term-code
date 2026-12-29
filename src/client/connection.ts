@@ -1,10 +1,12 @@
 import * as net from 'node:net';
 import { SERVER_START_TIMEOUT_MS } from '../shared/limits.js';
 import {
+	ENVIRONMENT_CHANNEL,
 	RECOVERY_CHANNEL,
 	REMOTE_AUTHORITY,
 	SEARCH_CHANNEL,
 	TERMINAL_CHANNEL,
+	type EnvironmentChannelCommands,
 	type RecoveryChannelCommands,
 	type SearchChannelCommands,
 	type SearchChannelEvents,
@@ -43,6 +45,10 @@ export interface ConnectionOptions {
 
 export interface ServerConnection {
 	readonly files: IFileService;
+	environment<K extends keyof EnvironmentChannelCommands>(
+		command: K,
+		args: EnvironmentChannelCommands[K]['args'],
+	): Promise<EnvironmentChannelCommands[K]['result']>;
 	recovery<K extends keyof RecoveryChannelCommands>(
 		command: K,
 		args: RecoveryChannelCommands[K]['args'],
@@ -134,6 +140,7 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 	);
 	return {
 		files,
+		environment: (command, args) => channel(ENVIRONMENT_CHANNEL).call(command, args),
 		recovery: (command, args) => channel(RECOVERY_CHANNEL).call(command, args),
 		search: (command, args, token) => channel(SEARCH_CHANNEL).call(command, args, token),
 		onSearchEvent: (event, args) => channel(SEARCH_CHANNEL).listen(event, args),

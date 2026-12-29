@@ -101,7 +101,7 @@ describe('skróty klawiszowe', { concurrency: 4 }, () => {
 				await find(app, '@source:user', /Delete Line/);
 				await app.press(KEY.ctrl('k') + KEY.ctrl('e') + ' &&', 'Unexpected end of expression');
 				await app.press(KEY.enter + 'x', /│ editorTextFocus &&x +│/, 'Enter z błędem niczego nie zamyka');
-				await app.press(KEY.ctrl('a') + 'editorLangId == json' + KEY.enter, () => app.screen[0]!.includes('Keyboard Shortcuts'));
+				await app.press(KEY.ctrl('a') + 'editorLangId == json' + KEY.enter, () => app.tabs.includes('Keyboard Shortcuts'));
 				await app.until('when editorLangId == ');
 				assert.deepEqual(saved(fixture), [entry('ctrl+l', 'editor.action.deleteLines', 'editorLangId == json')]);
 			},
@@ -114,9 +114,9 @@ describe('skróty klawiszowe', { concurrency: 4 }, () => {
 			await app.press(OPEN, 'Type to search in keybindings');
 			await app.press(KEY.alt('k'), 'Recording Keys');
 			await app.press(KEY.ctrl('q'), 'workbench.action.quit');
-			assert.match(app.screen[1]!, /"ctrl\+q"/);
+			assert.match(app.screen[2]!, /"ctrl\+q"/);
 			await app.press(KEY.escape, hasNot(app, 'Stop Recording'));
-			assert.match(app.screen[1]!, /"ctrl\+q"/, 'szukany skrót zostaje');
+			assert.match(app.screen[2]!, /"ctrl\+q"/, 'szukany skrót zostaje');
 			await app.press(KEY.escape, 'Type to search in keybindings', 'drugi Escape czyści pole');
 		}));
 
@@ -126,11 +126,11 @@ describe('skróty klawiszowe', { concurrency: 4 }, () => {
 			const copied = Buffer.from(JSON.stringify(entry('ctrl+s', 'workbench.action.files.save'), null, '  ')).toString('base64');
 			await app.press(KEY.ctrl('c'), () => app.output.includes(copied), 'wpis w schowku terminala');
 			await app.press(KEY.ctrl('f') + 'find next', /│ find next/, 'Ctrl+F wraca do pola i zaznacza jego treść');
-			await app.press(KEY.down + ' same' + KEY.enter, () => /│ "f3"/.test(app.screen[1]!), 'Show Same Keybindings');
+			await app.press(KEY.down + ' same' + KEY.enter, () => /│ "f3"/.test(app.screen[2]!), 'Show Same Keybindings');
 			await app.press(KEY.up + KEY.escape, 'Type to search in keybindings', 'strzałka w górę wraca do pola');
-			assert.match(app.screen[3]!, /Add Line Comment/, 'alfabetycznie');
-			await app.press(KEY.alt('p'), () => !app.screen[3]!.includes('Add Line Comment'), 'według pierwszeństwa');
-			await app.press(KEY.tab + KEY.tab + ' ', () => app.screen[3]!.includes('Add Line Comment'), 'przycisk Sort');
+			assert.match(app.screen[4]!, /Add Line Comment/, 'alfabetycznie');
+			await app.press(KEY.alt('p'), () => !app.screen[4]!.includes('Add Line Comment'), 'według pierwszeństwa');
+			await app.press(KEY.tab + KEY.tab + ' ', () => app.screen[4]!.includes('Add Line Comment'), 'przycisk Sort');
 			await app.press(KEY.shiftTab + ' ', 'Recording Keys', 'przycisk Record');
 		}));
 
@@ -155,7 +155,7 @@ describe('skróty klawiszowe', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('l'), 'ctrl+l');
 			await accept(app, /Ctrl\+L +User/);
 			await app.press(KEY.previousTab, '"key": "ctrl+l"');
-			assert.match(app.screen[0]!, /keybindings\.json ×/, 'zapisany');
+			assert.match(app.tabs, /keybindings\.json ×/, 'zapisany');
 			await app.press(' ', /keybindings\.json ●/);
 			await app.press(KEY.nextTab + KEY.backspace, /unsaved/, 'odmowa zmiany');
 			assert.deepEqual(saved(fixture), [entry('ctrl+l', 'editor.action.deleteLines', DELETE_WHEN)]);

@@ -2,9 +2,10 @@
  * Zastępuje `vs/server/node/serverServices.ts`. Oryginał zawsze włącza telemetrię, agentów AI, MCP i zarządzanie
  * rozszerzeniami. Tu są tylko usługi, których używa term-code; kolejne kanały dochodzą razem z funkcjami.
  */
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { userDirectory } from '../shared/userData.js';
-import { RECOVERY_CHANNEL, SEARCH_CHANNEL, TERMINAL_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
+import { ENVIRONMENT_CHANNEL, RECOVERY_CHANNEL, SEARCH_CHANNEL, TERMINAL_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
 import {
 	Emitter,
 	Event,
@@ -89,10 +90,24 @@ export async function setupServerServices(
 	files = new RecoverableFileSystemProvider(log, recovery, userDirectory(dataDirectory));
 	const socketServer = new SocketServer<RemoteAgentConnectionContext>();
 	socketServer.registerChannel(REMOTE_FILE_SYSTEM_CHANNEL_NAME, disposables.add(new FileSystemChannel(files, log, environment)));
+	socketServer.registerChannel(ENVIRONMENT_CHANNEL, new EnvironmentChannel());
 	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
 	socketServer.registerChannel(SEARCH_CHANNEL, new SearchChannel());
 	socketServer.registerChannel(TERMINAL_CHANNEL, new TerminalChannel(log, productService));
 	return { socketServer, instantiationService };
+}
+
+class EnvironmentChannel implements IServerChannel<RemoteAgentConnectionContext> {
+	async call<T>(_context: RemoteAgentConnectionContext, command: string): Promise<T> {
+		if (command !== 'userHome') {
+			throw new Error(`Nieznane polecenie ${command}`);
+		}
+		return os.homedir() satisfies string as T;
+	}
+
+	listen<T>(): Event<T> {
+		throw new Error('Kanał nie ma zdarzeń');
+	}
 }
 
 class RecoveryChannel implements IServerChannel<RemoteAgentConnectionContext> {

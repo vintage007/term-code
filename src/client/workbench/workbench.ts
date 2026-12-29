@@ -6,24 +6,29 @@ import {
 	EditorContextKeys,
 	EditorOption,
 	Emitter,
+	MutableDisposable,
 	toDisposable,
+	URI,
 	type IDialogService,
 	type IDisposable,
-	type URI,
 } from '../../upstream/editor.js';
 import { QuickInputHideReason, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
-import type { FileChangesEvent } from '../../upstream/remote.js';
+import { Schemas, type FileChangesEvent } from '../../upstream/remote.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 import type { TerminalCodeEditor } from '../editor/codeEditor.js';
-import { SaveConflictError, TextDocument } from '../editor/document.js';
+import { nameOf, SaveConflictError, TextDocument, type WrittenCopy } from '../editor/document.js';
 import { carryFind } from '../editor/find.js';
 import { Languages } from '../editor/languages.js';
 import type { RenderedView } from '../editor/renderer.js';
 import { createEditorServices, type EditorServices } from '../editor/services.js';
+import { FileDialogs } from '../files/fileDialogs.js';
+import { FileOperations } from '../files/fileOperations.js';
 import { createKeybindingsEditing } from '../keybindings/keybindingsEditing.js';
 import { KeybindingsEditor, updateKeybindingsContextKeys } from '../keybindings/keybindingsEditor.js';
 import { UserKeybindings } from '../keybindings/userKeybindings.js';
+import { MenuBar } from '../menu/menuBar.js';
+import { menu, TITLE_BAR_ROWS, titleBar } from '../menu/renderer.js';
 import { TerminalPanel } from '../panel/terminalPanel.js';
 import { SearchView } from '../search/searchView.js';
 import { TextSearch } from '../search/textSearch.js';
@@ -33,7 +38,7 @@ import type { Terminal } from '../terminal/terminal.js';
 import { Theme } from '../theme.js';
 import { CommandPalette } from './commandPalette.js';
 import { COMMAND_PALETTE_PREFIX, COMMANDS_SKIPPING_SHELL, registerWorkbenchCommands } from './commands.js';
-import { Explorer } from './explorer.js';
+import { Explorer, isInFolder } from './explorer.js';
 import { Keybindings } from './keybindings.js';
 import type { ListView } from './list.js';
 import { registerQuickAccess } from './quickAccess.js';
@@ -71,19 +76,29 @@ interface OpenDialog extends views.DialogState {
 	readonly answer: (button: string | undefined) => void;
 }
 
+const APPLICATION_NAME = 'term-code';
+
 const isDocument = (tab: Tab): tab is TextDocument => tab instanceof TextDocument;
+const parentOf = (uri: URI): URI => URI.joinPath(uri, '..');
 
 /** Okno programu: układ, fokus, otwarte pliki i polecenia. */
 export class Workbench extends Disposable {
-	explorer: Explorer | undefined;
 	readonly search: SearchView;
 	readonly panel: TerminalPanel;
+	readonly fileOperations: FileOperations;
+	readonly menuBar: MenuBar;
 
 	private readonly services: EditorServices;
 	private readonly keybindings: Keybindings;
 	private readonly userKeybindings: UserKeybindings;
 	private readonly keybindingsEditing: KeybindingsEditingService;
 	private readonly quickInput: QuickInput;
+	private readonly fileDialogs: FileDialogs;
+	/** Ta część usługi poleceń, której używają paleta i menu. */
+	private readonly commands = {
+		executeCommand: (id: string, ...args: unknown[]) => this.executeCommand(id, ...args),
+	} as unknown as ICommandService;
+	private readonly openedFolder = this._register(new MutableDisposable<Explorer>());
 	private languages!: Languages;
 	private readonly tabs: Tab[] = [];
 	private readonly didOpenDocument = this._register(new Emitter<TextDocument>());
@@ -135,6 +150,15 @@ export class Workbench extends Disposable {
 		this.keybindingsEditing = this._register(this.createKeybindingsEditing());
 		this.quickInput = this._register(new QuickInput(this.services));
 		this._register(this.quickInput.onDidChange(() => this.requestRender()));
+		this.fileDialogs = this.createFileDialogs();
+		this.fileOperations = this.createFileOperations();
+		this.menuBar = new MenuBar({
+			contextKeys: this.services.contextKeys,
+			keybindings: this.keybindings.service,
+			commands: this.commands,
+			keyLabel: command => this.keybindings.label(command),
+			run: command => void this.executeCommand(command).catch(error => this.fail(error.message)),
+		});
 		this._register(this.registerQuickAccess());
 		this.search = this._register(this.createSearch());
 		this._register(this.search.onDidChange(() => this.requestRender()));
@@ -176,6 +200,10 @@ export class Workbench extends Disposable {
 		return workbench;
 	}
 
+	/** Drzewo otwartego katalogu. */
+	get explorer(): Explorer | undefined {
+		return this.openedFolder.value;
+	}
 	private get activeTab(): Tab | undefined {
 		return this.history[0];
 	}
@@ -200,31 +228,41 @@ export class Workbench extends Disposable {
 		}
 		return this.sideBarView === 'search' ? this.search : this.explorer;
 	}
+	/** Coś zasłania okno i przejmuje klawisze. */
+	private get isCovered(): boolean {
+		return this.dialog !== undefined || this.quickInput.isVisible || this.menuBar.isOpen;
+	}
 	/** Klawisze trafiają do edytora albo do jego okna szukania. */
 	private get hasEditorFocus(): boolean {
-		return this.focusedPart === 'editor' && !this.dialog && !this.quickInput.isVisible;
+		return this.focusedPart === 'editor' && !this.isCovered;
 	}
 	private get hasSideBarFocus(): boolean {
-		return this.focusedPart === 'sideBar' && !this.dialog && !this.quickInput.isVisible;
+		return this.focusedPart === 'sideBar' && !this.isCovered;
 	}
 	private get hasPanelFocus(): boolean {
-		return this.focusedPart === 'panel' && !this.dialog && !this.quickInput.isVisible;
+		return this.focusedPart === 'panel' && !this.isCovered;
 	}
 	private get hasSearchFocus(): boolean {
 		return this.hasSideBarFocus && this.sideBarView === 'search';
 	}
+	private get hasExplorerFocus(): boolean {
+		return this.hasSideBarFocus && this.sideBarView === 'explorer' && this.explorer !== undefined;
+	}
 	/** Edytor albo pole tekstowe, do którego trafia pisanie. */
 	private get focusedInput(): TerminalCodeEditor | undefined {
-		if (this.dialog) {
+		if (this.dialog || this.menuBar.isOpen) {
 			return undefined;
 		}
-		return this.quickInput.focusedInput ?? (this.hasSearchFocus ? this.search.focusedInput : this.focusedEditorInput);
+		return this.quickInput.focusedInput ?? (this.focusedPart === 'sideBar' ? this.focusedSideBarInput : this.focusedEditorInput);
+	}
+	private get focusedSideBarInput(): TerminalCodeEditor | undefined {
+		return this.sideBarView === 'search' ? this.search.focusedInput : this.explorer?.edit?.input.editor;
 	}
 	private get focusedEditorInput(): TerminalCodeEditor | undefined {
 		return this.focusedPart === 'editor' ? (this.active?.editor ?? this.keybindingsEditor)?.focusedInput : undefined;
 	}
 	private get bodyRows(): number {
-		return this.terminal.rows - STATUS_ROWS;
+		return this.terminal.rows - TITLE_BAR_ROWS - STATUS_ROWS;
 	}
 
 	/** Otwiera katalog albo plik podany przy uruchomieniu. */
@@ -236,10 +274,7 @@ export class Workbench extends Disposable {
 		const uri = serverUri(path),
 			stat = await this.connection.files.stat(uri).catch(() => undefined);
 		if (stat?.isDirectory) {
-			this.explorer = this._register(new Explorer(uri, this.connection.files, error => this.notify('error', error.message)));
-			this._register(this.explorer.onDidChange(() => this.requestRender()));
-			this.showSideBar('explorer');
-			await this.explorer.expand(this.explorer.root);
+			await this.changeFolder(uri);
 		} else {
 			await this.openFile(uri);
 		}
@@ -256,7 +291,10 @@ export class Workbench extends Disposable {
 	async preserveUnsaved(): Promise<void> {
 		const saves = this.documents
 			.filter(document => document.isDirty)
-			.map(({ uri, text }) => this.connection.recovery('preserve', { file: uri.path, content: text }));
+			.map(document => {
+				const { path } = document.isUntitled ? URI.joinPath(this.newFileFolder ?? serverUri('/'), document.name) : document.uri;
+				return this.connection.recovery('preserve', { file: path, content: document.text });
+			});
 		await Promise.race([Promise.allSettled(saves), new Promise(resolve => setTimeout(resolve, PRESERVE_TIMEOUT_MS))]);
 	}
 
@@ -268,6 +306,10 @@ export class Workbench extends Disposable {
 	async save(document = this.active): Promise<boolean> {
 		if (!document) {
 			return true;
+		}
+		if (document.isUntitled) {
+			this.activate(document, true);
+			return this.saveAs(document);
 		}
 		try {
 			await document.save();
@@ -285,8 +327,64 @@ export class Workbench extends Disposable {
 		}
 	}
 
+	/** Zapisuje pod wybraną nazwą. Karta pokazuje potem nowy plik, a poprzedni zostaje bez zmian. */
+	async saveAs(document = this.active): Promise<boolean> {
+		const saved = document && (await this.writeAs(document));
+		if (!saved) {
+			return false;
+		}
+		const opened = this.findDocument(saved.target);
+		if (!opened) {
+			await this.navigate(this.replaceDocument(document, saved.target, saved.written));
+		} else if (opened !== document) {
+			this.removeTab(document);
+			this.activate(opened, true);
+		}
+		return true;
+	}
+
+	/** Pyta o miejsce i zapisuje w nim treść. Nie ma wyniku, gdy użytkownik zrezygnował albo zapis się nie udał. */
+	private async writeAs(document: TextDocument): Promise<{ readonly target: URI; readonly written: WrittenCopy | undefined } | undefined> {
+		const suggested = async (): Promise<URI> =>
+			document.isUntitled ? URI.joinPath(this.newFileFolder ?? (await this.userHome()), document.name) : document.uri;
+		const target = await this.showFileDialog(async () => this.fileDialogs.saveAs(await suggested()));
+		if (!target) {
+			return undefined;
+		}
+		const write = async (): Promise<WrittenCopy | undefined> => {
+			const opened = this.findDocument(target);
+			if (opened === document) {
+				await document.save({ overwrite: true });
+				return undefined;
+			}
+			const written = await document.writeTo(target);
+			// Plik otwarty na innej karcie ma pokazać nową treść.
+			await opened?.revert();
+			return written;
+		};
+		try {
+			return { target, written: await this.navigate(write()) };
+		} catch (error) {
+			this.fail(`Failed to save '${nameOf(target)}': ${error.message}`);
+			return undefined;
+		}
+	}
+
 	async revert(document = this.active): Promise<void> {
-		await document?.revert().catch(error => this.fail(error.message));
+		if (!document?.isUntitled) {
+			await document?.revert().catch(error => this.fail(error.message));
+		}
+	}
+
+	newUntitledFile(): void {
+		const names = new Set(this.documents.filter(({ isUntitled }) => isUntitled).map(({ name }) => name));
+		let number = 1;
+		while (names.has(`Untitled-${number}`)) {
+			number++;
+		}
+		const document = TextDocument.createUntitled(`Untitled-${number}`, this.connection.files, this.services);
+		this.addDocument(document);
+		this.activate(document, true);
 	}
 
 	async closeEditor(tab = this.activeTab): Promise<boolean> {
@@ -299,23 +397,31 @@ export class Workbench extends Disposable {
 				"Your changes will be lost if you don't save them.",
 				['Save', "Don't Save", 'Cancel'],
 			);
-			if (answer === 'Save' ? !(await this.save(tab)) : answer !== "Don't Save") {
+			if (answer === 'Save' ? !(await this.saveBeforeClosing(tab)) : answer !== "Don't Save") {
 				return false;
 			}
 		}
+		this.removeTab(tab);
+		return true;
+	}
+
+	private async saveBeforeClosing(document: TextDocument): Promise<boolean> {
+		return document.isUntitled ? (await this.writeAs(document)) !== undefined : this.save(document);
+	}
+
+	/** Zamyka kartę bez pytania o niezapisane zmiany. */
+	private removeTab(tab: Tab): void {
 		this.tabs.splice(this.tabs.indexOf(tab), 1);
 		this.history = this.history.filter(candidate => candidate !== tab);
 		if (isDocument(tab)) {
 			carryFind(tab.editor, this.lastDocument?.editor);
-			this.fileWatchers.get(tab)?.dispose();
-			this.fileWatchers.delete(tab);
+			this.stopWatching(tab);
 		}
 		if (this.active) {
 			this.rememberFile(this.active.uri);
 		}
 		tab.dispose();
 		this.setFocus(!this.tabs.length && this.isSideBarVisible ? 'sideBar' : this.focusedPart);
-		return true;
 	}
 
 	switchEditor(delta: number): void {
@@ -333,12 +439,15 @@ export class Workbench extends Disposable {
 
 	toggleSideBar(): void {
 		if (this.isSideBarVisible) {
-			this.isSideBarVisible = false;
-			this.search.setVisible(false);
-			this.setFocus('editor');
+			this.hideSideBar();
 		} else {
 			this.focusSideBar();
 		}
+	}
+	private hideSideBar(): void {
+		this.isSideBarVisible = false;
+		this.search.setVisible(false);
+		this.setFocus('editor');
 	}
 
 	focusSideBar(): void {
@@ -359,6 +468,9 @@ export class Workbench extends Disposable {
 		this.showSideBar('search');
 	}
 	private showSideBar(view: SideBarView): void {
+		if (view !== 'explorer') {
+			this.fileOperations.cancelEdit();
+		}
 		this.sideBarView = view;
 		this.isSideBarVisible = true;
 		this.search.setVisible(view === 'search');
@@ -404,7 +516,7 @@ export class Workbench extends Disposable {
 
 	async openFocused(moveFocus: boolean): Promise<void> {
 		const item = this.explorer?.focused;
-		if (!item) {
+		if (!item?.parent) {
 			return;
 		}
 		if (!item.isDirectory) {
@@ -417,14 +529,141 @@ export class Workbench extends Disposable {
 	}
 
 	async quit(): Promise<void> {
+		if (await this.closeUnsavedEditors()) {
+			this.exit();
+		}
+	}
+
+	/** Pyta po kolei o niezapisane pliki. Zwraca `false`, gdy użytkownik zrezygnował. */
+	private async closeUnsavedEditors(): Promise<boolean> {
 		for (const document of this.documents.filter(candidate => candidate.isDirty)) {
 			this.activate(document, true);
 			if (!(await this.closeEditor(document))) {
-				return;
+				return false;
 			}
 		}
-		this.exit();
+		return true;
 	}
+
+	openMenu(): void {
+		this.quickInput.cancel(QuickInputHideReason.Blur);
+		this.updateContextKeys();
+		this.menuBar.open();
+		this.requestRender();
+	}
+
+	//#region Katalog i okna wyboru pliku
+	/** Katalog zastępuje bieżący, a plik otwiera się na karcie. */
+	async openFileOrFolderDialog(): Promise<void> {
+		const picked = await this.showFileDialog(async () => this.fileDialogs.openFileOrFolder(await this.dialogFolder()));
+		if (!picked) {
+			return;
+		}
+		const { isDirectory } = await this.navigate(this.connection.files.stat(picked));
+		if (isDirectory) {
+			await this.openFolder(picked);
+		} else {
+			await this.navigate(this.openFile(picked));
+		}
+	}
+
+	async openFolderDialog(): Promise<void> {
+		const folder = await this.showFileDialog(async () => this.fileDialogs.openFolder(await this.dialogFolder()));
+		if (folder) {
+			await this.openFolder(folder);
+		}
+	}
+
+	/** Okno zaczyna obok otwartego katalogu, bo tam zwykle leżą inne repozytoria. Pliki z tego katalogu szybciej otwiera `Ctrl+P`. */
+	private async dialogFolder(): Promise<URI> {
+		return this.explorer ? parentOf(this.explorer.root.uri) : (this.newFileFolder ?? (await this.userHome()));
+	}
+
+	/** Otwiera inny katalog w miejsce bieżącego. Terminale działają dalej, żeby nie przerwać uruchomionych w nich programów. */
+	private async openFolder(folder: URI): Promise<void> {
+		if (folder.path === this.explorer?.root.uri.path) {
+			this.showSideBar('explorer');
+		} else if (await this.closeUnsavedEditors()) {
+			await this.navigate(this.changeFolder(folder));
+		}
+	}
+
+	async closeFolder(): Promise<void> {
+		if (this.explorer && (await this.closeUnsavedEditors())) {
+			await this.navigate(this.changeFolder(undefined));
+		}
+	}
+
+	/** Karty, wyniki wyszukiwania i ostatnie pliki dotyczą poprzedniego katalogu, więc znikają razem z nim, jak w VS Code. */
+	private async changeFolder(folder: URI | undefined): Promise<void> {
+		for (const tab of [...this.tabs]) {
+			this.removeTab(tab);
+		}
+		this.recentFiles = [];
+		const explorer = folder && new Explorer(folder, this.connection.files, error => this.notify('error', error.message));
+		this.openedFolder.value = explorer;
+		this.search.clear();
+		this.explorerScrollTop = 0;
+		if (explorer) {
+			explorer.onDidChange(() => this.requestRender());
+			this.showSideBar('explorer');
+			await explorer.expand(explorer.root);
+		} else {
+			this.hideSideBar();
+		}
+	}
+
+	/** Otwiera okno i wstrzymuje klawisze, dopóki nie będzie gotowe na pisanie. */
+	private showFileDialog(open: () => Promise<URI | undefined>): Promise<URI | undefined> {
+		const isReady = this.quickInput.whenNextReady(),
+			result = open();
+		void this.navigate(Promise.race([isReady, result])).catch(() => undefined);
+		return result;
+	}
+
+	/** Tu trafiają nowe pliki: obok ostatnio używanego, o ile leży w otwartym katalogu, a inaczej do samego katalogu. */
+	private get newFileFolder(): URI | undefined {
+		const root = this.explorer?.root.uri,
+			last = this.history.find((tab): tab is TextDocument => isDocument(tab) && !tab.isUntitled)?.uri;
+		return last && (!root || isInFolder(last, root)) ? parentOf(last) : root;
+	}
+
+	private async userHome(): Promise<URI> {
+		return serverUri(await this.connection.environment('userHome', undefined));
+	}
+
+	private createFileDialogs(): FileDialogs {
+		return new FileDialogs(this.services, {
+			files: this.connection.files,
+			quickInput: this.quickInput.service,
+			userHome: () => this.userHome(),
+			notify: message => this.notify('info', message),
+		});
+	}
+
+	private createFileOperations(): FileOperations {
+		return new FileOperations(this.services, {
+			files: this.connection.files,
+			explorer: () => this.explorer,
+			hasExplorerFocus: () => this.hasExplorerFocus,
+			focusExplorer: () => this.showSideBar('explorer'),
+			activeFile: () => (this.active?.isUntitled ? undefined : this.active?.uri),
+			documentsIn: resource => this.documentsIn(resource),
+			openFile: file => this.openFile(file),
+			openUntitled: () => this.newUntitledFile(),
+			didMove: (source, target) => this.moveDocuments(source, target),
+			didDelete: resource => {
+				for (const document of this.documentsIn(resource)) {
+					this.removeTab(document);
+				}
+			},
+			navigate: change => this.navigate(change),
+			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
+			showStatus: message => this.showStatus(message),
+			reportError: message => this.fail(message),
+		});
+	}
+	//#endregion
 
 	//#region Panel z terminalem
 	showPanel(): void {
@@ -530,7 +769,8 @@ export class Workbench extends Disposable {
 			files: this.connection.files,
 			onDidOpenDocument: this.didOpenDocument.event,
 			open: (uri, range, moveFocus) => this.openListedFile(uri, range, moveFocus),
-			save: document => this.save(document),
+			// Plik bez nazwy zostaje niezapisany, bo pytanie o miejsce przerwałoby zamianę w projekcie.
+			save: async document => document.isUntitled || this.save(document),
 			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
 			reportError: message => this.fail(message),
 		});
@@ -661,7 +901,7 @@ export class Workbench extends Disposable {
 	private async openListedFile(uri: URI, range: IRange | undefined, moveFocus = true): Promise<TextDocument | undefined> {
 		if (!(await this.isFile(uri))) {
 			this.recentFiles = this.recentFiles.filter(file => file.path !== uri.path);
-			this.fail(`Unable to open '${uri.path.slice(uri.path.lastIndexOf('/') + 1)}': File not found`);
+			this.fail(`Unable to open '${nameOf(uri)}': File not found`);
 			return undefined;
 		}
 		const document = await this.openFile(uri, moveFocus);
@@ -682,7 +922,7 @@ export class Workbench extends Disposable {
 
 	private async openFile(uri: URI, moveFocus = true): Promise<TextDocument | undefined> {
 		const key = uri.toString();
-		let document = this.documents.find(candidate => candidate.uri.toString() === key);
+		let document = this.findDocument(uri);
 		if (!document) {
 			const opening = this.opening.get(key) ?? this.loadDocument(uri).finally(() => this.opening.delete(key));
 			this.opening.set(key, opening);
@@ -697,15 +937,67 @@ export class Workbench extends Disposable {
 	private async loadDocument(uri: URI): Promise<TextDocument | undefined> {
 		try {
 			const document = await TextDocument.open(uri, this.connection.files, this.services, this.languages);
-			document.editor.onDidChange(() => this.requestRender());
-			document.onDidChangeState(() => this.requestRender());
-			this.fileWatchers.set(document, this.connection.files.watch(uri, { recursive: false, excludes: [] }));
-			this.addTab(document);
-			this.didOpenDocument.fire(document);
+			this.addDocument(document);
 			return document;
 		} catch (error) {
-			this.fail(`Unable to open '${uri.path.slice(uri.path.lastIndexOf('/') + 1)}': ${error.message}`);
+			this.fail(`Unable to open '${nameOf(uri)}': ${error.message}`);
 			return undefined;
+		}
+	}
+
+	private addDocument(document: TextDocument): void {
+		this.addTab(document);
+		this.watchDocument(document);
+	}
+
+	private watchDocument(document: TextDocument): void {
+		document.editor.onDidChange(() => this.requestRender());
+		document.onDidChangeState(() => this.requestRender());
+		if (!document.isUntitled) {
+			this.fileWatchers.set(document, this.connection.files.watch(document.uri, { recursive: false, excludes: [] }));
+		}
+		this.didOpenDocument.fire(document);
+	}
+
+	private stopWatching(document: TextDocument): void {
+		this.fileWatchers.get(document)?.dispose();
+		this.fileWatchers.delete(document);
+	}
+
+	private findDocument(uri: URI): TextDocument | undefined {
+		return this.documents.find(document => document.uri.toString() === uri.toString());
+	}
+
+	private documentsIn(resource: URI): TextDocument[] {
+		return this.documents.filter(({ uri }) => uri.toString() === resource.toString() || isInFolder(uri, resource));
+	}
+
+	/** Karta zostaje na swoim miejscu, ale pokazuje plik pod nowym adresem. */
+	private async replaceDocument(document: TextDocument, uri: URI, written?: WrittenCopy): Promise<void> {
+		const next = await document.withUri(uri, this.languages, written),
+			index = this.tabs.indexOf(document);
+		if (index < 0) {
+			// Użytkownik zdążył zamknąć kartę.
+			next.dispose();
+			return;
+		}
+		this.tabs[index] = next;
+		this.history = this.history.map(tab => (tab === document ? next : tab));
+		if (!written) {
+			// Po zmianie nazwy pliku pod starym adresem już nie ma.
+			this.recentFiles = this.recentFiles.filter(file => file.path !== document.uri.path);
+		}
+		this.rememberFile(uri);
+		carryFind(document.editor, next.editor);
+		this.stopWatching(document);
+		document.dispose();
+		this.watchDocument(next);
+		this.requestRender();
+	}
+
+	private async moveDocuments(source: URI, target: URI): Promise<void> {
+		for (const document of this.documentsIn(source)) {
+			await this.replaceDocument(document, target.with({ path: target.path + document.uri.path.slice(source.path.length) }));
 		}
 	}
 
@@ -735,17 +1027,20 @@ export class Workbench extends Disposable {
 		// Powiększony panel zasłania edytor, więc fokus w edytorze przywraca zwykły układ.
 		this.isPanelMaximized &&= part !== 'editor';
 		this.quickInput.cancel(QuickInputHideReason.Blur);
+		this.menuBar.close();
+		if (part !== 'sideBar') {
+			this.fileOperations.cancelEdit();
+		}
 		this.focusedPart = part;
 		this.requestRender();
 	}
 
 	private registerQuickAccess(): IDisposable {
 		const { services, connection } = this;
-		const commands = {
-			executeCommand: (id: string, ...args: unknown[]) => this.executeCommand(id, ...args),
-		} as unknown as ICommandService;
 		const dialogs = { error: async (message: string, detail?: string) => this.fail(detail ? `${message}: ${detail}` : message) };
-		const palette = this._register(new CommandPalette(services, this.keybindings.service, commands, dialogs as unknown as IDialogService));
+		const palette = this._register(
+			new CommandPalette(services, this.keybindings.service, this.commands, dialogs as unknown as IDialogService),
+		);
 		const quickOpen = this._register(
 			new QuickOpen({
 				folder: () => this.explorer?.root.uri,
@@ -806,6 +1101,9 @@ export class Workbench extends Disposable {
 	//#endregion
 
 	private rememberFile(uri: URI): void {
+		if (uri.scheme === Schemas.untitled) {
+			return;
+		}
 		this.recentFiles = [uri, ...this.recentFiles.filter(file => file.path !== uri.path)].slice(0, MAX_RECENT_FILES);
 	}
 
@@ -860,6 +1158,10 @@ export class Workbench extends Disposable {
 			if (event.type === 'key') {
 				this.handleDialogKey(event);
 			}
+		} else if (this.menuBar.isOpen) {
+			this.handleMenuInput(event);
+		} else if (this.hasExplorerFocus && !this.keybindings.isChordPending && this.fileOperations.handleInput(event)) {
+			this.requestRender();
 		} else if (this.hasEditorFocus && this.active?.editor.header?.handleInput(event)) {
 			this.keybindings.cancelChord();
 			this.requestRender();
@@ -883,6 +1185,24 @@ export class Workbench extends Disposable {
 			// Terminal wysyła wklejone końce linii jako powrót karetki.
 			this.focusedInput?.trigger('keyboard', 'paste', { text: event.text.replace(/\r\n?/g, '\n') });
 		}
+	}
+
+	private handleMenuInput(event: InputEvent): void {
+		if (event.type === 'key') {
+			this.menuBar.handleKey(event);
+		} else if (event.type === 'text') {
+			const [char, ...rest] = Array.from(event.text);
+			if (rest.length) {
+				// Pierwsza litera mogła wybrać polecenie, więc reszta dotyczy już tego, co otworzyło.
+				this.inputQueue.unshift({ type: 'text', text: rest.join('') });
+			}
+			if (char === ' ') {
+				this.menuBar.handleKey(characterKey(char));
+			} else {
+				this.menuBar.pressMnemonic(char!);
+			}
+		}
+		this.requestRender();
 	}
 
 	/** Zwykły znak w polu tekstowym jest poleceniem tylko wtedy, gdy przypisał go użytkownik. */
@@ -978,7 +1298,7 @@ export class Workbench extends Disposable {
 
 	private updateContextKeys(): void {
 		const { contextKeys } = this.services,
-			isExplorerFocused = this.hasSideBarFocus && this.sideBarView === 'explorer',
+			isExplorerFocused = this.hasExplorerFocus && !this.explorer?.edit,
 			keybindingsEditor = this.hasEditorFocus ? this.keybindingsEditor : undefined;
 		contextKeys.createKey<boolean>('filesExplorerFocus', false).set(isExplorerFocused);
 		contextKeys
@@ -990,6 +1310,7 @@ export class Workbench extends Disposable {
 		contextKeys.createKey<boolean>('sideBarVisible', false).set(this.isSideBarVisible);
 		contextKeys.createKey<boolean>('notificationToastsVisible', false).set(this.notifications.length > 0);
 		contextKeys.createKey<boolean>('editorIsOpen', false).set(this.activeTab !== undefined);
+		this.updateMenuContextKeys(isExplorerFocused);
 		EditorContextKeys.textInputFocus.bindTo(contextKeys).set(this.focusedInput !== undefined);
 		this.quickInput.updateContextKeys();
 		if (this.active) {
@@ -998,6 +1319,19 @@ export class Workbench extends Disposable {
 			EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(false);
 			EditorContextKeys.focus.bindTo(contextKeys).set(false);
 		}
+	}
+
+	/** Od tych kluczy zależy dostępność pozycji menu „File”. */
+	private updateMenuContextKeys(isExplorerFocused: boolean): void {
+		const { contextKeys } = this.services,
+			{ active, explorer } = this;
+		contextKeys.createKey<string>('workbenchState', 'empty').set(explorer ? 'folder' : 'empty');
+		contextKeys.createKey<boolean>('fileIsOpen', false).set(active !== undefined);
+		contextKeys.createKey<boolean>('activeEditorCanRevert', false).set(active?.isUntitled === false);
+		contextKeys.createKey<boolean>('dirtyWorkingCopies', false).set(this.documents.some(document => document.isDirty));
+		contextKeys
+			.createKey<boolean>('explorerItemSelected', false)
+			.set(isExplorerFocused ? explorer?.focused?.parent !== undefined : active !== undefined && (explorer?.contains(active.uri) ?? false));
 	}
 
 	private showStatus(message: string): void {
@@ -1030,28 +1364,33 @@ export class Workbench extends Disposable {
 			icon,
 			isActive: this.isSideBarVisible && view === this.sideBarView,
 		}));
-		put(0, 0, views.activityBar(theme, this.bodyRows, activities));
+		screen.put(0, 0, titleBar(theme, columns, this.title, this.menuBar.isOpen));
+		put(0, TITLE_BAR_ROWS, views.activityBar(theme, this.bodyRows, activities));
 
 		let cursor: { x: number; y: number } | undefined;
 		if (sideWidth) {
 			const view = this.renderSideBar(sideWidth - views.SIDE_BAR_BORDER_WIDTH);
-			put(views.ACTIVITY_WIDTH, 0, views.withSideBarBorder(theme, view.rows));
-			cursor = view.cursor && { x: views.ACTIVITY_WIDTH + view.cursor.x, y: view.cursor.y };
+			put(views.ACTIVITY_WIDTH, TITLE_BAR_ROWS, views.withSideBarBorder(theme, view.rows));
+			cursor = view.cursor && { x: views.ACTIVITY_WIDTH + view.cursor.x, y: TITLE_BAR_ROWS + view.cursor.y };
 		}
 		if (!editorAreaRows) {
 			// Powiększony panel zajmuje miejsce edytora.
 		} else if (this.activeTab) {
 			const tabs = this.tabs.map(tab => ({ name: tab.name, isActive: tab === this.activeTab, isDirty: tab.isDirty }));
-			screen.put(editorX, 0, views.tabs(theme, editorWidth, tabs));
-			const view = this.renderTab(this.activeTab, editorWidth, editorAreaRows - TAB_ROWS);
-			put(editorX, TAB_ROWS, view.rows);
-			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: TAB_ROWS + view.cursor.y };
+			screen.put(editorX, TITLE_BAR_ROWS, views.tabs(theme, editorWidth, tabs));
+			const view = this.renderTab(this.activeTab, editorWidth, editorAreaRows - TAB_ROWS),
+				y = TITLE_BAR_ROWS + TAB_ROWS;
+			put(editorX, y, view.rows);
+			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: y + view.cursor.y };
 		} else {
 			put(
 				editorX,
-				0,
+				TITLE_BAR_ROWS,
 				views.welcome(theme, editorWidth, editorAreaRows, [
 					['Show All Commands', this.keybindings.label('workbench.action.showCommands')],
+					['File Menu', this.keybindings.label('workbench.actions.menubar.focus')],
+					['Open File or Folder', this.keybindings.label('workbench.action.files.openFileFolder')],
+					['New File', this.keybindings.label('explorer.newFile')],
 					['Go to File', this.keybindings.label('workbench.action.quickOpen')],
 					['Find in Files', this.keybindings.label('workbench.action.findInFiles')],
 					['Toggle Terminal', this.keybindings.label('workbench.action.terminal.toggleTerminal')],
@@ -1064,16 +1403,24 @@ export class Workbench extends Disposable {
 		if (panelRows) {
 			this.layoutPanel();
 			const view = this.panel.render(this.hasPanelFocus);
-			put(editorX, editorAreaRows, view.rows);
-			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: editorAreaRows + view.cursor.y };
+			put(editorX, TITLE_BAR_ROWS + editorAreaRows, view.rows);
+			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: TITLE_BAR_ROWS + editorAreaRows + view.cursor.y };
 		}
-		screen.put(0, this.bodyRows, views.statusBar(theme, columns, this.statusMessage, this.statusItems()));
+		const statusY = TITLE_BAR_ROWS + this.bodyRows;
+		screen.put(0, statusY, views.statusBar(theme, columns, this.statusMessage, this.statusItems()));
 
 		if (this.notifications[0]) {
 			const { severity, message } = this.notifications[0],
 				width = Math.min(MAX_NOTIFICATION_WIDTH, columns - 4),
 				box = views.notification(theme, width, severity, message);
-			put(columns - width - 1, this.bodyRows - box.length, box);
+			put(columns - width - 1, statusY - box.length, box);
+		}
+		if (this.menuBar.isOpen) {
+			const { entries, focused, scrollTop } = this.menuBar,
+				view = menu(theme, { entries, focused, maxRows: rows - TITLE_BAR_ROWS, scrollTop });
+			this.menuBar.scrollTop = view.scrollTop;
+			put(0, TITLE_BAR_ROWS, view.rows);
+			cursor = undefined;
 		}
 		const quickInput = this.quickInput.render(columns, rows);
 		if (quickInput) {
@@ -1092,6 +1439,10 @@ export class Workbench extends Disposable {
 		this.terminal.draw(cursor);
 	}
 
+	private get title(): string {
+		return [this.activeTab?.name, this.explorer?.root.name, APPLICATION_NAME].filter(Boolean).join(' - ');
+	}
+
 	private renderTab(tab: Tab, width: number, rows: number): RenderedView {
 		if (!isDocument(tab)) {
 			return tab.render(width, rows, this.hasEditorFocus);
@@ -1099,7 +1450,7 @@ export class Workbench extends Disposable {
 		tab.editor.layout(width, rows - BREADCRUMB_ROWS);
 		const view = tab.editor.render(this.hasEditorFocus);
 		return {
-			rows: [views.breadcrumbs(this.theme, width, this.pathSegments(tab.uri)), ...view.rows],
+			rows: [views.breadcrumbs(this.theme, width, tab.isUntitled ? [tab.name] : this.pathSegments(tab.uri)), ...view.rows],
 			cursor: view.cursor && { x: view.cursor.x, y: BREADCRUMB_ROWS + view.cursor.y },
 		};
 	}
@@ -1108,21 +1459,27 @@ export class Workbench extends Disposable {
 		if (this.sideBarView === 'search') {
 			return this.search.render(width, this.bodyRows, this.hasSearchFocus);
 		}
-		return { rows: this.explorer ? this.renderExplorer(this.explorer, width) : [], cursor: undefined };
+		return this.explorer ? this.renderExplorer(this.explorer, width) : { rows: [], cursor: undefined };
 	}
 
-	private renderExplorer(explorer: Explorer, width: number): Row[] {
-		const { items, focused } = explorer,
-			index = items.indexOf(focused!);
+	private renderExplorer(explorer: Explorer, width: number): RenderedView {
+		const { items, focused, edit } = explorer,
+			index = items.indexOf((edit?.item ?? focused)!);
 		explorer.pageSize = Math.max(1, this.bodyRows - views.SIDE_BAR_HEADER_ROWS);
 		this.explorerScrollTop = views.scrollTopFor(index, this.explorerScrollTop, explorer.pageSize, items.length);
 		return views.sideBar(this.theme, this.bodyRows, width, {
 			title: explorer.root.name,
+			isRootFocused: focused === explorer.root && !edit,
 			items,
 			focusedItem: focused,
 			activePath: this.active?.uri.path,
 			hasFocus: this.hasSideBarFocus,
 			scrollTop: this.explorerScrollTop,
+			edit: edit && {
+				item: edit.item,
+				problem: edit.visibleProblem,
+				render: inputWidth => edit.input.render(inputWidth, this.hasSideBarFocus),
+			},
 		});
 	}
 

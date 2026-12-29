@@ -77,6 +77,16 @@ export class TextInput extends Disposable {
 		this.editor.revealPosition(this.editor.getPosition());
 	}
 
+	/** Wpisuje tekst w miejsce zaznaczenia; pusty tylko je usuwa. */
+	replaceSelection(text: string): void {
+		// Źródło inne niż klawiatura wpisuje tekst jedną zmianą, a nie znak po znaku.
+		if (text) {
+			this.editor.trigger('replaceSelection', 'type', { text });
+		} else {
+			this.editor.trigger('replaceSelection', 'cut', undefined);
+		}
+	}
+
 	render(width: number, isFocused: boolean, placeholder = this.placeholder): { row: Row; cursor: number | undefined } {
 		const { theme } = this.services;
 		this.editor.layout(width, 1);

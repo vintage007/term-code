@@ -9,6 +9,7 @@ import {
 	type Emitter,
 	type IEnvironmentService,
 	type IFileChange,
+	type IFileDeleteOptions,
 	type IFileWriteOptions,
 	type ILogService,
 	type ISessionFileWatcher,
@@ -16,11 +17,14 @@ import {
 	type RemoteAgentConnectionContext,
 	type UriComponents,
 } from '../upstream/server.js';
+import { deletablePath } from './deletablePath.js';
 import type { RecoveryStore } from './recovery.js';
 
+/** Tyle razy próbujemy usunąć katalog, w którym w tym czasie powstają pliki. Tak samo jak VS Code. */
+const DELETE_RETRIES = 3;
 const OUT_OF_SPACE = new Set(['ENOSPC', 'EDQUOT']);
 
-/** Dostęp do dysku z VS Code, uzupełniony o kopię na czas zapisu. */
+/** Dostęp do dysku z VS Code, uzupełniony o kopię na czas zapisu i usuwanie na miejscu. */
 export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	private readonly pending = new Set<Promise<void>>();
 
@@ -34,20 +38,32 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	}
 
 	override writeFile(resource: URI, content: Uint8Array, options: IFileWriteOptions): Promise<void> {
-		const write = this.writeWithCopy(resource, content, options);
-		const settled = write.then(
-			() => undefined,
-			() => undefined,
-		);
-		this.pending.add(settled);
-		void settled.then(() => this.pending.delete(settled));
-		return write;
+		return this.track(this.writeWithCopy(resource, content, options));
+	}
+
+	/**
+	 * Oryginał przenosi katalog do wspólnego `/tmp`, a kasuje go w tle. Treść byłaby tam widoczna dla innych, a po
+	 * zakończeniu programu zostałaby na dysku. Dowiązanie znika samo, bez katalogu, na który wskazuje.
+	 */
+	override delete(resource: URI, options: IFileDeleteOptions): Promise<void> {
+		return options.recursive ? this.track(deleteInPlace(this.toFilePath(resource))) : super.delete(resource, options);
 	}
 
 	async whenIdle(): Promise<void> {
 		while (this.pending.size) {
 			await Promise.all(this.pending);
 		}
+	}
+
+	/** Serwer nie skończy pracy przed tą operacją. */
+	private track(operation: Promise<void>): Promise<void> {
+		const settled = operation.then(
+			() => undefined,
+			() => undefined,
+		);
+		this.pending.add(settled);
+		void settled.then(() => this.pending.delete(settled));
+		return operation;
 	}
 
 	private async writeWithCopy(resource: URI, content: Uint8Array, options: IFileWriteOptions): Promise<void> {
@@ -87,6 +103,10 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 			return async () => undefined;
 		}
 	}
+}
+
+async function deleteInPlace(filePath: string): Promise<void> {
+	await fs.rm(deletablePath(filePath), { recursive: true, maxRetries: DELETE_RETRIES });
 }
 
 async function stat(file: string): Promise<{ size: number; mtimeMs: number } | undefined> {

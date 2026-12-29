@@ -10,6 +10,12 @@ import pty from 'node-pty';
 /** Z zapasem na wolne maszyny, np. runner CI. Udany test nie czeka do końca limitu. */
 const WAIT_MS = 15_000;
 const POLL_MS = 5;
+/**
+ * Dysk w pamięci, o ile system go ma. Program wstrzymuje klawisze najwyżej na sekundę, a zapis z `fsync` na dysku runnera
+ * CI trwał czasem dłużej, więc klawisze wysłane bez czekania trafiały w poprzedni stan.
+ */
+const MEMORY_DISK = '/dev/shm';
+const FIXTURES = fs.existsSync(MEMORY_DISK) ? MEMORY_DISK : os.tmpdir();
 /** Program otacza każdą klatkę tymi kodami, żeby terminal pokazał ją w całości. */
 const FRAME_START = '\x1b[?2026h',
 	FRAME_END = '\x1b[?2026l';
@@ -29,7 +35,10 @@ export const KEY = {
 	f1: '\x1bOP',
 	f3: '\x1bOR',
 	shiftF3: '\x1b[1;2R',
+	f2: '\x1bOQ',
 	f6: '\x1b[17~',
+	f10: '\x1b[21~',
+	saveAs: '\x1b[115;6u',
 	alt: (letter: string): string => `\x1b${letter}`,
 	nextTab: '\x1d',
 	previousTab: '\x1b[91;5u',
@@ -67,7 +76,7 @@ export interface Fixture {
 }
 
 export function createFixture(files: Record<string, string | Buffer>): Fixture {
-	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-e2e-'))),
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(FIXTURES, 'tc-e2e-'))),
 		work = path.join(root, 'projekt'),
 		data = path.join(root, 'dane');
 	fs.mkdirSync(work);
@@ -157,6 +166,10 @@ export class App {
 	}
 	get cursor(): { x: number; y: number } {
 		return { x: this.term.buffer.active.cursorX, y: this.term.buffer.active.cursorY };
+	}
+	/** Wiersz z kartami i nagłówkiem paska bocznego, pod paskiem z menu. */
+	get tabs(): string {
+		return this.screen[1]!;
 	}
 	get status(): string {
 		return this.screen.at(-1)!;

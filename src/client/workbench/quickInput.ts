@@ -19,6 +19,7 @@ import {
 	type IQuickPickWillAcceptEvent,
 	type QuickPickInput,
 } from '../../upstream/quickInput.js';
+import { setInsertTextHandler } from '../../upstream/fileDialog.js';
 import * as views from './views.js';
 
 const MAX_WIDTH = 80,
@@ -27,11 +28,18 @@ const MAX_WIDTH = 80,
 const ROWS_LEFT_BELOW = 3;
 /** Dłużej klawisze listy nie czekają na wyniki, żeby zawieszony dysk nie zablokował programu. */
 const RESULTS_WAIT_MS = 1_000;
+/** Żadna pozycja nie jest wybrana. */
+const NO_ITEM = -1;
 
 /** Lista wyboru z polem tekstowym. Odpowiada `QuickPick` i `InputBox` z VS Code; ma te pola, których używa jego kod. */
 class TerminalQuickPick extends Disposable {
 	placeholder: string | undefined;
 	contextKey: string | undefined;
+	title: string | undefined;
+	/** Okno z przyciskami: Enter bez wybranej pozycji naciska pierwszy, a Escape drugi. */
+	ok = false;
+	okLabel: string | undefined;
+	customLabel: string | undefined;
 	validationMessage: string | undefined;
 	itemActivation = ItemActivation.FIRST;
 	selectedItems: readonly IQuickPickItem[] = [];
@@ -48,19 +56,24 @@ class TerminalQuickPick extends Disposable {
 	private readonly willAccept = this._register(new Emitter<IQuickPickWillAcceptEvent>());
 	private readonly didAccept = this._register(new Emitter<IQuickPickDidAcceptEvent>());
 	private readonly didChangeActive = this._register(new Emitter<IQuickPickItem[]>());
-	private readonly didBecomeIdle = this._register(new Emitter<void>());
+	private readonly didSettle = this._register(new Emitter<void>());
+	/** Trwająca praca słuchaczy `onDidChangeValue`, np. odczyt katalogu po zmianie ścieżki. */
+	private readonly reactions = new Set<Promise<unknown>>();
 	private readonly didHideEmitter = this._register(new Emitter<IQuickInputHideEvent>());
 	private readonly didDispose = this._register(new Emitter<void>());
-	readonly onDidChangeValue = this.didChangeValue.event;
+	readonly onDidChangeValue: Event<string> = (listener, thisArgument, disposables) =>
+		this.didChangeValue.event(value => this.trackReaction(listener.call(thisArgument, value)), undefined, disposables);
 	readonly onWillAccept = this.willAccept.event;
 	readonly onDidAccept = this.didAccept.event;
 	readonly onDidChangeActive = this.didChangeActive.event;
-	readonly onDidBecomeIdle = this.didBecomeIdle.event;
+	readonly onDidSettle = this.didSettle.event;
 	readonly onDidHide = this.didHideEmitter.event;
 	readonly onDispose = this.didDispose.event;
 	/** Przyciski przy pozycjach wymagają myszy, której program jeszcze nie obsługuje. */
 	readonly onDidTriggerItemButton = Event.None;
 	readonly onDidTriggerSeparatorButton = Event.None;
+	readonly onDidTriggerButton = Event.None;
+	readonly onDidCustom = Event.None;
 
 	constructor(
 		readonly type: QuickInputType,
@@ -98,13 +111,27 @@ class TerminalQuickPick extends Disposable {
 		return this.allItems;
 	}
 	set items(items: readonly QuickPickInput[]) {
+		if (items === this.allItems) {
+			// Okno wyboru pliku ustawia te same pozycje po pytaniu, które je zasłoniło. Wybór ma zostać.
+			return;
+		}
 		this.allItems = items;
 		const last = this.choices.length - 1;
 		this.scrollTop = 0;
-		this.activate(
-			this.itemActivation === ItemActivation.SECOND ? Math.min(1, last) : this.itemActivation === ItemActivation.LAST ? last : 0,
-		);
+		this.activate(this.initialIndex(last));
 		this.itemActivation = ItemActivation.FIRST;
+	}
+	private initialIndex(last: number): number {
+		switch (this.itemActivation) {
+			case ItemActivation.NONE:
+				return NO_ITEM;
+			case ItemActivation.SECOND:
+				return Math.min(1, last);
+			case ItemActivation.LAST:
+				return last;
+			default:
+				return 0;
+		}
 	}
 
 	/** Pozycje do wyboru, każda z nazwą grupy, którą zaczyna. */
@@ -126,7 +153,14 @@ class TerminalQuickPick extends Disposable {
 		return active ? [active.item] : [];
 	}
 	set activeItems([item]: readonly IQuickPickItem[]) {
-		this.activate(Math.max(0, item ? this.choices.findIndex(choice => choice.item === item) : 0));
+		this.activate(
+			item
+				? Math.max(
+						0,
+						this.choices.findIndex(choice => choice.item === item),
+					)
+				: NO_ITEM,
+		);
 	}
 
 	get busy(): boolean {
@@ -134,10 +168,28 @@ class TerminalQuickPick extends Disposable {
 	}
 	set busy(busy: boolean) {
 		this.isBusy = busy;
-		if (!busy) {
-			this.didBecomeIdle.fire();
-		}
+		this.checkSettled();
 		this.quickInput.update(this);
+	}
+
+	/** Pozycje i wybór odpowiadają już wpisanemu tekstowi. */
+	get isSettled(): boolean {
+		return !this.isBusy && !this.reactions.size;
+	}
+	private checkSettled(): void {
+		if (this.isSettled) {
+			this.didSettle.fire();
+		}
+	}
+	private trackReaction(reaction: unknown): void {
+		if (reaction instanceof Promise) {
+			this.reactions.add(reaction);
+			const finish = (): void => {
+				this.reactions.delete(reaction);
+				this.checkSettled();
+			};
+			reaction.then(finish, finish);
+		}
 	}
 
 	focus(focus: QuickPickFocus, pageSize = 1): void {
@@ -154,7 +206,7 @@ class TerminalQuickPick extends Disposable {
 			case QuickPickFocus.Next:
 				return this.activate((this.activeIndex + 1) % count);
 			case QuickPickFocus.Previous:
-				return this.activate((this.activeIndex + last) % count);
+				return this.activate(this.activeIndex > 0 ? this.activeIndex - 1 : last);
 			case QuickPickFocus.NextPage:
 				return this.activate(Math.min(last, this.activeIndex + pageSize));
 			case QuickPickFocus.PreviousPage:
@@ -173,6 +225,10 @@ class TerminalQuickPick extends Disposable {
 		}
 	}
 
+	inputHasFocus(): boolean {
+		return this.quickInput.isShown(this);
+	}
+
 	show(): void {
 		this.quickInput.show(this);
 	}
@@ -185,7 +241,7 @@ class TerminalQuickPick extends Disposable {
 	}
 
 	private activate(index: number): void {
-		this.activeIndex = Math.max(0, index);
+		this.activeIndex = index;
 		this.didChangeActive.fire([...this.activeItems]);
 		this.quickInput.update(this);
 	}
@@ -201,6 +257,7 @@ export class QuickInput extends Disposable {
 	private listRows = 1;
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
+	private readonly didShow = this._register(new Emitter<void>());
 
 	constructor(private readonly services: EditorServices) {
 		super();
@@ -213,6 +270,7 @@ export class QuickInput extends Disposable {
 			}),
 		);
 		this._register(this.input.editor.onDidChange(() => this.didChange.fire()));
+		setInsertTextHandler(text => this.input.replaceSelection(text));
 		this.service = {
 			createQuickPick: () => new TerminalQuickPick(QuickInputType.QuickPick, this),
 			createInputBox: () => new TerminalQuickPick(QuickInputType.InputBox, this),
@@ -233,7 +291,18 @@ export class QuickInput extends Disposable {
 		(await this.whenResultsReady())?.focus(focus, this.listRows);
 	}
 	async accept(): Promise<void> {
-		(await this.whenResultsReady())?.accept();
+		const pick = await this.whenResultsReady();
+		pick?.accept();
+		if (pick?.ok) {
+			// Okno sprawdza ścieżkę na serwerze. Następny klawisz dotyczy dopiero tego, co z tego wyniknie.
+			await this.whenIdle(pick);
+			await new Promise(resolve => setImmediate(resolve));
+		}
+	}
+	/** Kończy się, gdy następna lista jest na ekranie i ma wyniki. */
+	async whenNextReady(): Promise<void> {
+		await Event.toPromise(this.didShow.event);
+		await this.whenResultsReady();
 	}
 	cancel(reason = QuickInputHideReason.Gesture): void {
 		this.current?.hide(reason);
@@ -256,21 +325,25 @@ export class QuickInput extends Disposable {
 		}
 		const width = Math.min(MAX_WIDTH, columns - 2),
 			input = this.input.render(width - views.QUICK_PICK_INPUT_X * 2, true, current.placeholder ?? '');
-		const { choices, validationMessage } = current,
-			maxRows = Math.min(MAX_LIST_ROWS, rows - views.QUICK_PICK_FRAME_ROWS - (validationMessage ? 1 : 0) - ROWS_LEFT_BELOW);
-		this.listRows = Math.max(1, Math.min(maxRows, choices.length));
+		const { choices, validationMessage, title } = current,
+			titleRows = title ? views.quickPickTitle(this.services.theme, width, title) : [],
+			buttons = current.ok ? buttonHint(current) : undefined;
+		const otherRows = views.QUICK_PICK_FRAME_ROWS + titleRows.length + (buttons ? 1 : 0) + (validationMessage ? 1 : 0);
+		this.listRows = Math.max(1, Math.min(MAX_LIST_ROWS, rows - otherRows - ROWS_LEFT_BELOW, choices.length));
 		const active = choices.findIndex(({ item }) => item === current.activeItems[0]);
 		current.scrollTop = views.scrollTopFor(active, current.scrollTop, this.listRows, choices.length);
 		return {
 			x: Math.floor((columns - width) / 2),
 			rows: views.quickPick(this.services.theme, width, {
+				title: titleRows,
 				input: input.row,
+				buttons,
 				message: validationMessage,
 				rows: choices.slice(current.scrollTop, current.scrollTop + this.listRows),
 				activeItem: current.activeItems[0],
 				isLoading: current.busy && !choices.length,
 			}),
-			cursor: input.cursor === undefined ? undefined : { x: views.QUICK_PICK_INPUT_X + input.cursor, y: 1 },
+			cursor: input.cursor === undefined ? undefined : { x: views.QUICK_PICK_INPUT_X + input.cursor, y: 1 + titleRows.length },
 		};
 	}
 
@@ -289,6 +362,11 @@ export class QuickInput extends Disposable {
 		this.input.value = pick.value;
 		this.select(pick, selection);
 		this.didChange.fire();
+		this.didShow.fire();
+	}
+
+	isShown(pick: TerminalQuickPick): boolean {
+		return this.current === pick;
 	}
 
 	hide(pick: TerminalQuickPick, reason: QuickInputHideReason): void {
@@ -318,15 +396,23 @@ export class QuickInput extends Disposable {
 	//#endregion
 
 	private async whenResultsReady(): Promise<TerminalQuickPick | undefined> {
-		if (this.current?.busy) {
-			let timer: NodeJS.Timeout | undefined;
-			await Promise.race([
-				Event.toPromise(this.current.onDidBecomeIdle),
-				new Promise(resolve => (timer = setTimeout(resolve, RESULTS_WAIT_MS))),
-			]);
-			clearTimeout(timer);
+		if (this.current) {
+			await this.whenIdle(this.current);
 		}
 		return this.current;
+	}
+
+	/** Pytanie, które zasłania listę, też kończy czekanie. */
+	private async whenIdle(pick: TerminalQuickPick): Promise<void> {
+		if (pick.isSettled) {
+			return;
+		}
+		let timer: NodeJS.Timeout | undefined;
+		await Promise.race([
+			Event.toPromise(Event.any(pick.onDidSettle, this.didShow.event)),
+			new Promise(resolve => (timer = setTimeout(resolve, RESULTS_WAIT_MS))),
+		]);
+		clearTimeout(timer);
 	}
 
 	/** Pytanie o jedną z podanych pozycji, z filtrowaniem w trakcie pisania. */
@@ -354,6 +440,12 @@ export class QuickInput extends Disposable {
 			pick.show();
 		});
 	}
+}
+
+/** Zastępuje przyciski okna: mówi, co zrobią klawisze. */
+function buttonHint({ activeItems, okLabel, customLabel }: TerminalQuickPick): string {
+	const enter = `Enter: ${activeItems.length ? 'Select' : (okLabel ?? 'OK')}`;
+	return customLabel ? `${enter}   Escape: ${customLabel}` : enter;
 }
 
 function filterItem(item: IQuickPickItem | IQuickPickSeparator, filter: string): IQuickPickItem[] {

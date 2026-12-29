@@ -23,7 +23,7 @@ describe('paleta poleceń', { concurrency: 4 }, () => {
 	it('filtruje polecenia, pokazuje skróty i wykonuje wybrane', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.f1, 'File: Save All');
-			await app.press('save', () => list(app).length === 2, 'dwa polecenia zapisu');
+			await app.press('save', () => list(app).length === 3, 'trzy polecenia zapisu');
 			assert.match(list(app)[0]!, /^File: Save +Ctrl\+S$/);
 			await app.press(KEY.escape, closed(app), 'Escape zamyka');
 			await app.press(KEY.ctrl('p') + 'panel.ts' + KEY.enter, 'Ln 1, Col 1');
@@ -118,7 +118,7 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 	it('mówi, że pliku z historii już nie ma', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
-			await app.press(KEY.ctrl('w'), () => !app.screen[0]!.includes('lista.ts'));
+			await app.press(KEY.ctrl('w'), () => !app.tabs.includes('lista.ts'));
 			fs.rmSync(file('src/lista.ts'));
 			await app.press(KEY.ctrl('p') + KEY.enter, "Unable to open 'lista.ts': File not found");
 			await app.press(KEY.escape, () => !app.screen.join('').includes('File not found'));
@@ -150,7 +150,7 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('p') + 'panel', 'file results');
 			await app.press(KEY.escape, closed(app));
 			await app.press('Z', /1 {2}Zlista/);
-			await app.press(KEY.f6 + KEY.f1, 'File: Save');
+			await app.press(KEY.f6 + KEY.f1, 'Add Line Comment');
 			await app.press(KEY.escape, closed(app));
 			await app.press(KEY.up + KEY.up + KEY.enter, /1 {2}Zlista/, 'strzałki działają w eksploratorze');
 			assert.match(app.status, /Ln 1, Col 2/, 'kursor w pliku się nie ruszył');
