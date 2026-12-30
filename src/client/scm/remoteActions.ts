@@ -1,8 +1,10 @@
 import type { GitHead, GitPull, GitUpstream } from '../../shared/protocol.js';
-import type { SessionSettings } from '../editor/settings.js';
+import type { Settings } from '../settings/settings.js';
 import { startAction, type GitHost } from './gitHost.js';
 import type { GitRepository } from './gitRepository.js';
 import * as messages from './messages.js';
+
+const CONFIRM_SYNC = 'git.confirmSync';
 
 type ConnectedHead = GitHead & { readonly branch: string; readonly upstream: GitUpstream };
 
@@ -13,7 +15,7 @@ type ConnectedHead = GitHead & { readonly branch: string; readonly upstream: Git
 export class RemoteActions {
 	constructor(
 		private readonly repository: GitRepository,
-		private readonly settings: SessionSettings,
+		private readonly settings: Settings,
 		private readonly host: GitHost,
 	) {}
 
@@ -130,12 +132,13 @@ export class RemoteActions {
 	}
 
 	private async confirmSync(upstream: GitUpstream): Promise<boolean> {
-		if (!this.settings.confirmSync) {
+		if (!this.settings.read(CONFIRM_SYNC)) {
 			return true;
 		}
 		const answer = await this.host.ask(messages.syncQuestion(nameOf(upstream)));
 		if (answer === messages.OK_NEVER_AGAIN) {
-			await this.settings.disableConfirmSync();
+			// Zgoda na samą synchronizację obowiązuje także wtedy, gdy nie udało się jej zapamiętać.
+			await this.settings.updateValue(CONFIRM_SYNC, false).catch(error => this.host.notify(error.message));
 		}
 		return answer !== undefined;
 	}

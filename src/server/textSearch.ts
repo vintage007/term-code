@@ -12,7 +12,7 @@ import {
 	type ITextQuery,
 	type ITextSearchMatch,
 } from '../upstream/search.js';
-import { FOLDER_DEFAULTS } from './fileSearch.js';
+import { toFolderOptions } from './fileSearch.js';
 
 /** Szuka od pierwszego nasłuchu do wyrejestrowania ostatniego, tak jak `SearchService.textSearch` z VS Code. */
 export function searchText(query: TextSearchQuery, timeout = TEXT_SEARCH_TIMEOUT_MS): Event<TextSearchEvent> {
@@ -56,15 +56,14 @@ function toEngineQuery(query: TextSearchQuery): ITextQuery {
 		type: QueryType.Text,
 		contentPattern: { pattern, isRegExp, isCaseSensitive, isWordMatch, isMultiline },
 		folderQueries: query.folders.map(({ path, includes, excludes }) => ({
-			...FOLDER_DEFAULTS,
-			disregardIgnoreFiles: !query.useIgnoreFiles,
+			...toFolderOptions(query),
 			folder: URI.file(path),
 			includePattern: toExpression(includes),
-			excludePattern: [{ pattern: toExpression(excludes) ?? {} }],
+			excludePattern: [{ pattern: { ...excludes } }],
 			ignoreGlobCase,
 		})),
 		includePattern: toExpression(query.includes),
-		excludePattern: toExpression(query.excludes),
+		excludePattern: { ...query.excludes },
 		ignoreGlobCase,
 		maxResults: MAX_TEXT_MATCHES,
 		// Większych plików program nie otworzy, a bardzo długi wiersz musiałby zmieścić się w pamięci serwera.

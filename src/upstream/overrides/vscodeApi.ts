@@ -18,7 +18,10 @@ export interface Progress<T> {
 
 export const env = { remoteName: undefined };
 
-/** Ustawień `git.*` jeszcze nie ma, więc obowiązują wartości domyślne podane w miejscu użycia. */
+/**
+ * Warstwa poleceń Gita czyta tu tylko `git.commandsToLog` i `git.commitShortHashLength`, a tych program nie obsługuje.
+ * Obsługiwane ustawienia `git.*` czyta klient (`src/client/settings`).
+ */
 export const workspace = {
 	getConfiguration: (): { get<T>(name: string, defaultValue?: T): T | undefined } => ({ get: (_name, defaultValue) => defaultValue }),
 	onDidChangeConfiguration: (): IDisposable => ({ dispose: () => undefined }),

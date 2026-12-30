@@ -1,7 +1,6 @@
 import type { MenuId } from '../../upstream/commands.js';
 import {
 	ContextKeyService,
-	Event,
 	IAccessibilityService,
 	IClipboardService,
 	ICodeEditorService,
@@ -31,15 +30,13 @@ import {
 	NullLogService,
 	NullTelemetryService,
 	ServiceCollection,
-	TextModel,
 	UndoRedoService,
+	type URI,
 } from '../../upstream/editor.js';
 import type { Theme } from '../theme.js';
 import type { TerminalCodeEditor } from './codeEditor.js';
-import { SessionSettings } from './settings.js';
-
-/** `DEFAULT_CREATION_OPTIONS` nie wykrywa wcięć, choć domyślne ustawienia VS Code to robią. */
-export const MODEL_OPTIONS = { ...TextModel.DEFAULT_CREATION_OPTIONS, detectIndentation: true };
+import type { Settings } from '../settings/settings.js';
+import { ModelOptions } from './modelOptions.js';
 
 /** To, czego edytor potrzebuje od okna programu. */
 export interface EditorHost {
@@ -63,12 +60,13 @@ export interface EditorServices {
 	readonly languages: LanguageService;
 	readonly languageConfigurations: ILanguageConfigurationService;
 	readonly contextKeys: ContextKeyService;
-	readonly settings: SessionSettings;
+	readonly settings: Settings;
+	readonly modelOptions: ModelOptions;
 	readonly theme: Theme;
 }
 
-export function createEditorServices(theme: Theme, host: EditorHost): EditorServices {
-	const settings = new SessionSettings(),
+export function createEditorServices(theme: Theme, settings: Settings, host: EditorHost): EditorServices {
+	const modelOptions = new ModelOptions(settings),
 		configuration = settings as unknown as IConfigurationService;
 	const languages = new LanguageService();
 	const languageConfigurations = new LanguageConfigurationService(configuration, languages);
@@ -100,10 +98,16 @@ export function createEditorServices(theme: Theme, host: EditorHost): EditorServ
 			// Polecenia VS Code wymagają tej usługi. Ta wersja niczego nie zbiera ani nie wysyła.
 			[ITelemetryService, NullTelemetryService],
 			[IUndoRedoService, new UndoRedoService({} as IDialogService, notifications)],
-			[IThemeService, { getColorTheme: () => theme.data, onDidColorThemeChange: Event.None }],
+			[IThemeService, { getColorTheme: () => theme.data, onDidColorThemeChange: theme.onDidChange }],
 			[ITreeSitterLibraryService, { supportsLanguage: () => false }],
 			[ICodeEditorService, codeEditors],
-			[IModelService, { getCreationOptions: () => MODEL_OPTIONS }],
+			[
+				IModelService,
+				{
+					getCreationOptions: (language: string, resource: URI | undefined, isForSimpleWidget: boolean) =>
+						modelOptions.get(language, resource, isForSimpleWidget),
+				},
+			],
 			[IQuickInputService, quickInput],
 			// Opcje szukania i historia poleceń żyją do końca programu.
 			[IStorageService, new InMemoryStorageService()],
@@ -116,5 +120,5 @@ export function createEditorServices(theme: Theme, host: EditorHost): EditorServ
 		),
 		true,
 	);
-	return { host, instantiation, languages, languageConfigurations, contextKeys, settings, theme };
+	return { host, instantiation, languages, languageConfigurations, contextKeys, settings, modelOptions, theme };
 }

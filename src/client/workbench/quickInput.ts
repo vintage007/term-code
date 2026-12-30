@@ -479,6 +479,7 @@ export class QuickInput extends Disposable {
 		}
 		return new Promise(resolve => {
 			pick.onDidChangeValue(filter);
+			pick.onDidChangeActive(([item]) => item && options.onDidFocus?.(item));
 			pick.onDidAccept(() => pick.hide());
 			pick.onDidHide(() => {
 				resolve(pick.selectedItems[0]);

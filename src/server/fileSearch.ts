@@ -1,7 +1,6 @@
 import * as path from 'node:path';
-import { EXCLUDED_NAMES, SEARCH_EXCLUDED_NAMES, toGlobs } from '../shared/exclude.js';
 import { FILE_LISTING_TIMEOUT_MS, MAX_FILE_LISTS, MAX_FILE_RESULTS, MAX_LISTED_FILES } from '../shared/limits.js';
-import type { FileSearchQuery, FileSearchResult } from '../shared/protocol.js';
+import type { FileSearchQuery, FileSearchResult, SearchScope } from '../shared/protocol.js';
 import {
 	CancellationToken,
 	FileSearchEngine,
@@ -14,15 +13,17 @@ import {
 	type ISearchEngineSuccess,
 } from '../upstream/search.js';
 
-const EXCLUDE_PATTERN = Object.fromEntries(toGlobs([...EXCLUDED_NAMES, ...SEARCH_EXCLUDED_NAMES]).map(glob => [glob, true]));
+type FolderOptions = Pick<
+	IFileQuery['folderQueries'][number],
+	'disregardIgnoreFiles' | 'disregardGlobalIgnoreFiles' | 'disregardParentIgnoreFiles' | 'ignoreSymlinks'
+>;
 
-/** Domyślne `search.useIgnoreFiles`, `useGlobalIgnoreFiles`, `useParentIgnoreFiles` i `followSymlinks`. */
-export const FOLDER_DEFAULTS = {
-	disregardIgnoreFiles: false,
-	disregardGlobalIgnoreFiles: true,
-	disregardParentIgnoreFiles: true,
-	ignoreSymlinks: false,
-};
+export const toFolderOptions = (scope: SearchScope): FolderOptions => ({
+	disregardIgnoreFiles: !scope.useIgnoreFiles,
+	disregardGlobalIgnoreFiles: !scope.useGlobalIgnoreFiles,
+	disregardParentIgnoreFiles: !scope.useParentIgnoreFiles,
+	ignoreSymlinks: !scope.followSymlinks,
+});
 
 /** Wczytuje listę plików przez ripgrep. Oryginał nie ma limitów, gdy wyniki są sortowane. */
 class BoundedFileSearchEngine extends FileSearchEngine {
@@ -59,17 +60,17 @@ export class FileSearch {
 	/** Klucze list plików w pamięci, od najstarszego. */
 	private readonly lists = new Map<string, { isIncomplete: boolean }>();
 
-	async search({ folder, pattern, cacheKey }: FileSearchQuery, token: CancellationToken): Promise<FileSearchResult> {
+	async search({ folder, pattern, cacheKey, excludes, ...scope }: FileSearchQuery, token: CancellationToken): Promise<FileSearchResult> {
 		const list = this.lists.get(cacheKey) ?? this.addList(cacheKey);
 		const query: IFileQuery = {
 			type: QueryType.File,
 			folderQueries: [
 				{
 					folder: URI.file(folder),
-					...FOLDER_DEFAULTS,
+					...toFolderOptions(scope),
 				},
 			],
-			excludePattern: EXCLUDE_PATTERN,
+			excludePattern: { ...excludes },
 			filePattern: pattern,
 			cacheKey,
 			sortByScore: true,

@@ -1,4 +1,4 @@
-export { ThemeTypeSelector } from 'vs/platform/theme/common/theme.js';
+export { isHighContrast } from 'vs/platform/theme/common/theme.js';
 export type { IExtensionResourceLoaderService } from 'vs/platform/extensionResourceLoader/common/extensionResourceLoader.js';
 export { ColorThemeData } from 'vs/workbench/services/themes/common/colorThemeData.js';
 export type { ExtensionData, IThemeExtensionPoint } from 'vs/workbench/services/themes/common/workbenchThemeService.js';

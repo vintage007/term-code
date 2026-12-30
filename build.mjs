@@ -94,12 +94,22 @@ const common = {
 	banner: { js: banner },
 };
 
-/** Zbiera opisy języków i gramatyk z wbudowanych rozszerzeń. To dane; kod rozszerzeń nie jest dołączany. */
+/** Copilota nie dołączamy, a drugie służy tylko testom VS Code. */
+const EXTENSIONS_WITHOUT_DEFAULTS = new Set(['copilot', 'copilot-chat', 'vscode-api-tests']);
+
+/** Zbiera opisy języków i gramatyk oraz domyślne ustawienia języków z wbudowanych rozszerzeń. To dane; kod rozszerzeń nie jest dołączany. */
 function copyLanguages(target) {
 	const languages = [],
-		grammars = [];
+		grammars = [],
+		defaults = {};
 	for (const manifest of globSync('extensions/*/package.json', { cwd: vscode }).sort()) {
 		const { contributes = {}, name } = readJson(path.join(vscode, manifest));
+		if (!EXTENSIONS_WITHOUT_DEFAULTS.has(name)) {
+			for (const [language, values] of Object.entries(contributes.configurationDefaults ?? {})) {
+				// Kilka rozszerzeń opisuje ten sam język, np. Markdown.
+				defaults[language] = { ...defaults[language], ...values };
+			}
+		}
 		if (!contributes.languages && !contributes.grammars) {
 			continue;
 		}
@@ -141,7 +151,21 @@ function copyLanguages(target) {
 			}
 		}
 	}
-	writeFileSync(path.join(target, 'languages.json'), JSON.stringify({ languages, grammars }));
+	writeFileSync(path.join(target, 'languages.json'), JSON.stringify({ languages, grammars, defaults }));
+}
+
+/** Motywy to dane wbudowanego rozszerzenia. Nazwy na liście są w jego osobnym pliku. */
+function copyThemes(target) {
+	const source = path.join(vscode, 'extensions/theme-defaults'),
+		names = readJson(path.join(source, 'package.nls.json'));
+	cpSync(path.join(source, 'themes'), target, { recursive: true });
+	const themes = readJson(path.join(source, 'package.json')).contributes.themes.map(({ id, label, uiTheme, path: file }) => ({
+		id,
+		label: names[label.replaceAll('%', '')],
+		uiTheme,
+		path: path.basename(file),
+	}));
+	writeFileSync(path.join(target, 'themes.json'), JSON.stringify(themes));
 }
 
 /** Tylko budowana platforma: pliki dla Windows zajmują ponad 20 MB. */
@@ -157,7 +181,7 @@ function copyAssets() {
 	const assets = path.join(out, 'assets');
 	mkdirSync(path.join(assets, 'extensions'), { recursive: true });
 	copyLanguages(path.join(assets, 'extensions'));
-	cpSync(path.join(vscode, 'extensions/theme-defaults/themes'), path.join(assets, 'themes'), { recursive: true });
+	copyThemes(path.join(assets, 'themes'));
 	cpSync(path.join(root, 'node_modules/vscode-oniguruma/release/onig.wasm'), path.join(assets, 'onig.wasm'));
 	// Statycznie zlinkowany, więc nie zależy od wersji glibc.
 	cpSync(path.join(root, `node_modules/@vscode/ripgrep-universal/bin/${process.platform}-${process.arch}/rg`), path.join(out, 'bin/rg'));

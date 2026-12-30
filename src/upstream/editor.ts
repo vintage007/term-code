@@ -12,6 +12,7 @@ export {
 	ConfigurationChangedEvent,
 	EditorOption,
 	editorOptionsRegistry,
+	RenderLineNumbersType,
 	type FindComputedEditorOptionValueById,
 	type IComputedEditorOptions,
 	type IEditorOptions,

@@ -19,6 +19,38 @@ export function detectColorMode(env: NodeJS.ProcessEnv): ColorMode {
 }
 
 type Rgb = readonly [number, number, number];
+
+/** Najmniejszy stosunek jasności, przy którym WCAG uznaje większy tekst za czytelny. */
+const MIN_CONTRAST = 3;
+const WHITE = '#ffffff',
+	BLACK = '#000000';
+const readable = new Map<string, string>();
+
+/** Stosunek jasności dwóch kolorów według WCAG, od 1 do 21. */
+export function contrast(a: string, b: string): number {
+	const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+	return (high + 0.05) / (low + 0.05);
+}
+
+function luminance(hex: string): number {
+	const [r, g, b] = parse(hex).map(value => {
+		const part = value / 255;
+		return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+	}) as unknown as Rgb;
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Kolor tekstu, a gdy na tym tle go nie widać, biały albo czarny. */
+export function readableOn(background: string, text: string): string {
+	const key = text + background;
+	let color = readable.get(key);
+	if (color === undefined) {
+		const best = contrast(WHITE, background) > contrast(BLACK, background) ? WHITE : BLACK;
+		readable.set(key, (color = contrast(text, background) < MIN_CONTRAST ? best : text));
+	}
+	return color;
+}
+
 const parse = (hex: string): Rgb => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb;
 
 /** Standardowa paleta xterm. */

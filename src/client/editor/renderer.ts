@@ -1,10 +1,12 @@
-import { EditorOption, Position, Range, TokenizationRegistry, type ViewModel } from '../../upstream/editor.js';
+import { EditorOption, Position, Range, RenderLineNumbersType, TokenizationRegistry, type ViewModel } from '../../upstream/editor.js';
 import type { Row, Span } from '../terminal/screen.js';
 import { cellWidth, graphemes, sanitize } from '../terminal/text.js';
 import { toHex, type Theme } from '../theme.js';
 import type { TerminalCodeEditor } from './codeEditor.js';
 
 const INDENT_GUIDE = '│';
+/** Tyle co w VS Code przy `"editor.lineNumbers": "interval"`. */
+const LINE_NUMBER_INTERVAL = 10;
 const BRACKET_CLASS = /bracket-highlighting-(\d)/;
 const BRACKET_COLORS = 6;
 /** Zastępuje każdą komórkę hasła. */
@@ -118,7 +120,7 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 				({ range, options }) => options.className === className && range.startLineNumber <= line && line <= range.endLineNumber,
 			),
 		)?.sign;
-		rows[y] = [gutter(viewModel, line, isCurrent, lineNumbersWidth, contentLeft, sign, bg, theme), ...join(cells)];
+		rows[y] = [gutter(editor, line, isCurrent, lineNumbersWidth, contentLeft, sign, bg, theme), ...join(cells)];
 	}
 
 	const x = editor.cellOffset(primary.position.lineNumber, primary.position.column) - left,
@@ -162,8 +164,23 @@ function decorationPainter(
 	};
 }
 
+/** Numer w trybie z `editor.lineNumbers`: zwykły, odległość od kursora albo tylko co dziesiąty. */
+function lineNumber(editor: TerminalCodeEditor, line: number): string {
+	const { renderType } = editor.getOption(EditorOption.lineNumbers),
+		current = editor.getPosition().lineNumber;
+	if (renderType === RenderLineNumbersType.Relative) {
+		return String(line === current ? line : Math.abs(line - current));
+	}
+	const isShown =
+		renderType !== RenderLineNumbersType.Interval ||
+		line === current ||
+		line % LINE_NUMBER_INTERVAL === 0 ||
+		line === editor.model.getLineCount();
+	return isShown ? String(line) : '';
+}
+
 function gutter(
-	viewModel: ViewModel,
+	editor: TerminalCodeEditor,
 	line: number,
 	isCurrent: boolean,
 	numberWidth: number,
@@ -172,8 +189,8 @@ function gutter(
 	bg: string,
 	theme: Theme,
 ): Span {
-	const model = viewModel.coordinatesConverter.convertViewPositionToModelPosition(new Position(line, 1));
-	const text = numberWidth && model.column === 1 ? String(model.lineNumber) : '';
+	const position = editor.viewModel.coordinatesConverter.convertViewPositionToModelPosition(new Position(line, 1));
+	const text = numberWidth && position.column === 1 ? lineNumber(editor, position.lineNumber) : '';
 	return {
 		text: `${text.padStart(numberWidth)}${sign ?? ''}`.padEnd(width),
 		fg: theme.color(isCurrent ? 'editorLineNumber.activeForeground' : 'editorLineNumber.foreground'),

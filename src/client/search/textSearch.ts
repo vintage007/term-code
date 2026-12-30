@@ -1,6 +1,5 @@
-import { EXCLUDED_NAMES, SEARCH_EXCLUDED_NAMES, toGlobs } from '../../shared/exclude.js';
 import { MAX_PREVIEW_CHARS, MAX_TEXT_MATCHES } from '../../shared/limits.js';
-import type { TextSearchEvent, TextSearchQuery } from '../../shared/protocol.js';
+import type { ExcludeGlobs, FileSearchQuery, TextSearchEvent, TextSearchQuery } from '../../shared/protocol.js';
 import {
 	Disposable,
 	DisposableStore,
@@ -20,7 +19,6 @@ import {
 	TextSearchCompleteMessageType,
 	toWorkspaceFolder,
 	UriIdentityService,
-	USUAL_WORD_SEPARATORS,
 	WorkbenchState,
 	type CancellationToken,
 	type IEditorGroupsService,
@@ -30,7 +28,6 @@ import {
 	type IFileMatch,
 	type IPathService,
 	type ISearchComplete,
-	type ISearchConfiguration,
 	type ISearchResultProvider,
 	type ITextQuery,
 	type ITextSearchResult,
@@ -38,21 +35,9 @@ import {
 } from '../../upstream/textSearch.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 import type { TextDocument } from '../editor/document.js';
+import type { Settings } from '../settings/settings.js';
 
 const PREVIEW_CHARS = 1_000;
-
-/** Domyślne ustawienia VS Code. Ustawienia użytkownika jeszcze nie są obsługiwane. */
-const SETTINGS = {
-	editor: { wordSeparators: USUAL_WORD_SEPARATORS },
-	files: { exclude: toExpression(toGlobs(EXCLUDED_NAMES)) },
-	search: {
-		exclude: toExpression(toGlobs(SEARCH_EXCLUDED_NAMES)),
-		useIgnoreFiles: true,
-		useGlobalIgnoreFiles: false,
-		useParentIgnoreFiles: false,
-		followSymlinks: true,
-	},
-} as unknown as ISearchConfiguration;
 
 /** To, co użytkownik wpisał i włączył w widoku wyszukiwania. */
 export interface SearchInput {
@@ -90,6 +75,7 @@ export class TextSearch extends Disposable {
 	constructor(
 		private readonly host: TextSearchHost,
 		private readonly connection: ServerConnection,
+		private readonly settings: Settings,
 	) {
 		super();
 		const log = new NullLogService(),
@@ -100,8 +86,14 @@ export class TextSearch extends Disposable {
 		} as unknown as IWorkspaceContextService;
 		// Katalogu domowego na serwerze klient nie zna, więc `~` w polach plików nie działa.
 		const paths = { resolvedUserHome: undefined, defaultUriScheme: serverUri('/').scheme } as unknown as IPathService;
-		const configuration = { getValue: () => SETTINGS } as unknown as IConfigurationService;
-		this.queryBuilder = new QueryBuilder(configuration, workspace, {} as IEditorGroupsService, log, paths, identity);
+		this.queryBuilder = new QueryBuilder(
+			settings as unknown as IConfigurationService,
+			workspace,
+			{} as IEditorGroupsService,
+			log,
+			paths,
+			identity,
+		);
 
 		const models = { getModels: () => host.documents().map(({ editor }) => editor.model) } as unknown as IModelService;
 		const editors = {
@@ -135,6 +127,7 @@ export class TextSearch extends Disposable {
 			disregardExcludeSettings: ignoreSettings,
 			ignoreGlobCase: this.queryBuilder.ignoreGlobCaseForResources(this.folders) || undefined,
 			maxResults: MAX_TEXT_MATCHES,
+			isSmartCase: this.settings.read('search.smartCase'),
 			// Grupy wyrażenia w zamianie wymagają całego dopasowanego wiersza.
 			previewOptions: { matchLines: 1, charsPerLine: isRegExp ? MAX_PREVIEW_CHARS : PREVIEW_CHARS },
 		});
@@ -213,6 +206,8 @@ function toServerQuery({
 	ignoreGlobCase,
 	previewOptions,
 }: ITextQuery): TextSearchQuery {
+	// Ustawienia są wspólne dla wszystkich katalogów. Bez katalogu nie ma czego szukać.
+	const [scope] = folderQueries;
 	return {
 		pattern: contentPattern.pattern,
 		isRegExp: contentPattern.isRegExp ?? false,
@@ -222,19 +217,27 @@ function toServerQuery({
 		folders: folderQueries.map(({ folder, includePattern: includes, excludePattern: excludes = [] }) => ({
 			path: folder.path,
 			includes: includes && toGlobList(includes),
-			excludes: excludes.flatMap(({ pattern }) => toGlobList(pattern)),
+			excludes: Object.assign({}, ...excludes.map(({ pattern }) => toExcludes(pattern))) as ExcludeGlobs,
 		})),
 		includes: includePattern && toGlobList(includePattern),
-		excludes: toGlobList(excludePattern ?? {}),
+		excludes: toExcludes(excludePattern ?? {}),
 		ignoreGlobCase: ignoreGlobCase ?? false,
-		useIgnoreFiles: !folderQueries.some(({ disregardIgnoreFiles }) => disregardIgnoreFiles),
+		useIgnoreFiles: !scope?.disregardIgnoreFiles,
+		useGlobalIgnoreFiles: !scope?.disregardGlobalIgnoreFiles,
+		useParentIgnoreFiles: !scope?.disregardParentIgnoreFiles,
+		followSymlinks: !scope?.ignoreSymlinks,
 		charsPerLine: previewOptions?.charsPerLine ?? PREVIEW_CHARS,
 	};
 }
 
-function toExpression(globs: readonly string[]): IExpression {
-	return Object.fromEntries(globs.map(glob => [glob, true]));
-}
-
-/** Warunki zależne od sąsiednich plików mają tylko ustawienia użytkownika, a tych jeszcze nie ma. */
 const toGlobList = (expression: IExpression): string[] => Object.keys(expression).filter(glob => expression[glob] === true);
+const toExcludes = (expression: IExpression): ExcludeGlobs => ({ ...expression });
+
+/** Które pliki obejmuje szybkie otwieranie. */
+export const fileSearchScope = (settings: Settings): Omit<FileSearchQuery, 'folder' | 'pattern' | 'cacheKey'> => ({
+	excludes: { ...settings.read('files.exclude'), ...settings.read('search.exclude') },
+	useIgnoreFiles: settings.read('search.useIgnoreFiles'),
+	useGlobalIgnoreFiles: settings.read('search.useGlobalIgnoreFiles'),
+	useParentIgnoreFiles: settings.read('search.useParentIgnoreFiles'),
+	followSymlinks: settings.read('search.followSymlinks'),
+});

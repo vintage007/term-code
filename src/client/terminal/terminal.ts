@@ -12,6 +12,8 @@ const MOUSE_ON = '\x1b[?1000h\x1b[?1002h\x1b[?1006h',
 	/** Terminal ma jeden tryb śledzenia naraz, więc po wyłączeniu ruchu trzeba przywrócić poprzedni. */
 	HOVER_ON = '\x1b[?1003h',
 	HOVER_OFF = '\x1b[?1003l\x1b[?1000h\x1b[?1002h',
+	FOCUS_ON = '\x1b[?1004h',
+	FOCUS_OFF = '\x1b[?1004l',
 	MOUSE_OFF = '\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l';
 const ENTER = `\x1b[?1049h\x1b[2J\x1b[?2004h\x1b[5 q${MOUSE_ON}`;
 const ASK_FOR_EXTENDED_KEYS = '\x1b[?u\x1b[c';
@@ -19,7 +21,7 @@ const KITTY_KEYS_ON = '\x1b[>1u',
 	KITTY_KEYS_OFF = '\x1b[<u';
 const XTERM_KEYS_ON = '\x1b[>4;2m',
 	XTERM_KEYS_OFF = '\x1b[>4m';
-const LEAVE = `${MOUSE_OFF}\x1b[?2004l\x1b[0 q\x1b[0m\x1b[?25h\x1b[?1049l`;
+const LEAVE = `${MOUSE_OFF}${FOCUS_OFF}\x1b[?2004l\x1b[0 q\x1b[0m\x1b[?25h\x1b[?1049l`;
 
 const CONSOLE_METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const;
 
@@ -49,6 +51,7 @@ export class Terminal {
 	private escapeFlush: NodeJS.Immediate | undefined;
 	private leaveKeys = '';
 	private reportsHover = false;
+	private reportsFocus = false;
 	private unmuteConsole: () => void = () => undefined;
 	private active = false;
 
@@ -84,7 +87,10 @@ export class Terminal {
 	}
 
 	draw(cursor: { readonly x: number; readonly y: number } | undefined): void {
-		this.write(this.screen.flush(cursor));
+		// `flush` zapamiętuje, co już widać. Przed startem nic nie trafia na ekran, więc pierwsza klatka byłaby niepełna.
+		if (this.active) {
+			this.write(this.screen.flush(cursor));
+		}
 	}
 
 	/** Zgłaszanie ruchu myszy bez wciśniętego przycisku. */
@@ -92,6 +98,14 @@ export class Terminal {
 		if (isEnabled !== this.reportsHover) {
 			this.reportsHover = isEnabled;
 			this.write(isEnabled ? HOVER_ON : HOVER_OFF);
+		}
+	}
+
+	/** Zgłaszanie, że użytkownik przeszedł do innego okna. */
+	setFocusReporting(isEnabled: boolean): void {
+		if (isEnabled !== this.reportsFocus) {
+			this.reportsFocus = isEnabled;
+			this.write(isEnabled ? FOCUS_ON : FOCUS_OFF);
 		}
 	}
 

@@ -554,6 +554,21 @@ const COMMANDS: readonly Definition[] = [
 		w => w.openKeybindings(),
 		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyS)],
 	],
+	// VS Code pod tym skrótem otwiera ekran ustawień, a tego jeszcze nie ma.
+	[
+		'workbench.action.openSettingsJson',
+		'Preferences: Open User Settings (JSON)',
+		w => w.openSettingsFile('user'),
+		[KeyMod.CtrlCmd | KeyCode.Comma],
+	],
+	['workbench.action.openWorkspaceSettingsFile', 'Preferences: Open Workspace Settings (JSON)', w => w.openSettingsFile('project')],
+	[
+		'workbench.action.selectTheme',
+		'Preferences: Color Theme',
+		w => w.selectTheme(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyT)],
+	],
+	['workbench.action.toggleAutoSave', 'File: Toggle Auto Save', w => w.toggleAutoSave()],
 	['workbench.action.openGlobalKeybindingsFile', 'Preferences: Open Keyboard Shortcuts (JSON)', w => w.openKeybindingsFile()],
 	['keybindings.editor.defineKeybinding', undefined, w => w.keybindingsEditor?.define(false), [KeyCode.Enter], inKeybindingsList],
 	[
@@ -663,6 +678,7 @@ const COMMANDS: readonly Definition[] = [
 
 /** Tych poleceń nie ma w palecie, dopóki nie trwa to, co przerywają. Warunki i nazwy są z VS Code, oprócz ostatniego. */
 const PALETTE_CONDITIONS: Readonly<Record<string, ContextKeyExpression>> = {
+	'workbench.action.openWorkspaceSettingsFile': MenuContext.hasFolder,
 	'git.mergeAbort': ContextKeyExpr.has('gitMergeInProgress'),
 	'git.rebaseAbort': ContextKeyExpr.has('gitRebaseInProgress'),
 	'git.cherryPickAbort': ContextKeyExpr.has('gitCherryPickInProgress'),

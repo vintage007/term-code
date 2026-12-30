@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { SessionSettings } from '../../src/client/editor/settings.js';
 import { registerEditMenu } from '../../src/client/menu/editMenu.js';
 import { MenuContext, registerFileMenu, registerMenu } from '../../src/client/menu/fileMenu.js';
 import { BAR_MENUS, MenuBar } from '../../src/client/menu/menuBar.js';
@@ -9,6 +8,8 @@ import { registerSelectionMenu } from '../../src/client/menu/selectionMenu.js';
 import { characterKey, type KeyEvent } from '../../src/client/terminal/input.js';
 import type { Row } from '../../src/client/terminal/screen.js';
 import type { Theme } from '../../src/client/theme.js';
+import { createSettings } from '../settings.js';
+import type { Settings } from '../../src/client/settings/settings.js';
 import { MenuId } from '../../src/upstream/commands.js';
 import { ContextKeyService, EditorContextKeys, type IConfigurationService } from '../../src/upstream/editor.js';
 import type { IKeybindingService } from '../../src/upstream/keybindings.js';
@@ -22,11 +23,11 @@ const press = (key: string): KeyEvent => ({ ...characterKey('a'), key });
 const text = (row: Row): string => row.map(span => span.text).join('');
 
 describe('menu z paska', () => {
-	let settings: SessionSettings, contextKeys: ContextKeyService, bar: MenuBar, executed: string[];
+	let settings: Settings, contextKeys: ContextKeyService, bar: MenuBar, executed: string[];
 	const focused = (): string | undefined => bar.focused?.label;
 
 	beforeEach(() => {
-		settings = new SessionSettings();
+		({ settings } = createSettings());
 		contextKeys = new ContextKeyService(settings as unknown as IConfigurationService);
 		executed = [];
 		bar = new MenuBar({
@@ -167,13 +168,12 @@ describe('menu z paska', () => {
 		bar.openBarMenu(BAR_MENUS[2]);
 		assert.deepEqual(switches(), ['Switch to Ctrl+Click for Multi-Cursor']);
 		assert.match(row(), /^│ Column Selection Mode /);
-		await settings.toggleMultiCursorModifier();
+		await settings.updateValue('editor.multiCursorModifier', 'ctrlCmd');
 		await settings.updateValue('editor.columnSelection', true);
 		bar.openBarMenu(BAR_MENUS[2]);
 		assert.deepEqual(switches(), ['Switch to Alt+Click for Multi-Cursor']);
 		assert.match(row(), /^│✓ Column Selection Mode /);
 		assert.equal(new Set(menu(theme, bar, 24).map(line => text(line).length)).size, 1, 'ramka ma równe brzegi');
-		assert.deepEqual(settings.editorOptions, { columnSelection: true, multiCursorModifier: 'ctrlCmd' });
 	});
 
 	const clipboardCases: readonly (readonly [place: string, keys: readonly string[], commands: readonly string[]])[] = [

@@ -1,9 +1,20 @@
 import { MAX_FILE_BYTES } from '../../shared/limits.js';
-import { Disposable, Emitter, EndOfLinePreference, PLAINTEXT_LANGUAGE_ID, TextModel, URI, type Range } from '../../upstream/editor.js';
+import {
+	Disposable,
+	Emitter,
+	EndOfLinePreference,
+	PLAINTEXT_LANGUAGE_ID,
+	TextModel,
+	URI,
+	type IEditorOptions,
+	type Range,
+} from '../../upstream/editor.js';
 import { FileOperationError, FileOperationResult, Schemas, VSBuffer, type IFileService } from '../../upstream/remote.js';
 import { TerminalCodeEditor } from './codeEditor.js';
 import type { Languages } from './languages.js';
-import { MODEL_OPTIONS, type EditorServices } from './services.js';
+import { optionsForTerminal } from './configuration.js';
+import { prepareForSaving } from './saveParticipants.js';
+import type { EditorServices } from './services.js';
 
 /** Plik na dysku jest nowszy niż wersja, którą otwarto. */
 export class SaveConflictError extends Error {}
@@ -17,6 +28,13 @@ export interface WrittenCopy {
 	readonly contentVersion: number;
 }
 
+export interface SaveOptions {
+	/** Zastępuje wersję z dysku, nawet gdy jest nowsza. */
+	readonly overwrite?: boolean;
+	/** Zapisuje program, a nie użytkownik. */
+	readonly isAutomatic?: boolean;
+}
+
 /** Otwarty plik: treść, edytor i związek z wersją na dysku. */
 export class TextDocument extends Disposable {
 	readonly name: string;
@@ -25,6 +43,7 @@ export class TextDocument extends Disposable {
 	readonly onDidChangeState = this.didChangeState.event;
 	private savedVersion: number;
 	private saving: Promise<void> = Promise.resolve();
+	private saveFailed = false;
 
 	private constructor(
 		readonly uri: URI,
@@ -35,10 +54,14 @@ export class TextDocument extends Disposable {
 	) {
 		super();
 		this.name = nameOf(uri);
-		const { settings } = services;
+		const { settings, modelOptions } = services,
+			options = (): IEditorOptions => optionsForTerminal(settings.editorOptions(model.getLanguageId()));
 		// Zwalnianie idzie w kolejności rejestracji: edytor musi odłączyć się od modelu, zanim model zniknie.
-		this.editor = this._register(new TerminalCodeEditor(model, services, { options: settings.editorOptions }));
-		this._register(settings.onDidChangeConfiguration(() => this.editor.configuration.updateOptions(settings.editorOptions)));
+		this.editor = this._register(new TerminalCodeEditor(model, services, { options: options() }));
+		const updateOptions = (): void => this.editor.configuration.updateOptions(options());
+		this._register(settings.onDidChangeConfiguration(updateOptions));
+		this._register(model.onDidChangeLanguage(updateOptions));
+		this._register(modelOptions.follow(model));
 		this._register(model);
 		this.savedVersion = model.getAlternativeVersionId();
 		this._register(model.onDidChangeContent(() => this.didChangeState.fire()));
@@ -48,14 +71,16 @@ export class TextDocument extends Disposable {
 		const { text, version } = await readTextFile(uri, files);
 		const language = services.languages.createByFilepathOrFirstLine(uri, firstLine(text));
 		await languages.prepare(language.languageId);
-		const model = services.instantiation.createInstance(TextModel, text, language, MODEL_OPTIONS, uri);
+		const options = services.modelOptions.get(language.languageId, uri),
+			model = services.instantiation.createInstance(TextModel, text, language, options, uri);
 		return new TextDocument(uri, model, version, files, services);
 	}
 
 	/** Nowy plik bez miejsca na dysku. Dostaje je przy pierwszym zapisie. */
 	static createUntitled(name: string, files: IFileService, services: EditorServices): TextDocument {
 		const uri = URI.from({ scheme: Schemas.untitled, path: name });
-		const model = services.instantiation.createInstance(TextModel, '', PLAINTEXT_LANGUAGE_ID, MODEL_OPTIONS, uri);
+		const options = services.modelOptions.get(PLAINTEXT_LANGUAGE_ID, uri),
+			model = services.instantiation.createInstance(TextModel, '', PLAINTEXT_LANGUAGE_ID, options, uri);
 		return new TextDocument(uri, model, undefined, files, services);
 	}
 
@@ -66,7 +91,8 @@ export class TextDocument extends Disposable {
 	async withUri(uri: URI, languages: Languages, written?: WrittenCopy): Promise<TextDocument> {
 		const language = this.services.languages.createByFilepathOrFirstLine(uri, firstLine(this.text));
 		await languages.prepare(language.languageId);
-		const model = this.services.instantiation.createInstance(TextModel, this.text, language, MODEL_OPTIONS, uri);
+		const options = this.services.modelOptions.get(language.languageId, uri),
+			model = this.services.instantiation.createInstance(TextModel, this.text, language, options, uri);
 		model.updateOptions(this.model.getOptions());
 		const document = new TextDocument(uri, model, written ? written.version : this.version, this.files, this.services);
 		if (written ? written.contentVersion !== this.model.getAlternativeVersionId() : this.isDirty) {
@@ -88,9 +114,23 @@ export class TextDocument extends Disposable {
 		return this.model.getValue(EndOfLinePreference.TextDefined, true);
 	}
 
+	/** Ostatni zapis się nie udał, więc automatyczny czeka, aż użytkownik zapisze plik sam. */
+	get hasSaveFailed(): boolean {
+		return this.saveFailed;
+	}
+
+	/** Język mógł się zmienić razem z ustawieniami. */
+	async detectLanguage(languages: Languages): Promise<void> {
+		const language = this.services.languages.createByFilepathOrFirstLine(this.uri, firstLine(this.text));
+		await languages.prepare(language.languageId);
+		if (!this._store.isDisposed) {
+			this.model.setLanguage(language);
+		}
+	}
+
 	/** Zapisy wykonują się po kolei, żeby starsza treść nie nadpisała nowszej. */
-	save(options: { overwrite: boolean } = { overwrite: false }): Promise<void> {
-		const save = this.saving.then(() => this.write(options.overwrite));
+	save(options: SaveOptions = {}): Promise<void> {
+		const save = this.saving.then(() => this.write(options));
 		this.saving = save.catch(() => undefined);
 		return save;
 	}
@@ -102,22 +142,28 @@ export class TextDocument extends Disposable {
 
 	/** Zapisuje treść w innym pliku i zastępuje to, co w nim jest. */
 	async writeTo(target: URI): Promise<WrittenCopy> {
+		prepareForSaving(this.editor, this.services.settings, false);
 		const contentVersion = this.model.getAlternativeVersionId(),
 			{ etag, mtime } = await this.files.writeFile(target, VSBuffer.fromString(this.text));
 		return { version: { etag, mtime }, contentVersion };
 	}
 
-	private async write(overwrite: boolean): Promise<void> {
+	private async write({ overwrite = false, isAutomatic = false }: SaveOptions): Promise<void> {
+		if (this.isDirty) {
+			prepareForSaving(this.editor, this.services.settings, isAutomatic);
+		}
 		const saved = this.model.getAlternativeVersionId();
 		try {
 			const { etag, mtime } = await this.files.writeFile(this.uri, VSBuffer.fromString(this.text), overwrite ? {} : this.version);
 			this.version = { etag, mtime };
 		} catch (error) {
+			this.saveFailed = true;
 			if (error instanceof FileOperationError && error.fileOperationResult === FileOperationResult.FILE_MODIFIED_SINCE) {
 				throw new SaveConflictError(error.message, { cause: error });
 			}
 			throw error;
 		}
+		this.saveFailed = false;
 		this.savedVersion = saved;
 		this.didChangeState.fire();
 	}
@@ -163,6 +209,7 @@ export class TextDocument extends Disposable {
 			this.editor.executeEdits('revert', [{ range: this.model.getFullModelRange(), text: text.replace(/^\ufeff/, '') }], selections);
 			this.editor.pushUndoStop();
 		}
+		this.saveFailed = false;
 		this.savedVersion = this.model.getAlternativeVersionId();
 		this.didChangeState.fire();
 	}
@@ -187,9 +234,13 @@ export interface DiskVersion {
 }
 
 /** Bez wersji oznacza, że pliku nie ma. */
-export async function readTextFile(uri: URI, files: IFileService): Promise<{ text: string; version: DiskVersion | undefined }> {
+export async function readTextFile(
+	uri: URI,
+	files: IFileService,
+	maxBytes = MAX_FILE_BYTES,
+): Promise<{ text: string; version: DiskVersion | undefined }> {
 	try {
-		const { value, etag, mtime } = await files.readFile(uri, { limits: { size: MAX_FILE_BYTES } });
+		const { value, etag, mtime } = await files.readFile(uri, { limits: { size: maxBytes } });
 		return { text: decode(value.buffer), version: { etag, mtime } };
 	} catch (error) {
 		// Nieistniejący plik powstanie przy pierwszym zapisie, tak jak w VS Code.

@@ -16,6 +16,10 @@ export interface FileOperationsHost extends FileMoverHost {
 	activeFile(): URI | undefined;
 	openFile(file: URI): Promise<unknown>;
 	openUntitled(): void;
+	/** Czy pytać przed przeniesieniem przeciągniętej pozycji. */
+	confirmsDrop(): boolean;
+	/** Zapamiętuje, żeby więcej o to nie pytać. */
+	stopConfirmingDrop(): Promise<void>;
 	/** Klawisze naciśnięte przed końcem zmiany poczekają na jej wynik. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined>;
@@ -25,6 +29,7 @@ export interface FileOperationsHost extends FileMoverHost {
 
 const DELETE = 'Delete',
 	MOVE = 'Move',
+	MOVE_ALWAYS = "Move, Don't Ask Again",
 	MERGE = 'Merge',
 	REPLACE = 'Replace',
 	CANCEL = 'Cancel';
@@ -136,13 +141,26 @@ export class FileOperations {
 		}
 	}
 
-	/** Przenosi pozycję przeciągniętą myszą. Zawsze pyta, bo łatwo puścić przycisk nad innym katalogiem. */
+	/** Przenosi pozycję przeciągniętą myszą. Zwykle pyta, bo łatwo puścić przycisk nad innym katalogiem. */
 	async drop(item: ExplorerItem, folder: ExplorerItem): Promise<void> {
-		const explorer = this.host.explorer(),
-			answer = await this.host.ask(`Are you sure you want to move '${item.name}' into '${folder.name}'?`, '', [MOVE, CANCEL]);
-		if (explorer && answer === MOVE) {
-			await this.moveInto(explorer, item, folder);
+		const explorer = this.host.explorer();
+		if (!explorer || !(await this.confirmDrop(item, folder))) {
+			return;
 		}
+		await this.moveInto(explorer, item, folder);
+	}
+
+	private async confirmDrop(item: ExplorerItem, folder: ExplorerItem): Promise<boolean> {
+		if (!this.host.confirmsDrop()) {
+			return true;
+		}
+		const question = `Are you sure you want to move '${item.name}' into '${folder.name}'?`,
+			answer = await this.host.ask(question, '', [MOVE, MOVE_ALWAYS, CANCEL]);
+		if (answer === MOVE_ALWAYS) {
+			// Zgoda na to przeniesienie obowiązuje także wtedy, gdy nie udało się jej zapamiętać.
+			await this.host.stopConfirmingDrop().catch(error => this.host.reportError(error.message));
+		}
+		return answer === MOVE || answer === MOVE_ALWAYS;
 	}
 
 	async delete(): Promise<void> {

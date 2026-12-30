@@ -1,10 +1,11 @@
-import { EXCLUDED_NAMES } from '../../shared/exclude.js';
 import { Disposable, DisposableStore, Emitter, type IDisposable, type URI } from '../../upstream/editor.js';
 import type { NameEdit } from '../files/nameEdit.js';
 import { ListViewport, type ListView } from './list.js';
+import { evaluateExcludeTreeEntry, type parseExcludeExpression } from '../../upstream/settings.js';
 import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
 
-const EXCLUDED = new Set(EXCLUDED_NAMES);
+/** Reguły, które mówią, czego drzewo nie pokazuje. */
+export type ExplorerExcludes = ReturnType<typeof parseExcludeExpression>;
 
 export interface ExplorerItem {
 	readonly uri: URI;
@@ -16,6 +17,8 @@ export interface ExplorerItem {
 	readonly parent: ExplorerItem | undefined;
 	children: ExplorerItem[] | undefined;
 	isExpanded: boolean;
+	/** Wykluczony katalog, który widać tylko dlatego, że może w nim leżeć wyjątek od wykluczeń. */
+	leadsToException: boolean;
 }
 
 /** Drzewo plików. Zawartość katalogu wczytuje i obserwuje dopiero po rozwinięciu. */
@@ -33,6 +36,7 @@ export class Explorer extends Disposable implements ListView {
 	constructor(
 		folder: URI,
 		private readonly files: IFileService,
+		private excludes: ExplorerExcludes,
 		private readonly reportError: (error: Error) => void,
 	) {
 		super();
@@ -45,6 +49,7 @@ export class Explorer extends Disposable implements ListView {
 			parent: undefined,
 			children: undefined,
 			isExpanded: false,
+			leadsToException: false,
 		};
 		this._register(files.onDidFilesChange(event => void this.refresh(event)));
 		this._register({ dispose: () => this.nameEdit?.dispose() });
@@ -208,17 +213,32 @@ export class Explorer extends Disposable implements ListView {
 	async load(item: ExplorerItem): Promise<void> {
 		try {
 			const { children = [] } = await this.files.resolve(item.uri);
+			const names = new Set(children.map(({ name }) => name)),
+				folder = item === this.root ? '' : `${item.uri.path.slice(folderPrefix(this.root.uri).length)}/`;
+			const evaluate = ({ name, isDirectory }: Pick<ExplorerItem, 'name' | 'isDirectory'>): ReturnType<typeof evaluateExcludeTreeEntry> =>
+				evaluateExcludeTreeEntry(this.excludes, {
+					path: folder + name,
+					basename: name,
+					isDirectory,
+					isParentExcluded: item.leadsToException,
+					hasSibling: sibling => names.has(sibling),
+				});
 			const known = new Map(item.children?.map(child => [child.name, child]));
 			item.children = children
-				.filter(child => !EXCLUDED.has(child.name))
 				.sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || compareFileNames(a.name, b.name))
-				.map(({ resource, name, isDirectory, isSymbolicLink }) => {
-					const existing = known.get(name);
-					if (existing?.isDirectory === isDirectory && existing.isSymbolicLink === isSymbolicLink) {
-						known.delete(name);
-						return existing;
+				.flatMap(({ resource, name, isDirectory, isSymbolicLink }) => {
+					const { isExcluded, isVisited } = evaluate({ name, isDirectory });
+					if (!isVisited) {
+						return [];
 					}
-					return createItem({ uri: resource, name, isDirectory, isSymbolicLink, parent: item });
+					const existing = known.get(name),
+						isSame = existing?.isDirectory === isDirectory && existing.isSymbolicLink === isSymbolicLink,
+						child = isSame ? existing : createItem({ uri: resource, name, isDirectory, isSymbolicLink, parent: item });
+					child.leadsToException = isExcluded;
+					if (isSame) {
+						known.delete(name);
+					}
+					return [child];
 				});
 			for (const removed of known.values()) {
 				this.forget(removed, item);
@@ -228,6 +248,16 @@ export class Explorer extends Disposable implements ListView {
 			this.reportError(error);
 		}
 		this.didChange.fire();
+	}
+
+	/** Po zmianie ustawień. Katalogi są w kolejności rozwijania, więc nadrzędne przed swoimi podkatalogami. */
+	async setExcludes(excludes: ExplorerExcludes): Promise<void> {
+		this.excludes = excludes;
+		for (const item of [...this.watchers.keys()]) {
+			if (item.isExpanded) {
+				await this.load(item);
+			}
+		}
 	}
 
 	private forget(removed: ExplorerItem, parent: ExplorerItem): void {
@@ -253,6 +283,7 @@ export const createItem = (item: NewItem): ExplorerItem => ({
 	depth: item.parent.depth + 1,
 	children: undefined,
 	isExpanded: false,
+	leadsToException: false,
 });
 
 const folderPrefix = ({ path }: URI): string => path.replace(/\/?$/, '/');

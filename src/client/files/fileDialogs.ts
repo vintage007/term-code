@@ -79,7 +79,7 @@ export class FileDialogs {
 			services.contextKeys,
 			{ isScreenReaderOptimized: () => false } as unknown as IAccessibilityService,
 			this.storage,
-			{ getValue: () => undefined } as unknown as IConfigurationService,
+			services.settings as unknown as IConfigurationService,
 		);
 	}
 }
