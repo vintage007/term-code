@@ -1,7 +1,8 @@
 import * as path from 'node:path';
-import { MAX_COMMIT_MESSAGE_LENGTH, MAX_GIT_PATHS, MAX_PATH_LENGTH } from '../shared/limits.js';
-import type { GitChannelCommands, GitVersion } from '../shared/protocol.js';
+import { MAX_COMMIT_MESSAGE_LENGTH, MAX_GIT_PATHS, MAX_GIT_REF_LENGTH, MAX_PATH_LENGTH } from '../shared/limits.js';
+import type { GitChannelCommands, GitLocalChanges, GitPull, GitRefName, GitVersion } from '../shared/protocol.js';
 import { CancellationToken, VSBuffer, type Event, type ILogService, type IServerChannel } from '../upstream/git.js';
+import { isAnswer, type Askpass } from './askpass.js';
 import { GitRepositories } from './git.js';
 import type { TrustStore } from './trust.js';
 
@@ -10,19 +11,27 @@ type Handlers = {
 };
 type Fields = Readonly<Record<string, unknown>>;
 
-const VERSIONS: readonly GitVersion[] = ['head', 'index'];
+const VERSIONS: readonly GitVersion[] = ['head', 'index'],
+	REF_TYPES: readonly GitRefName['type'][] = ['branch', 'remoteBranch', 'tag'],
+	LOCAL_CHANGES: readonly GitLocalChanges[] = ['keep', 'stash', 'migrate', 'discard'],
+	PULL_MODES: readonly GitPull['mode'][] = ['default', 'merge', 'rebase'];
 
 /** Sprawdza polecenia klienta i przekazuje je do Gita. */
 export class GitChannel implements IServerChannel<unknown> {
 	private readonly handlers: Handlers;
 
-	constructor(trust: TrustStore, log: ILogService) {
-		const git = new GitRepositories(trust, log);
+	constructor(
+		trust: TrustStore,
+		private readonly askpass: Askpass,
+		log: ILogService,
+	) {
+		const git = new GitRepositories(trust, askpass, log);
 		this.handlers = {
 			status: ({ folder }, token) => git.status(parseFolder(folder), token),
+			head: ({ folder }) => git.head(parseFolder(folder)),
 			trust: ({ folder, root }) => git.trust(parseFolder(folder), parseFolder(root)),
 			content: async ({ folder, path: file, version }) => {
-				const bytes = await git.content(parseFolder(folder), parsePath(file), parseVersion(version));
+				const bytes = await git.content(parseFolder(folder), parsePath(file), parseChoice(version, VERSIONS));
 				return bytes && VSBuffer.wrap(bytes);
 			},
 			stage: ({ folder, paths }) => git.stage(parseFolder(folder), parsePaths(paths)),
@@ -31,6 +40,30 @@ export class GitChannel implements IServerChannel<unknown> {
 			restore: ({ folder, paths }) => git.restore(parseFolder(folder), parsePaths(paths)),
 			clean: ({ folder, paths }) => git.clean(parseFolder(folder), parsePaths(paths)),
 			commit: ({ folder, message, all }) => git.commit(parseFolder(folder), parseMessage(message), all === true),
+			refs: ({ folder }) => git.refs(parseFolder(folder)),
+			checkout: ({ folder, ref, newBranch, localChanges }) =>
+				git.checkout({
+					folder: parseFolder(folder),
+					ref: ref === undefined ? undefined : parseRef(ref),
+					newBranch: newBranch === undefined ? undefined : parseRefName(newBranch),
+					localChanges: parseChoice(localChanges, LOCAL_CHANGES),
+				}),
+			deleteBranch: ({ folder, name, force }) => git.deleteBranch(parseFolder(folder), parseRefName(name), force === true),
+			popStash: ({ folder }) => git.popStash(parseFolder(folder)),
+			fetch: ({ folder, remote, all }) =>
+				git.fetch(parseFolder(folder), remote === undefined ? undefined : parseRefName(remote), all === true),
+			pull: ({ folder, mode, evenIfRebased }) =>
+				git.pull({ folder: parseFolder(folder), mode: parseChoice(mode, PULL_MODES), evenIfRebased: evenIfRebased === true }),
+			push: ({ folder }) => git.push(parseFolder(folder)),
+			publish: ({ folder, remote }) => git.publish(parseFolder(folder), parseRefName(remote)),
+			continueRebase: ({ folder }) => git.continueRebase(parseFolder(folder)),
+			abort: ({ folder }) => git.abort(parseFolder(folder)),
+			answer: async ({ id, answer }) => {
+				if (typeof id !== 'number' || (answer !== undefined && !isAnswer(answer))) {
+					throw new Error('Niepoprawna odpowiedź na pytanie Gita');
+				}
+				askpass.answer(id, answer);
+			},
 		};
 	}
 
@@ -41,8 +74,11 @@ export class GitChannel implements IServerChannel<unknown> {
 		return (await this.handlers[command as keyof GitChannelCommands]((argument ?? {}) as Fields, token)) as T;
 	}
 
-	listen<T>(): Event<T> {
-		throw new Error('Kanał nie ma zdarzeń');
+	listen<T>(_context: unknown, event: string): Event<T> {
+		if (event !== 'prompt') {
+			throw new Error(`Nieznane zdarzenie ${event}`);
+		}
+		return this.askpass.onDidChange as Event<unknown> as Event<T>;
 	}
 }
 
@@ -77,12 +113,23 @@ function parsePath(value: unknown): string {
 const isPath = (value: unknown): value is string =>
 	typeof value === 'string' && value !== '' && value.length <= MAX_PATH_LENGTH && !value.includes('\0');
 
-function parseVersion(value: unknown): GitVersion {
-	const version = VERSIONS.find(candidate => candidate === value);
-	if (!version) {
-		throw new Error('Niepoprawna wersja pliku');
+function parseChoice<T>(value: unknown, choices: readonly T[]): T {
+	if (!choices.includes(value as T)) {
+		throw new Error('Niepoprawna wartość');
 	}
-	return version;
+	return value as T;
+}
+
+function parseRef(value: unknown): GitRefName {
+	const { type, name } = (value ?? {}) as Fields;
+	return { type: parseChoice(type, REF_TYPES), name: parseRefName(name) };
+}
+/** Resztę zasad nazewnictwa sprawdza Git. Nazwa z minusem na początku byłaby dla niego opcją. */
+function parseRefName(value: unknown): string {
+	if (typeof value !== 'string' || !value || value.length > MAX_GIT_REF_LENGTH || value.startsWith('-') || value.includes('\0')) {
+		throw new Error('Niepoprawna nazwa gałęzi');
+	}
+	return value;
 }
 
 function parseMessage(value: unknown): string {

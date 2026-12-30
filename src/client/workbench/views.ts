@@ -1,6 +1,6 @@
 import type { MouseTarget } from '../terminal/mouse.js';
 import type { Span, Row } from '../terminal/screen.js';
-import { fit, withTarget } from '../terminal/screen.js';
+import { fit, rowWidth, withTarget } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize, truncate } from '../terminal/text.js';
 import type { RenderedView } from '../editor/renderer.js';
 import type { Theme } from '../theme.js';
@@ -259,22 +259,44 @@ export function breadcrumbs(theme: Theme, width: number, segments: readonly stri
 	);
 }
 
-export function statusBar(theme: Theme, width: number, left: string, right: readonly string[]): Row {
+export interface StatusBarItem {
+	readonly text: string;
+	readonly target: MouseTarget | undefined;
+}
+/** Tyle komórek zostaje na komunikat, zanim zaczną znikać informacje po prawej. */
+const MIN_STATUS_MESSAGE_WIDTH = 20;
+/** Najdłuższa pozycja po lewej, np. nazwa gałęzi, w części szerokości okna. */
+const MAX_STATUS_ITEM_SHARE = 0.35;
+
+/** `left` to stałe pozycje przed komunikatem, a `right` informacje o edytorze. */
+export function statusBar(
+	theme: Theme,
+	width: number,
+	message: string,
+	right: readonly string[],
+	left: readonly StatusBarItem[] = [],
+): Row {
 	const bg = theme.color('statusBar.background'),
 		fg = theme.color('statusBar.foreground');
+	const start: Row = [
+		{ text: ' >< ', fg: theme.color('statusBarItem.remoteForeground'), bg: theme.color('statusBarItem.remoteBackground') },
+		...left.map(({ text, target }) => ({
+			text: ` ${ellipsize(sanitize(text), Math.floor(width * MAX_STATUS_ITEM_SHARE))} `,
+			fg,
+			bg,
+			target,
+		})),
+	];
+	const available = width - rowWidth(start);
 	// W wąskim terminalu znikają najpierw informacje najbardziej z prawej.
 	let shown = [...right];
 	const text = (): string => (shown.length ? `${shown.join('  ')} ` : '');
-	while (shown.length && cellWidth(text()) + 4 + Math.min(cellWidth(left), 20) > width) {
+	while (shown.length && cellWidth(text()) + Math.min(cellWidth(message), MIN_STATUS_MESSAGE_WIDTH) > available) {
 		shown = shown.slice(0, -1);
 	}
-	const leftWidth = Math.max(0, width - 4 - cellWidth(text()));
+	const messageWidth = Math.max(0, available - cellWidth(text()));
 	return fit(
-		[
-			{ text: ' >< ', fg: theme.color('statusBarItem.remoteForeground'), bg: theme.color('statusBarItem.remoteBackground') },
-			...fit([{ text: ellipsize(` ${sanitize(left)}`, leftWidth), fg, bg }], leftWidth, bg),
-			{ text: text(), fg, bg },
-		],
+		[...start, ...fit([{ text: ellipsize(` ${sanitize(message)}`, messageWidth), fg, bg }], messageWidth, bg), { text: text(), fg, bg }],
 		width,
 		bg,
 	);

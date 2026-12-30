@@ -2,7 +2,7 @@ import { TextInput } from '../editor/textInput.js';
 import type { EditorServices } from '../editor/services.js';
 import type { Row } from '../terminal/screen.js';
 import { ListViewport } from './list.js';
-import { Disposable, Emitter, Event } from '../../upstream/editor.js';
+import { Disposable, Emitter, Event, MutableDisposable } from '../../upstream/editor.js';
 import {
 	ItemActivation,
 	matchesFuzzy,
@@ -41,7 +41,10 @@ class TerminalQuickPick extends Disposable {
 	ok = false;
 	okLabel: string | undefined;
 	customLabel: string | undefined;
-	validationMessage: string | undefined;
+	/** Zamiast wpisywanych znaków widać kropki. */
+	password = false;
+	/** Przejście w inne miejsce okna nie zamyka listy. */
+	ignoreFocusOut = false;
 	itemActivation = ItemActivation.FIRST;
 	selectedItems: readonly IQuickPickItem[] = [];
 	readonly viewport = new ListViewport();
@@ -52,6 +55,7 @@ class TerminalQuickPick extends Disposable {
 	private allItems: readonly QuickPickInput[] = [];
 	private activeIndex = 0;
 	private isBusy = false;
+	private currentMessage: string | undefined;
 
 	private readonly didChangeValue = this._register(new Emitter<string>());
 	private readonly willAccept = this._register(new Emitter<IQuickPickWillAcceptEvent>());
@@ -164,6 +168,14 @@ class TerminalQuickPick extends Disposable {
 		);
 	}
 
+	get validationMessage(): string | undefined {
+		return this.currentMessage;
+	}
+	set validationMessage(message: string | undefined) {
+		this.currentMessage = message;
+		this.quickInput.update(this);
+	}
+
 	get busy(): boolean {
 		return this.isBusy;
 	}
@@ -253,7 +265,9 @@ class TerminalQuickPick extends Disposable {
 export class QuickInput extends Disposable {
 	readonly service: IQuickInputService;
 	readonly quickAccess: QuickAccessController;
-	private readonly input: TextInput;
+	private readonly plainInput: TextInput;
+	/** Osobne pole na czas pytania o hasło: znika razem z nim, a z polem historia zmian, z której hasło dałoby się odzyskać. */
+	private readonly passwordInput = this._register(new MutableDisposable<TextInput>());
 	private current: TerminalQuickPick | undefined;
 	private readonly contextKeys = new Set<string>();
 	private listRows = 1;
@@ -265,15 +279,7 @@ export class QuickInput extends Disposable {
 
 	constructor(private readonly services: EditorServices) {
 		super();
-		this.input = this._register(new TextInput(services, ''));
-		this._register(
-			this.input.onDidChange(value => {
-				if (this.current) {
-					this.current.value = value;
-				}
-			}),
-		);
-		this._register(this.input.editor.onDidChange(() => this.didChange.fire()));
+		this.plainInput = this._register(this.createInput(false));
 		setInsertTextHandler(text => this.input.replaceSelection(text));
 		this.service = {
 			createQuickPick: () => new TerminalQuickPick(QuickInputType.QuickPick, this),
@@ -281,6 +287,20 @@ export class QuickInput extends Disposable {
 			pick: (items: Parameters<QuickInput['pick']>[0], options?: IPickOptions<IQuickPickItem>) => this.pick(items, options),
 		} as unknown as IQuickInputService;
 		this.quickAccess = this._register(new QuickAccessController(this.service, services.instantiation, services.contextKeys));
+	}
+
+	private get input(): TextInput {
+		return this.passwordInput.value ?? this.plainInput;
+	}
+	private createInput(isPassword: boolean): TextInput {
+		const input = new TextInput(this.services, '', { isPassword });
+		input.onDidChange(value => {
+			if (this.current) {
+				this.current.value = value;
+			}
+		});
+		input.editor.onDidChange(() => this.didChange.fire());
+		return input;
 	}
 
 	get isVisible(): boolean {
@@ -311,10 +331,11 @@ export class QuickInput extends Disposable {
 	private async acceptIn(pick: TerminalQuickPick): Promise<void> {
 		pick.accept();
 		if (pick.ok) {
-			// Okno sprawdza ścieżkę na serwerze. Następny klawisz dotyczy dopiero tego, co z tego wyniknie.
+			// Okno sprawdza ścieżkę na serwerze.
 			await this.whenIdle(pick);
-			await new Promise(resolve => setImmediate(resolve));
 		}
+		// Następny klawisz dotyczy dopiero tego, co z wyboru wyniknie, np. kolejnego pytania.
+		await new Promise(resolve => setImmediate(resolve));
 	}
 	scroll(lines: number): void {
 		this.current?.viewport.scroll(lines);
@@ -326,7 +347,9 @@ export class QuickInput extends Disposable {
 		await this.whenResultsReady();
 	}
 	cancel(reason = QuickInputHideReason.Gesture): void {
-		this.current?.hide(reason);
+		if (reason !== QuickInputHideReason.Blur || !this.current?.ignoreFocusOut) {
+			this.current?.hide(reason);
+		}
 	}
 
 	updateContextKeys(): void {
@@ -381,6 +404,7 @@ export class QuickInput extends Disposable {
 			this.contextKeys.add(pick.contextKey);
 		}
 		previous?.notifyHidden(QuickInputHideReason.Other);
+		this.passwordInput.value = pick.password ? this.createInput(true) : undefined;
 		this.input.value = pick.value;
 		this.select(pick, selection);
 		this.didChange.fire();
@@ -394,6 +418,7 @@ export class QuickInput extends Disposable {
 	hide(pick: TerminalQuickPick, reason: QuickInputHideReason): void {
 		if (this.current === pick) {
 			this.current = undefined;
+			this.passwordInput.clear();
 			pick.notifyHidden(reason);
 			this.didChange.fire();
 		}

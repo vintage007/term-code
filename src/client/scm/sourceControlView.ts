@@ -18,12 +18,12 @@ import type { CommitScope, GitActions } from './gitActions.js';
 import type { GitRepository, RepositoryState } from './gitRepository.js';
 import * as messages from './messages.js';
 import { changeRow, wideButton, type RowAction } from './renderer.js';
+import { BRANCH_ICON, headLabel, PUBLISH_ICON, SYNC_ICON, syncLabel } from './statusItems.js';
 
 const BACKGROUND = 'sideBar.background';
 /** Tyle wierszy opisu commita widać naraz, jak domyślne `scm.inputMaxLineCount` pomniejszone do rozmiaru terminala. */
 const MAX_MESSAGE_ROWS = 6;
-const BRANCH_ICON = '⎇',
-	STAGE = '+',
+const STAGE = '+',
 	UNSTAGE = '-',
 	DISCARD = '↶';
 
@@ -37,9 +37,18 @@ export interface SourceControlHost {
 	showMenu(menu: MenuId): void;
 	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
 	navigate<T>(action: Promise<T>): Promise<T>;
-	reportError(message: string): void;
+	reportError(error: Error): void;
+	execute(command: string): Promise<void>;
 	/** Skrót polecenia, tak jak pokazują go listy. */
 	keyLabel(command: string): string;
+}
+
+/** Przycisk nad listą zmian. */
+interface MainButton {
+	readonly label: string;
+	/** Naciśnięcie teraz nic nie da. */
+	readonly isDimmed: boolean;
+	readonly press: () => Promise<void>;
 }
 
 export const ACCEPT_COMMIT = 'scm.acceptInput';
@@ -150,13 +159,39 @@ export class SourceControlView extends Disposable implements ListView {
 
 	private press(stop: Stop): void {
 		if (stop === 'commit') {
-			this.run(this.commit('smart'));
+			this.run(this.mainButton.press());
 		} else if (stop === 'trust') {
 			this.run(this.host.navigate(this.repository.trust()));
 		}
 	}
 
 	//#region Działania
+	/** Jak w VS Code: najpierw commit, a gdy nie ma zmian, wysłanie gałęzi na serwer. */
+	private get mainButton(): MainButton {
+		const { status, activity, isChanging } = this.repository,
+			hasChanges = status !== undefined && status.changes.length > 0;
+		const commit = (label: string, isDimmed = false): MainButton => ({ label, isDimmed, press: () => this.commit('smart') });
+		if (this.isCommitting && isChanging) {
+			return commit('Committing...');
+		}
+		if (status?.isRebasing) {
+			return commit('✓ Continue');
+		}
+		if (hasChanges || !status?.remotes.length || status.isMerging || status.branch === undefined || !status.commit) {
+			return commit('✓ Commit', !hasChanges);
+		}
+		if (activity === 'sync') {
+			return { label: `${SYNC_ICON} ${messages.ACTIVITIES.sync}`, isDimmed: true, press: () => Promise.resolve() };
+		}
+		if (!status.upstream) {
+			return { label: `${PUBLISH_ICON} Publish Branch`, isDimmed: false, press: () => this.host.execute('git.publish') };
+		}
+		const difference = syncLabel(status);
+		return difference
+			? { label: `${SYNC_ICON} Sync Changes ${difference}`, isDimmed: false, press: () => this.host.execute('git.sync') }
+			: commit('✓ Commit', true);
+	}
+
 	async commit(scope: CommitScope): Promise<void> {
 		if (this.isCommitting) {
 			return;
@@ -205,7 +240,7 @@ export class SourceControlView extends Disposable implements ListView {
 	}
 
 	private run(action: Promise<unknown>): void {
-		void action.catch(error => this.host.reportError(error.message));
+		void action.catch(error => this.host.reportError(error));
 	}
 	//#endregion
 
@@ -300,15 +335,8 @@ export class SourceControlView extends Disposable implements ListView {
 			if (this.problem) {
 				lines.push(...this.textRows(this.problem, width, 'errorForeground'));
 			}
-			cursor =
-				this.pushButton(
-					lines,
-					width,
-					hasFocus,
-					'commit',
-					this.isCommitting && this.repository.isChanging ? 'Committing...' : '✓ Commit',
-					!state.changes.length,
-				) ?? cursor;
+			const { label, isDimmed } = this.mainButton;
+			cursor = this.pushButton(lines, width, hasFocus, 'commit', label, isDimmed) ?? cursor;
 			lines.push([]);
 			if (state.isIncomplete) {
 				lines.push(...this.textRows(messages.tooManyChanges(MAX_GIT_CHANGES), width, 'editorWarning.foreground'));
@@ -338,7 +366,7 @@ export class SourceControlView extends Disposable implements ListView {
 		return isFocused ? { x: cursor, y: lines.length - 1 } : undefined;
 	}
 
-	/** Gałąź jest w tytule, bo podpowiedź w polu opisu w wąskim pasku się na nią nie mieści. */
+	/** Gałąź jest w tytule, bo podpowiedź w polu opisu w wąskim pasku się na nią nie mieści. Kliknięcie ją zmienia. */
 	private titleRow(width: number): Row {
 		const { theme } = this.services,
 			bg = theme.color(BACKGROUND),
@@ -347,13 +375,17 @@ export class SourceControlView extends Disposable implements ListView {
 		const label = branch && ellipsize(`${BRANCH_ICON} ${sanitize(branch)}`, Math.max(0, width - cellWidth(title) - 1));
 		return [
 			...fit([{ text: title, fg: theme.color('sideBarTitle.foreground'), bg }], width - cellWidth(label ?? '') - 1, bg),
-			{ text: `${label ?? ''} `, fg: theme.color('descriptionForeground', BACKGROUND), bg },
+			{
+				text: `${label ?? ''} `,
+				fg: theme.color('descriptionForeground', BACKGROUND),
+				bg,
+				target: label ? { click: () => this.run(this.host.execute('git.checkout')) } : undefined,
+			},
 		];
 	}
-	/** Nazwa gałęzi albo początek identyfikatora commita, gdy żadnej nie wybrano. */
 	private get branch(): string | undefined {
 		const { status } = this.repository;
-		return status && (status.branch ?? status.commit?.slice(0, 8));
+		return status && headLabel(status);
 	}
 	private get placeholder(): string {
 		const key = this.host.keyLabel(ACCEPT_COMMIT);

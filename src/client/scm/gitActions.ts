@@ -23,7 +23,7 @@ export interface GitActionsHost {
 	/** Przechodzi do karty z porównaniem, o ile jest otwarta. */
 	showDiff(key: string, moveFocus: boolean): boolean;
 	openDiff(source: DiffSource, moveFocus: boolean): Promise<void>;
-	ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined>;
+	ask(question: messages.Question): Promise<string | undefined>;
 	/** Następne klawisze czekają na wynik, bo dotyczą już zmienionej listy. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	notify(message: string): void;
@@ -65,12 +65,12 @@ export class GitActions {
 				unresolved.push(change);
 			}
 		}
-		if (unresolved.length && !(await this.ask(messages.stageConflictsQuestion(unresolved)))) {
+		if (unresolved.length && !(await this.host.ask(messages.stageConflictsQuestion(unresolved)))) {
 			return;
 		}
 		const removed: GitChange[] = [];
 		for (const change of deletions) {
-			const answer = await this.ask(messages.deletionQuestion(change));
+			const answer = await this.host.ask(messages.deletionQuestion(change));
 			if (!answer) {
 				return;
 			}
@@ -95,28 +95,36 @@ export class GitActions {
 		if (!candidates.length) {
 			return;
 		}
-		const answer = await this.ask(messages.discardQuestion(tracked, untracked));
+		const answer = await this.host.ask(messages.discardQuestion(tracked, untracked));
 		if (answer) {
 			await this.host.navigate(this.repository.discard(answer === messages.DISCARD_TRACKED ? tracked : candidates));
 		}
 	}
 
-	/** Zwraca `true`, gdy commit powstał. `requireMessage` prosi o opis i zwraca go, o ile jest. */
+	/**
+	 * Zwraca `true`, gdy commit powstał. `requireMessage` prosi o opis i zwraca go, o ile jest. W trakcie rebase powtarza
+	 * wstrzymany commit z jego własnym opisem i przechodzi do następnych, jak w VS Code.
+	 */
 	async commit(scope: CommitScope, requireMessage: () => string | undefined): Promise<boolean> {
 		// Lista na ekranie mogła powstać, zanim ktoś zmienił pliki.
 		await this.repository.refresh();
 		if (!this.repository.status || !(await this.saveBeforeCommit(scope))) {
 			return false;
 		}
-		const { changes, isMerging } = this.repository.status,
-			hasStaged = changes.some(({ group }) => group === 'index'),
+		const { changes, isMerging, isRebasing } = this.repository.status;
+		if (isRebasing) {
+			await this.repository.continueRebase();
+			this.host.showStatus('Rebase completed');
+			return false;
+		}
+		const hasStaged = changes.some(({ group }) => group === 'index'),
 			hasUnstaged = changes.some(({ group }) => group === 'workingTree');
 		if (!(hasStaged || isMerging || (hasUnstaged && scope !== 'staged'))) {
 			this.host.notify(messages.NO_CHANGES);
 			return false;
 		}
 		const isEverything = scope === 'all' || (!hasStaged && !isMerging);
-		if (isEverything && scope === 'smart' && !(await this.ask(messages.COMMIT_ALL_QUESTION))) {
+		if (isEverything && scope === 'smart' && !(await this.host.ask(messages.COMMIT_ALL_QUESTION))) {
 			return false;
 		}
 		const message = requireMessage();
@@ -140,7 +148,7 @@ export class GitActions {
 		if (!unsaved.length) {
 			return true;
 		}
-		const answer = await this.ask(messages.unsavedQuestion(unsaved.map(({ uri }) => fileName(uri))));
+		const answer = await this.host.ask(messages.unsavedQuestion(unsaved.map(({ uri }) => fileName(uri))));
 		if (answer !== messages.SAVE_AND_COMMIT) {
 			return answer === messages.COMMIT;
 		}
@@ -161,9 +169,5 @@ export class GitActions {
 		}
 		const { text } = await readTextFile(this.repository.uriOf(path), this.host.files);
 		return CONFLICT_MARKER.test(text);
-	}
-
-	private ask({ message, detail, answers }: messages.Question): Promise<string | undefined> {
-		return this.host.ask(message, detail, [...answers, messages.CANCEL]).then(answer => (answer === messages.CANCEL ? undefined : answer));
 	}
 }

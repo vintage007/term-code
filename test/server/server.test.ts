@@ -281,7 +281,8 @@ describe('serwer', () => {
 		const directory = path.dirname(server.socketPath);
 		assert.equal(mode(directory), 0o700);
 		assert.equal(mode(server.socketPath), 0o600);
-		assert.deepEqual(fs.readdirSync(directory), ['s'], 'plik tokenu powinien zniknąć po starcie');
+		// `a` to gniazdo, przez które pyta o hasła Git.
+		assert.deepEqual(fs.readdirSync(directory).sort(), ['a', 's'], 'plik tokenu powinien zniknąć po starcie');
 		assert.equal(mode(data), 0o700);
 		for (const log of fs.readdirSync(path.join(data, 'logs'))) {
 			assert.equal(mode(path.join(data, 'logs', log)), 0o600);

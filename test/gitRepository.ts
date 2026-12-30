@@ -35,6 +35,8 @@ export function createRepository(folder: string): TestRepository {
 	git('init', '-q', '-b', 'main');
 	git('config', 'user.name', 'Tester');
 	git('config', 'user.email', 'tester@example.com');
+	// Git z Xcode dołącza pęk kluczy mimo wyłączonych ustawień. Test zapisałby w nim hasło albo otworzył okno systemowe.
+	git('config', 'credential.helper', '');
 	if (fs.readdirSync(folder).length > 1) {
 		git('add', '-A');
 		git('commit', '-q', '-m', 'Początek');

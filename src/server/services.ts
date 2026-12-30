@@ -41,6 +41,7 @@ import {
 	type ServerConnectionToken,
 	type ServerParsedArgs,
 } from '../upstream/server.js';
+import { Askpass } from './askpass.js';
 import { FileSystemChannel, RecoverableFileSystemProvider } from './files.js';
 import { GitChannel } from './gitChannel.js';
 import { FileLogger } from './log.js';
@@ -103,7 +104,10 @@ export async function setupServerServices(
 	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
 	socketServer.registerChannel(SEARCH_CHANNEL, new SearchChannel());
 	socketServer.registerChannel(TERMINAL_CHANNEL, new TerminalChannel(log, productService));
-	socketServer.registerChannel(GIT_CHANNEL, new GitChannel(new TrustStore(trustedFoldersFile(dataDirectory)), log));
+	// Obok gniazda serwera, bo ten katalog jest prywatny, a jego ścieżka mieści się w limicie długości.
+	const askpass = disposables.add(new Askpass(path.join(path.dirname(args['socket-path']!), 'a'), import.meta.dirname));
+	await askpass.listen();
+	socketServer.registerChannel(GIT_CHANNEL, new GitChannel(new TrustStore(trustedFoldersFile(dataDirectory)), askpass, log));
 	return { socketServer, instantiationService };
 }
 

@@ -34,6 +34,7 @@ for (const directory of [dataDirectory, userDirectory(dataDirectory)]) {
 // Pozostałe pola to przełączniki wiersza poleceń VS Code, których nie używamy.
 const args = {
 	_: [],
+	'socket-path': socketPath,
 	'connection-token-file': tokenFile,
 	'server-data-dir': dataDirectory,
 	'user-data-dir': dataDirectory,

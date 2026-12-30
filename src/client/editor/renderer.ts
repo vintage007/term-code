@@ -7,6 +7,8 @@ import type { TerminalCodeEditor } from './codeEditor.js';
 const INDENT_GUIDE = '│';
 const BRACKET_CLASS = /bracket-highlighting-(\d)/;
 const BRACKET_COLORS = 6;
+/** Zastępuje każdą komórkę hasła. */
+const PASSWORD_CHARACTER = '•';
 
 type Cell = { -readonly [K in keyof Span]: Span[K] };
 
@@ -77,7 +79,7 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 		}
 		const isCurrent = line === primary.position.lineNumber;
 		const bg = theme.color(isCurrent && highlightLine ? 'editor.lineHighlightBackground' : background, background);
-		const cells = textCells(viewModel, line, left, contentWidth, bg, theme);
+		const cells = textCells(editor, line, left, contentWidth, bg, theme);
 		const active = activeGuide.startLineNumber <= line && line <= activeGuide.endLineNumber ? activeGuide.indent : -1;
 		for (let level = 0; level < guides[line - firstLine]!; level++) {
 			const cell = cells[level * indentSize - left];
@@ -180,7 +182,14 @@ function gutter(
 }
 
 /** Zwraca dokładnie `width` komórek. Druga połowa szerokiego znaku ma pusty tekst. */
-function textCells(viewModel: ViewModel, line: number, left: number, width: number, bg: string, theme: Theme): Cell[] {
+function textCells(
+	{ viewModel, isPassword }: TerminalCodeEditor,
+	line: number,
+	left: number,
+	width: number,
+	bg: string,
+	theme: Theme,
+): Cell[] {
 	const { content, tokens, inlineDecorations, tabSize } = viewModel.getViewLineRenderingData(line);
 	const colorMap = TokenizationRegistry.getColorMap(),
 		foreground = theme.color('editor.foreground');
@@ -221,7 +230,11 @@ function textCells(viewModel: ViewModel, line: number, left: number, width: numb
 			if (text === '\t') {
 				const spaces = tabSize - (x % tabSize);
 				for (let i = 0; i < spaces; i++) {
-					push(x++, ' ', 1, style);
+					push(x++, isPassword ? PASSWORD_CHARACTER : ' ', 1, style);
+				}
+			} else if (isPassword) {
+				for (let i = 0; i < cellCount; i++) {
+					push(x++, PASSWORD_CHARACTER, 1, style);
 				}
 			} else if (cellCount) {
 				push(x, sanitize(text), cellCount, bracket ? { ...style, fg: bracket.fg } : style);

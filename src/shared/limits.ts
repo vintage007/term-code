@@ -67,6 +67,20 @@ export const MAX_PATH_LENGTH = 4096;
 
 export const MAX_COMMIT_MESSAGE_LENGTH = 100_000;
 
+/** Tyle gałęzi i tagów obejmuje lista do wyboru. Kolejność jest od ostatnio zmienionych, więc brakuje najstarszych. */
+export const MAX_GIT_REFS = 10_000;
+
+export const MAX_GIT_REF_LENGTH = 1_000;
+
+/** Dłuższe pytanie od Gita lub SSH odrzucamy. */
+export const MAX_GIT_PROMPT_LENGTH = 10_000;
+
+/** Token dostępu bywa długi, ale nie aż tak. */
+export const MAX_GIT_ANSWER_LENGTH = 10_000;
+
+/** Program, który pyta w imieniu Gita, wysyła pytanie od razu. Na nic innego nie czekamy. */
+export const GIT_PROMPT_TIMEOUT_MS = 5_000;
+
 /** Po tym czasie przerywamy odczyt z repozytorium, np. na zawieszonym dysku sieciowym. */
 export const GIT_READ_TIMEOUT_MS = 60_000;
 

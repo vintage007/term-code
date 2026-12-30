@@ -95,11 +95,19 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Podgląd zamiany w projekcie | na liście wyników, bez porównania plików obok siebie | jeszcze niezrobione |
 | Zamiana w plikach, które nie są otwarte | nie można jej cofnąć; program o tym uprzedza | VS Code cofa ją dla wielu plików naraz, a u nas cofanie działa w karcie |
 | Zamiana po zmianie pliku na dysku | pomija miejsca, których treść się zmieniła, i podaje ich liczbę | bezpieczeństwo: na serwerze pliki zmieniają też inni |
-| Zaufanie do katalogu (Workspace Trust) | program pyta dopiero przy otwarciu widoku Gita, a bez zgody nie działa tylko Git | nic innego nie uruchamia dziś programów z otwartego katalogu; zgodę cofa usunięcie wpisu z `~/.term-code/trusted-folders.json` |
-| Git: zakres | zmiany, wybieranie do commita, odrzucanie i commit; bez gałęzi, `pull` i `push`, historii, `stash`, poprawiania ostatniego commita, zakładania repozytorium i kilku repozytoriów naraz | jeszcze niezrobione; te rzeczy zrobisz w terminalu |
-| Git: gałąź | w tytule widoku, a nie na pasku stanu | zmiany gałęzi jeszcze nie ma |
+| Zaufanie do katalogu (Workspace Trust) | program pyta dopiero przy otwarciu widoku Gita lub poleceniu Gita, a bez zgody nie działa tylko Git | nic innego nie uruchamia dziś programów z otwartego katalogu; zgodę cofa usunięcie wpisu z `~/.term-code/trusted-folders.json` |
+| Git: zakres | zmiany, commit, gałęzie, `fetch`, `pull` i `push`; bez historii, listy `stash`, scalania i zmiany nazwy gałęzi, usuwania ich na serwerze, tworzenia tagów, `push --force`, dodawania serwerów, poprawiania ostatniego commita, zakładania repozytorium i kilku repozytoriów naraz | jeszcze niezrobione; te rzeczy zrobisz w terminalu |
+| Git: gałąź na pasku stanu | bez `*` i `+`, które oznaczają zmiany w plikach | wymagałoby to sprawdzania całego repozytorium co kilka sekund, także gdy listy zmian nie widać |
+| Git: lista gałęzi | ostatni commit w tym samym wierszu, a dokładnie wpisana nazwa jest od razu wybrana | wiersz listy ma jedną linię; w VS Code pierwsza bywa gałąź o podobnej nazwie |
+| Git: przełączenie, które nadpisałoby zmiany | pyta także o pliki, których Git nie śledzi; `Force Checkout` odrzuca tylko to, co przeszkadza | VS Code pokazuje wtedy błąd Gita, a `Force Checkout` odrzuca wszystkie zmiany w repozytorium |
+| Git: chowanie zmian przy przełączaniu | bez pytania o opis; gdy przełączyć się nie da, zmiany od razu wracają | mniej kroków; w VS Code zostałyby schowane |
+| Git: commity po obu stronach | program pyta, czy scalić, czy zrobić rebase | VS Code pokazuje błąd Gita, który każe zmienić ustawienia |
+| Git: tagi przy `pull` | tylko te, które dotyczą pobranych commitów, jak w samym Gicie | VS Code pobiera wszystkie i przerywa, gdy któryś przesunięto na serwerze |
+| Git: „OK, Don't Show Again” przed synchronizacją | działa do końca programu | nie ma jeszcze `settings.json` |
+| Git: menu „…” w widoku | brak; polecenia są w palecie (`F1`) | jeszcze niezrobione |
 | Git: odświeżanie listy | co kilka sekund, i tylko gdy ją lub porównanie widać; w dużym repozytorium rzadziej | VS Code śledzi wszystkie katalogi, co na serwerze zajmuje dużo zasobów systemu |
-| Git: hasła | Git nie może zapytać o hasło w terminalu; commit podpisywany kluczem z hasłem udaje się wtedy, gdy hasło pamięta agent | pytanie pojawiłoby się na ekranie zajętym przez program |
+| Git: zgoda na połączenie z nowym serwerem SSH | na początku zaznaczone jest „no”, a pytanie zawiera cały tekst z SSH | pytanie pojawia się w trakcie pracy, więc przypadkowy `Enter` nie może oznaczać zgody |
+| Git: hasło klucza GPG | Git nie zapyta o nie; commit podpisywany takim kluczem udaje się wtedy, gdy hasło pamięta agent | GPG pyta własnym programem na ekranie zajętym przez edytor |
 | Git: nazwy plików z ukośnikiem wstecznym | działania na takim pliku są odrzucane | VS Code zamienia ten znak na `/` i zmieniłby inny plik |
 | Git: wycofanie z commita pliku o nowej nazwie | wycofuje też usunięcie starej | w VS Code stara nazwa zostaje na liście jako usunięta |
 | Konflikty Gita | plik otwiera się ze znacznikami, bez edytora scalania | jeszcze niezrobione |

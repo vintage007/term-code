@@ -56,6 +56,8 @@ export interface EditorSettings {
 	readonly isSimpleWidget?: boolean;
 	/** Pole tekstowe mieści kilka wierszy. */
 	readonly isMultiline?: boolean;
+	/** Pole na hasło: zamiast znaków widać kropki, a treści nie da się skopiować. */
+	readonly isPassword?: boolean;
 	/** Edytor, do którego należy pole. Polecenia wydane w polu szukania dotyczą szukania w tym edytorze. */
 	readonly owner?: TerminalCodeEditor;
 	/** Przenosi fokus do pola klikniętego myszą. Edytor pliku robi to sam. */
@@ -85,6 +87,7 @@ export class TerminalCodeEditor extends Disposable {
 	readonly configuration: TerminalEditorConfiguration;
 	readonly background: string;
 	readonly isSimpleWidget: boolean;
+	readonly isPassword: boolean;
 	/** `Enter` i wklejone końce linii nie dzielą tekstu. */
 	readonly isSingleLine: boolean;
 	readonly mouse: EditorMouse;
@@ -106,11 +109,20 @@ export class TerminalCodeEditor extends Disposable {
 	constructor(
 		readonly model: TextModel,
 		readonly services: EditorServices,
-		{ background = 'editor.background', options, isSimpleWidget = false, isMultiline = false, owner, onMousePress }: EditorSettings = {},
+		{
+			background = 'editor.background',
+			options,
+			isSimpleWidget = false,
+			isMultiline = false,
+			isPassword = false,
+			owner,
+			onMousePress,
+		}: EditorSettings = {},
 	) {
 		super();
 		this.background = background;
 		this.isSimpleWidget = isSimpleWidget;
+		this.isPassword = isPassword;
 		this.isSingleLine = isSimpleWidget && !isMultiline;
 		this.owner = owner;
 		this.configuration = this._register(new TerminalEditorConfiguration(options));
