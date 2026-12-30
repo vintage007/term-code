@@ -23,3 +23,25 @@
     # więc nowy rodzaj pliku domyślnie przechodzi wszystkie kontrole.
     - changes:
         regexp: '\A(?!(docs|\.claude)/|.*\.md\z)'
+
+# Zadania wydania. Jakie tagi uruchamiają pipeline, określa `workflow` w .gitlab-ci.yml.
+.tag-only:
+  rules:
+    - if: $CI_COMMIT_TAG
+
+# Zadania, które uruchamiają kontenery na maszynie o wybranej architekturze. Robi to Podman: bez demona, bez roota i bez usługi obok.
+.podman:
+  extends: .node
+  parallel:
+    matrix:
+      - ARCH: [amd64, arm64]
+  tags: [saas-linux-small-$ARCH]
+  before_script:
+    - !reference [.node, before_script]
+    - apt-get install -y -qq --no-install-recommends catatonit passt podman uidmap > /dev/null
+    # Podman nie może trzymać obrazów w systemie plików kontenera, w którym działa zadanie. Katalog projektu jest poza nim.
+    - printf '[storage]\ndriver = "overlay"\nrootless_storage_path = "%s/.podman"\n' "$CI_PROJECT_DIR" > /etc/containers/storage.conf
+    # Użytkownik ma w kontenerze ten sam numer co na zewnątrz, tak jak w Dockerze.
+    - printf '[containers]\nuserns = "keep-id"\n' > /etc/containers/containers.conf
+    # Skrypty wywołują `docker`, a Podman przyjmuje te same argumenty.
+    - ln -s /usr/bin/podman /usr/local/bin/docker

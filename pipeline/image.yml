@@ -1,0 +1,32 @@
+# Obraz Docker z paczek, które przeszły testy.
+# Buduje go sam BuildKit: bez demona Dockera i bez roota. Nie ma w nim `make`, stąd polecenie zamiast `make image`.
+image-build:
+  extends: .tag-only
+  stage: image
+  image:
+    name: moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585
+    entrypoint: [""]
+  timeout: 10 minutes
+  parallel:
+    matrix:
+      - ARCH: [amd64, arm64]
+  tags: [saas-linux-small-$ARCH]
+  variables:
+    # Bez roota BuildKit nie może odizolować procesów budowania od własnych. Zadanie i tak ma osobną maszynę.
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  script:
+    - >
+      buildctl-daemonless.sh build --frontend dockerfile.v0 --local context=. --local dockerfile=.
+      --output "type=docker,name=term-code:${CI_COMMIT_TAG#v},dest=image-$ARCH.tar"
+  artifacts:
+    paths: [image-$ARCH.tar]
+    expire_in: 1 week
+
+image-test:
+  extends: [.podman, .tag-only]
+  stage: image
+  needs: [image-build]
+  script:
+    - su ci -c "docker load --input image-$ARCH.tar"
+    # `build` tylko dla testów; program w obrazie pochodzi z paczki.
+    - su ci -c "make build test-image audit-image"

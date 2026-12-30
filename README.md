@@ -117,15 +117,18 @@ Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z 
 
 Node ma wersję i sumy kontrolne z `scripts/node.txt`. Plik wyjaśnia, dlaczego chwilowo jest nowszy niż w VS Code.
 
-CI wykonuje te polecenia dla każdego merge requesta. Paczki można pobrać z zadania `package` przez tydzień. Paczkę dla Maca sprawdza tylko `make test-package` na Macu, bo CI nie ma takiego komputera.
+CI buduje i sprawdza paczki oraz obraz tylko po utworzeniu tagu, więc po zmianie w nich uruchom te polecenia u siebie albo zrób wydanie próbne. Paczkę dla Maca sprawdza tylko `make test-package` na Macu, bo CI nie ma takiego komputera.
 
 ### Nowe wydanie
 
-1. Zmień `version` w `package.json` w merge requeście i scal go.
-2. W GitLabie wybierz „Code”, „Tags”, „New tag”. Wpisz `v` i tę samą wersję, np. `v0.1.0`, a jako źródło zostaw `main`.
-3. CI powtórzy wszystkie kontrole. Potem paczki z sumami kontrolnymi trafią na stronę „Deploy”, „Releases”, a obraz dla obu architektur do „Deploy”, „Container registry”. Są to te same pliki, które przeszły testy.
+1. Zmień `version` w `package.json` w merge requeście i scal go. Wpisz samą wersję, bez dopisku `rc`.
+2. W GitLabie wybierz „Code”, „Tags”, „New tag”. Jako źródło zostaw `main`, a jako nazwę wpisz:
+   - `v0.1.0-rc1`, żeby zrobić wydanie próbne. Następne to `rc2`, `rc3` i tak do `rc99`, już bez zmiany `package.json`;
+   - `v0.1.0`, żeby zrobić właściwe wydanie.
+3. CI po kolei powtórzy wszystkie kontrole, zbuduje i sprawdzi paczki, a potem zbuduje z nich obraz i też go sprawdzi. Gdy któryś etap się nie uda, następny nie ruszy.
+4. Paczki z sumami kontrolnymi trafią na stronę „Deploy”, „Releases”, a obraz dla obu architektur do „Deploy”, „Container registry”. Są to te same pliki, które przeszły testy. Dopisek `rc1` mają w nazwie i w `term-code --version`.
 
-Gdy tag nie zgadza się z wersją w `package.json`, wydanie nie powstanie.
+Gdy numer w tagu nie zgadza się z `package.json`, wydanie nie powstanie. Tag w innej postaci, np. `v0.1.0-RC1`, niczego nie uruchomi.
 
 ## Licencja
 
