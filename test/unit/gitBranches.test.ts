@@ -59,8 +59,7 @@ describe('Git na pasku stanu', () => {
 		commit: '0123456789abcdef',
 		upstream: undefined,
 		remotes: [{ name: 'origin', url: 'git@serwer:x.git', isReadOnly: false }],
-		isMerging: false,
-		isRebasing: false,
+		operation: undefined,
 		...values,
 	});
 	const upstream = (ahead: number, behind: number): GitUpstream => ({ remote: 'origin', name: 'main', ahead, behind });
@@ -79,7 +78,7 @@ describe('Git na pasku stanu', () => {
 		['commit zamiast gałęzi', items({ branch: undefined }), ['⎇ 01234567 | git.checkout']],
 		['tag zamiast gałęzi', items({ branch: undefined, tag: 'v1' }), ['⎇ v1 | git.checkout']],
 		['bez commitów', items({ commit: undefined }), ['⎇ main | git.checkout']],
-		['scalanie', items({ isMerging: true, remotes: [] }), ['⎇ main (Merging) | git.checkout']],
+		['scalanie', items({ operation: 'merge', remotes: [] }), ['⎇ main (Merging) | git.checkout']],
 		['w trakcie synchronizacji nic nie da się kliknąć', items({ upstream: upstream(2, 1) }, 'sync'), ['⎇ main | ', '↻ Syncing... | ']],
 		['w trakcie przełączania', items({ upstream: upstream(0, 0) }, 'checkout'), ['⎇ Checking out... | ', '↻ | ']],
 	];

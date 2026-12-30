@@ -18,6 +18,7 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+C` w terminalu z zaznaczonym tekstem | na Linuksie przerywa program, na Windows kopiuje | kopiuje i usuwa zaznaczenie; następny przerywa program | klasyczny terminal nie odróżnia `Ctrl+Shift+C` od `Ctrl+C` |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
+| `Ctrl+K H` | brak | pokazuje historię commitów | VS Code nie ma do niej skrótu; ten działa w każdym terminalu |
 | `Ctrl+K G` | brak | pokazuje „Source Control” | skrót z VS Code, `Ctrl+Shift+G`, też działa, ale klasyczny terminal go nie przekazuje |
 | `+`, `=`, `-`, `Delete` i `Backspace` na liście zmian Gita | brak | wybierają do commita, wycofują i odrzucają zmiany | VS Code ma te działania tylko pod myszą |
 | `F7`, `Shift+F7` w porównaniu | otwierają podgląd zmian dla czytników ekranu | następna i poprzednia zmiana | skrót z VS Code, `Alt+F5`, też działa, ale na klawiaturze Apple wymaga kilku klawiszy naraz |
@@ -96,7 +97,7 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Zamiana w plikach, które nie są otwarte | nie można jej cofnąć; program o tym uprzedza | VS Code cofa ją dla wielu plików naraz, a u nas cofanie działa w karcie |
 | Zamiana po zmianie pliku na dysku | pomija miejsca, których treść się zmieniła, i podaje ich liczbę | bezpieczeństwo: na serwerze pliki zmieniają też inni |
 | Zaufanie do katalogu (Workspace Trust) | program pyta dopiero przy otwarciu widoku Gita lub poleceniu Gita, a bez zgody nie działa tylko Git | nic innego nie uruchamia dziś programów z otwartego katalogu; zgodę cofa usunięcie wpisu z `~/.term-code/trusted-folders.json` |
-| Git: zakres | zmiany, commit, gałęzie, `fetch`, `pull` i `push`; bez historii, listy `stash`, scalania i zmiany nazwy gałęzi, usuwania ich na serwerze, tworzenia tagów, `push --force`, dodawania serwerów, poprawiania ostatniego commita, zakładania repozytorium i kilku repozytoriów naraz | jeszcze niezrobione; te rzeczy zrobisz w terminalu |
+| Git: zakres | zmiany, commit, historia, gałęzie, `fetch`, `pull` i `push`; bez listy `stash`, scalania i zmiany nazwy gałęzi, usuwania ich na serwerze, usuwania tagów, `push --force`, dodawania serwerów, poprawiania ostatniego commita, zakładania repozytorium i kilku repozytoriów naraz | jeszcze niezrobione; te rzeczy zrobisz w terminalu |
 | Git: gałąź na pasku stanu | bez `*` i `+`, które oznaczają zmiany w plikach | wymagałoby to sprawdzania całego repozytorium co kilka sekund, także gdy listy zmian nie widać |
 | Git: lista gałęzi | ostatni commit w tym samym wierszu, a dokładnie wpisana nazwa jest od razu wybrana | wiersz listy ma jedną linię; w VS Code pierwsza bywa gałąź o podobnej nazwie |
 | Git: przełączenie, które nadpisałoby zmiany | pyta także o pliki, których Git nie śledzi; `Force Checkout` odrzuca tylko to, co przeszkadza | VS Code pokazuje wtedy błąd Gita, a `Force Checkout` odrzuca wszystkie zmiany w repozytorium |
@@ -110,6 +111,18 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Git: hasło klucza GPG | Git nie zapyta o nie; commit podpisywany takim kluczem udaje się wtedy, gdy hasło pamięta agent | GPG pyta własnym programem na ekranie zajętym przez edytor |
 | Git: nazwy plików z ukośnikiem wstecznym | działania na takim pliku są odrzucane | VS Code zamienia ten znak na `/` i zmieniłby inny plik |
 | Git: wycofanie z commita pliku o nowej nazwie | wycofuje też usunięcie starej | w VS Code stara nazwa zostaje na liście jako usunięta |
+| Git: odwracanie commita i reset | „Revert Commit” i „Reset to Commit...” w menu commita i w palecie | życzenie autora; VS Code ich nie ma |
+| Git: menu commita | otwiera je też `Spacja` i `…` w wierszu; jest w nim także „Undo Last Commit” | menu nie może zależeć od prawego przycisku myszy |
+| Git: pliki commita | pod commitem na liście, a każdy otwiera się osobno | VS Code pokazuje wszystkie naraz w jednym edytorze, którego jeszcze nie ma |
+| Git: opis commita | pod rozwiniętym commitem, do 8 wierszy; cały kopiuje „Copy Commit Message” | VS Code pokazuje go w dymku pod wskaźnikiem myszy |
+| Git: wynik „Compare with...” | lista plików nad historią | jak wyżej: VS Code otwiera edytor wielu plików |
+| Git: zakres historii | „Auto”, „All” albo jedna gałąź; bez wierszy „Incoming Changes” i „Outgoing Changes” oraz „Compare with Merge Base” | jeszcze niezrobione; liczbę commitów do pobrania i wysłania pokazuje pasek stanu |
+| Git: długość historii | do 5000 commitów | układ grafu liczy się po każdej zmianie od początku |
+| Git: etykiety w historii | wszystkie gałęzie i tagi: pierwsza z nazwą, pozostałe jako liczba | VS Code domyślnie ukrywa te spoza wybranego zakresu, więc nie byłoby widać np. nowego tagu |
+| Git: cherry-pick commita scalającego | program pyta i bierze wszystkie zmiany, które wniósł | VS Code pokazuje błąd Gita |
+| Git: „Undo Last Commit” | opis wraca do pola tylko wtedy, gdy jest ono puste | VS Code zastępuje to, co już wpisano |
+| Git: „Open File” na pliku z historii | otwiera plik z dysku | karta z samą dawną wersją jest jeszcze niezrobiona; dawną wersję pokazuje porównanie |
+| Historia pliku („Timeline”) | tylko commity otwartego pliku; bez zmian niezatwierdzonych, historii katalogu i kopii lokalnych; widać ją, gdy ufasz repozytorium | jeszcze niezrobione; zmiany niezatwierdzone pokazuje „Git: Open Changes” |
 | Konflikty Gita | plik otwiera się ze znacznikami, bez edytora scalania | jeszcze niezrobione |
 | Porównanie plików | zawsze obok siebie | życzenie autora; VS Code w wąskim oknie pokazuje zmiany jedna pod drugą |
 | Porównanie: zmiany samych odstępów | widoczne | VS Code je domyślnie pomija i ma do tego przycisk, którego jeszcze nie ma |

@@ -28,6 +28,17 @@ export const MenuContext = {
 	inMergeGroup: ContextKeyExpr.equals('scmResourceGroup', 'merge'),
 	inStagedGroup: ContextKeyExpr.equals('scmResourceGroup', 'index'),
 	inChangesGroup: ContextKeyExpr.equals('scmResourceGroup', 'workingTree'),
+	/** Fokus jest w historii commitów. Wartość to rodzaj wybranego wiersza. */
+	inHistory: ContextKeyExpr.has('scmHistoryRow'),
+	inComparison: ContextKeyExpr.equals('scmHistoryRow', 'comparison'),
+	/** Na wybranym commicie stoi bieżąca gałąź. */
+	isCurrentCommit: ContextKeyExpr.has('scmHistoryItemIsCurrent'),
+	/** Bieżąca gałąź ma odpowiednik na serwerze. Nazwa z VS Code. */
+	hasRemoteBranch: ContextKeyExpr.has('scmCurrentHistoryItemRefHasRemote'),
+	/** Fokus jest w historii pliku pod eksploratorem. */
+	inTimeline: ContextKeyExpr.has('timelineFocus'),
+	/** W eksploratorze zaznaczono katalog. Nazwa z VS Code. */
+	isFolderSelected: ContextKeyExpr.has('explorerResourceIsFolder'),
 	/** Plik z karty leży w otwartym katalogu. */
 	isEditorInFolder: ContextKeyExpr.has('editorIsInFolder'),
 } as const;

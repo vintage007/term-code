@@ -1,4 +1,4 @@
-import type { GitChange, GitChangeType } from '../../shared/protocol.js';
+import type { GitChange, GitChangeType, GitFileChange } from '../../shared/protocol.js';
 import type { MouseTarget } from '../terminal/mouse.js';
 import { fit, rowWidth, type Row, type Span } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
@@ -7,7 +7,7 @@ import { isGroup, type ChangeGroup, type ChangeItem } from './changeList.js';
 import { nameOf } from './messages.js';
 
 const BACKGROUND = 'sideBar.background';
-const EXPANDED = '⌄',
+export const EXPANDED = '⌄',
 	COLLAPSED = '›';
 
 /** Litera za nazwą pliku i jej kolor, jak w `Resource` z rozszerzenia Git w VS Code. */
@@ -47,9 +47,13 @@ export interface ChangeRowState {
 	readonly actions: readonly RowAction[];
 }
 
-export function changeRow(theme: Theme, width: number, item: ChangeItem, state: ChangeRowState): Row {
-	const background = !state.isFocused ? BACKGROUND : state.hasListFocus ? 'list.focusBackground' : 'list.inactiveSelectionBackground';
-	const bg = theme.color(background, BACKGROUND),
+export function rowBackground(theme: Theme, { isFocused, hasListFocus }: Pick<ChangeRowState, 'isFocused' | 'hasListFocus'>): string {
+	return theme.color(!isFocused ? BACKGROUND : hasListFocus ? 'list.focusBackground' : 'list.inactiveSelectionBackground', BACKGROUND);
+}
+
+/** Zmiana z listy albo z commita, który jest już w historii. */
+export function changeRow(theme: Theme, width: number, item: ChangeItem | GitFileChange, state: ChangeRowState): Row {
+	const bg = rowBackground(theme, state),
 		fg = theme.color('sideBar.foreground');
 	const span = (text: string, style: Partial<Span> = {}): Span => ({ text, fg, bg, ...style });
 	const right = [
@@ -71,7 +75,7 @@ const groupEnd = (theme: Theme, { changes }: ChangeGroup, span: SpanFactory): Ro
 	span(` ${changes.length} `, { fg: theme.color('badge.foreground'), bg: theme.color('badge.background', BACKGROUND) }),
 ];
 
-function changeStart(theme: Theme, change: GitChange, width: number, span: SpanFactory): Row {
+function changeStart(theme: Theme, change: GitFileChange, width: number, span: SpanFactory): Row {
 	const name = ellipsize(`   ${sanitize(nameOf(change))}`, width),
 		directory = change.path.slice(0, Math.max(0, change.path.lastIndexOf('/')));
 	return [
@@ -83,7 +87,7 @@ function changeStart(theme: Theme, change: GitChange, width: number, span: SpanF
 		}),
 	];
 }
-function changeEnd(theme: Theme, { group, type }: GitChange, span: SpanFactory): Row {
+function changeEnd(theme: Theme, { group, type }: GitFileChange & Partial<GitChange>, span: SpanFactory): Row {
 	const [letter, color] = DECORATIONS[type],
 		id = group === 'index' && STAGED_COLORS.has(color) ? `stage${color[0]!.toUpperCase()}${color.slice(1)}` : color;
 	return [span(` ${letter} `, { fg: theme.color(`gitDecoration.${id}ResourceForeground`, BACKGROUND) })];

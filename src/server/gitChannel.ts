@@ -1,6 +1,15 @@
 import * as path from 'node:path';
-import { MAX_COMMIT_MESSAGE_LENGTH, MAX_GIT_PATHS, MAX_GIT_REF_LENGTH, MAX_PATH_LENGTH } from '../shared/limits.js';
-import type { GitChannelCommands, GitLocalChanges, GitPull, GitRefName, GitVersion } from '../shared/protocol.js';
+import { MAX_COMMIT_MESSAGE_LENGTH, MAX_GIT_COMMITS, MAX_GIT_PATHS, MAX_GIT_REF_LENGTH, MAX_PATH_LENGTH } from '../shared/limits.js';
+import type {
+	GitChannelCommands,
+	GitCommitCopy,
+	GitHistoryScope,
+	GitLocalChanges,
+	GitPull,
+	GitRefName,
+	GitRevision,
+	GitVersion,
+} from '../shared/protocol.js';
 import { CancellationToken, VSBuffer, type Event, type ILogService, type IServerChannel } from '../upstream/git.js';
 import { isAnswer, type Askpass } from './askpass.js';
 import { GitRepositories } from './git.js';
@@ -11,7 +20,7 @@ type Handlers = {
 };
 type Fields = Readonly<Record<string, unknown>>;
 
-const VERSIONS: readonly GitVersion[] = ['head', 'index'],
+const VERSIONS = ['head', 'index'] as const,
 	REF_TYPES: readonly GitRefName['type'][] = ['branch', 'remoteBranch', 'tag'],
 	LOCAL_CHANGES: readonly GitLocalChanges[] = ['keep', 'stash', 'migrate', 'discard'],
 	PULL_MODES: readonly GitPull['mode'][] = ['default', 'merge', 'rebase'];
@@ -31,7 +40,7 @@ export class GitChannel implements IServerChannel<unknown> {
 			head: ({ folder }) => git.head(parseFolder(folder)),
 			trust: ({ folder, root }) => git.trust(parseFolder(folder), parseFolder(root)),
 			content: async ({ folder, path: file, version }) => {
-				const bytes = await git.content(parseFolder(folder), parsePath(file), parseChoice(version, VERSIONS));
+				const bytes = await git.content(parseFolder(folder), parsePath(file), parseVersion(version));
 				return bytes && VSBuffer.wrap(bytes);
 			},
 			stage: ({ folder, paths }) => git.stage(parseFolder(folder), parsePaths(paths)),
@@ -44,7 +53,7 @@ export class GitChannel implements IServerChannel<unknown> {
 			checkout: ({ folder, ref, newBranch, localChanges }) =>
 				git.checkout({
 					folder: parseFolder(folder),
-					ref: ref === undefined ? undefined : parseRef(ref),
+					ref: ref === undefined ? undefined : parseRevision(ref),
 					newBranch: newBranch === undefined ? undefined : parseRefName(newBranch),
 					localChanges: parseChoice(localChanges, LOCAL_CHANGES),
 				}),
@@ -56,7 +65,22 @@ export class GitChannel implements IServerChannel<unknown> {
 				git.pull({ folder: parseFolder(folder), mode: parseChoice(mode, PULL_MODES), evenIfRebased: evenIfRebased === true }),
 			push: ({ folder }) => git.push(parseFolder(folder)),
 			publish: ({ folder, remote }) => git.publish(parseFolder(folder), parseRefName(remote)),
-			continueRebase: ({ folder }) => git.continueRebase(parseFolder(folder)),
+			history: ({ folder, scope, limit }) => git.history(parseFolder(folder), parseScope(scope), parseLimit(limit)),
+			fileHistory: ({ folder, path: file, limit }) => git.fileHistory(parseFolder(folder), parsePath(file), parseLimit(limit)),
+			compare: ({ folder, original, modified }) =>
+				git.compare(parseFolder(folder), original === undefined ? undefined : parseCommit(original), parseCommit(modified)),
+			revert: argument => git.revert(parseCopy(argument)),
+			cherryPick: argument => git.cherryPick(parseCopy(argument)),
+			reset: ({ folder, commit, keepChanges }) => git.reset(parseFolder(folder), parseCommit(commit), keepChanges !== false),
+			undoCommit: ({ folder, evenIfMerge }) => git.undoCommit(parseFolder(folder), evenIfMerge === true),
+			createTag: ({ folder, name, message, commit }) =>
+				git.createTag(
+					parseFolder(folder),
+					parseRefName(name),
+					message === undefined ? undefined : parseMessage(message),
+					commit === undefined ? undefined : parseCommit(commit),
+				),
+			continueOperation: ({ folder }) => git.continueOperation(parseFolder(folder)),
 			abort: ({ folder }) => git.abort(parseFolder(folder)),
 			answer: async ({ id, answer }) => {
 				if (typeof id !== 'number' || (answer !== undefined && !isAnswer(answer))) {
@@ -128,6 +152,34 @@ function parseRef(value: unknown): GitRefName {
 function parseRefName(value: unknown): string {
 	if (typeof value !== 'string' || !value || value.length > MAX_GIT_REF_LENGTH || value.startsWith('-') || value.includes('\0')) {
 		throw new Error('Niepoprawna nazwa gałęzi');
+	}
+	return value;
+}
+
+/** Identyfikator, a nie nazwa: ta mogłaby zacząć się od minusa albo wskazywać co innego, niż widział użytkownik. */
+const COMMIT_ID = /^[0-9a-f]{4,64}$/i;
+function parseCommit(value: unknown): string {
+	if (typeof value !== 'string' || !COMMIT_ID.test(value)) {
+		throw new Error('This is not a commit hash.');
+	}
+	return value;
+}
+function parseRevision(value: unknown): GitRevision {
+	const { type, name } = (value ?? {}) as Fields;
+	return type === 'commit' ? { type, name: parseCommit(name) } : parseRef(value);
+}
+function parseVersion(value: unknown): GitVersion {
+	return typeof value === 'object' ? { commit: parseCommit((value as Fields | null)?.['commit']) } : parseChoice(value, VERSIONS);
+}
+function parseCopy({ folder, commit, evenIfMerge }: Fields): GitCommitCopy {
+	return { folder: parseFolder(folder), commit: parseCommit(commit), evenIfMerge: evenIfMerge === true };
+}
+function parseScope(value: unknown): GitHistoryScope {
+	return value === 'auto' || value === 'all' ? value : parseRef(value);
+}
+function parseLimit(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_GIT_COMMITS) {
+		throw new Error('Niepoprawna liczba commitów');
 	}
 	return value;
 }

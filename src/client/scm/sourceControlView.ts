@@ -1,4 +1,4 @@
-import type { GitChange } from '../../shared/protocol.js';
+import type { GitChange, GitOperation } from '../../shared/protocol.js';
 import { MAX_GIT_CHANGES } from '../../shared/limits.js';
 import { MenuId } from '../../upstream/commands.js';
 import { Disposable, Emitter } from '../../upstream/editor.js';
@@ -7,8 +7,9 @@ import { formAction } from '../editor/form.js';
 import type { RenderedView } from '../editor/renderer.js';
 import type { EditorServices } from '../editor/services.js';
 import { TextArea } from '../editor/textInput.js';
+import type { IQuickInputService } from '../../upstream/quickInput.js';
 import type { InputEvent } from '../terminal/input.js';
-import type { MouseTarget } from '../terminal/mouse.js';
+import type { MouseTarget, Point } from '../terminal/mouse.js';
 import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
 import { ListViewport, type ListView } from '../workbench/list.js';
@@ -16,6 +17,7 @@ import { wrap } from '../workbench/views.js';
 import { ChangeList, isGroup, type ChangeItem } from './changeList.js';
 import type { CommitScope, GitActions } from './gitActions.js';
 import type { GitRepository, RepositoryState } from './gitRepository.js';
+import { HistoryView } from './historyView.js';
 import * as messages from './messages.js';
 import { changeRow, wideButton, type RowAction } from './renderer.js';
 import { BRANCH_ICON, headLabel, PUBLISH_ICON, SYNC_ICON, syncLabel } from './statusItems.js';
@@ -23,18 +25,30 @@ import { BRANCH_ICON, headLabel, PUBLISH_ICON, SYNC_ICON, syncLabel } from './st
 const BACKGROUND = 'sideBar.background';
 /** Tyle wierszy opisu commita widać naraz, jak domyślne `scm.inputMaxLineCount` pomniejszone do rozmiaru terminala. */
 const MAX_MESSAGE_ROWS = 6;
+/** Menu otwarte z klawiatury nie zasłania grafu. */
+const MENU_INDENT = 2;
+/** Od nich zależy, które działanie można przerwać. Nazwy z VS Code, które nie ma odwracania commitów. */
+const OPERATION_KEYS: readonly (readonly [operation: GitOperation, key: string])[] = [
+	['merge', 'gitMergeInProgress'],
+	['rebase', 'gitRebaseInProgress'],
+	['cherryPick', 'gitCherryPickInProgress'],
+	['revert', 'gitRevertInProgress'],
+];
 const STAGE = '+',
 	UNSTAGE = '-',
 	DISCARD = '↶';
 
 /** Miejsce, na którym może być fokus. */
-type Stop = 'message' | 'commit' | 'list' | 'trust';
+type Stop = 'message' | 'commit' | 'list' | 'history' | 'trust';
 
 export interface SourceControlHost {
+	readonly quickInput: IQuickInputService;
 	/** Pokazuje ten widok i przenosi do niego fokus. */
 	focus(): void;
 	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
 	showMenu(menu: MenuId): void;
+	/** Otwiera menu w podanym miejscu tego widoku. */
+	showMenuAt(menu: MenuId, origin: Point): void;
 	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
 	navigate<T>(action: Promise<T>): Promise<T>;
 	reportError(error: Error): void;
@@ -53,7 +67,10 @@ interface MainButton {
 
 export const ACCEPT_COMMIT = 'scm.acceptInput';
 
-/** Widok „Source Control” na pasku bocznym. Odpowiada `scmViewPane.ts` z VS Code z jednym repozytorium i listą plików. */
+/**
+ * Widok „Source Control” na pasku bocznym: opis commita, lista zmian i pod nią historia. Odpowiada `scmViewPane.ts` z VS
+ * Code z jednym repozytorium i listą plików.
+ */
 export class SourceControlView extends Disposable implements ListView {
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
@@ -61,8 +78,11 @@ export class SourceControlView extends Disposable implements ListView {
 	private readonly input: TextArea;
 	private readonly list = new ChangeList();
 	private readonly viewport = new ListViewport();
+	readonly history: HistoryView;
 	private stop: Stop = 'list';
 	private listRows = 1;
+	/** Wiersz widoku, od którego zaczyna się historia. */
+	private historyY = 0;
 	private isCommitting = false;
 	/** Czego brakuje do commita. */
 	private problem: string | undefined;
@@ -84,6 +104,18 @@ export class SourceControlView extends Disposable implements ListView {
 		this._register(this.input.editor.onDidChange(() => this.didChange.fire()));
 		this._register(this.input.onWillFocus(() => this.focusStop('message')));
 		this._register(repository.onDidChange(() => this.update()));
+		this.history = this._register(
+			new HistoryView(services.theme, repository, {
+				quickInput: host.quickInput,
+				focus: () => this.focusStop('history'),
+				showMenu: menu => host.showMenu(menu),
+				showMenuAtRow: menu => host.showMenuAt(menu, { x: MENU_INDENT, y: this.historyY + this.history.focusedRow + 1 }),
+				openChange: (range, change, moveFocus) => actions.openCommitChange(range, change, moveFocus),
+				navigate: action => host.navigate(action),
+				run: action => this.run(action),
+			}),
+		);
+		this._register(this.history.onDidChange(() => this.didChange.fire()));
 	}
 
 	//#region Fokus
@@ -91,17 +123,24 @@ export class SourceControlView extends Disposable implements ListView {
 		return this.stop === 'message' ? this.input.editor : undefined;
 	}
 	get isListFocused(): boolean {
+		return this.stop === 'list' || this.stop === 'history';
+	}
+	/** Fokus jest na liście zmian, a nie w historii. */
+	get isChangeListFocused(): boolean {
 		return this.stop === 'list';
 	}
+	get isHistoryFocused(): boolean {
+		return this.stop === 'history';
+	}
 	get pageSize(): number {
-		return this.listRows;
+		return this.isHistoryFocused ? this.history.pageSize : Math.max(1, this.listRows);
 	}
 	private get stops(): readonly Stop[] {
 		const { kind } = this.repository.state;
 		if (kind === 'untrusted') {
 			return ['trust'];
 		}
-		return kind === 'ready' ? ['message', 'commit', ...(this.list.items.length ? (['list'] as const) : [])] : ['list'];
+		return kind === 'ready' ? ['message', 'commit', ...(this.list.items.length ? (['list'] as const) : []), 'history'] : ['list'];
 	}
 
 	private focusStop(stop: Stop): void {
@@ -109,10 +148,16 @@ export class SourceControlView extends Disposable implements ListView {
 		this.host.focus();
 		this.didChange.fire();
 	}
+	focusHistory(): void {
+		this.focusStop(this.stops.includes('history') ? 'history' : this.stops[0]!);
+	}
 	/** Bez zawijania, żeby strzałka na końcu widoku nie przeskakiwała na jego początek. */
 	private focusNeighbour(delta: 1 | -1): void {
 		const next = this.stops[this.stops.indexOf(this.stop) + delta];
 		if (next) {
+			if (next === 'history') {
+				this.history.focusFirst();
+			}
 			this.focusStop(next);
 		}
 	}
@@ -122,6 +167,14 @@ export class SourceControlView extends Disposable implements ListView {
 			focused = hasFocus && this.stop === 'list' ? this.list.focused : undefined;
 		contextKeys.createKey<boolean>('scmRepository', false).set(hasFocus && this.stop === 'message');
 		contextKeys.createKey<string>('scmResourceGroup', '').set(focused?.group ?? '');
+		const row = hasFocus && this.isHistoryFocused ? this.history.focused : undefined;
+		contextKeys.createKey<string>('scmHistoryRow', '').set(row?.kind ?? '');
+		contextKeys.createKey<boolean>('scmHistoryItemIsCurrent', false).set(row?.kind === 'commit' && row.node.isCurrent);
+		const { head } = this.repository;
+		contextKeys.createKey<boolean>('scmCurrentHistoryItemRefHasRemote', false).set(head?.upstream !== undefined);
+		for (const [operation, key] of OPERATION_KEYS) {
+			contextKeys.createKey<boolean>(key, false).set(head?.operation === operation);
+		}
 	}
 	//#endregion
 
@@ -129,9 +182,7 @@ export class SourceControlView extends Disposable implements ListView {
 		const isButton = this.stop === 'commit' || this.stop === 'trust',
 			action = formAction(event, isButton);
 		if (action === 'next' || action === 'previous') {
-			const { stops } = this,
-				delta = action === 'next' ? 1 : -1;
-			this.focusStop(stops[(stops.indexOf(this.stop) + delta + stops.length) % stops.length]!);
+			this.focusStop(this.nextTabStop(action === 'next' ? 1 : -1));
 			return true;
 		}
 		if (action === 'press') {
@@ -139,6 +190,17 @@ export class SourceControlView extends Disposable implements ListView {
 			return true;
 		}
 		return action !== undefined || this.handleArrow(event, isButton);
+	}
+
+	/**
+	 * `Tab` z listy zmian prowadzi od razu do opisu, bo tak najszybciej robi się commit. Historię omija, o ile jest lista
+	 * zmian; prowadzi do niej strzałka w dół.
+	 */
+	private nextTabStop(delta: 1 | -1): Stop {
+		const { stops } = this,
+			tabStops = stops.includes('list') ? stops.filter(stop => stop !== 'history') : stops,
+			index = tabStops.indexOf(this.stop);
+		return index < 0 && delta < 0 ? tabStops.at(-1)! : tabStops[(index + delta + tabStops.length) % tabStops.length]!;
 	}
 
 	/** Z opisu commita strzałka wychodzi dopiero z ostatniego wiersza. Na liście strzałki obsługują polecenia. */
@@ -174,10 +236,10 @@ export class SourceControlView extends Disposable implements ListView {
 		if (this.isCommitting && isChanging) {
 			return commit('Committing...');
 		}
-		if (status?.isRebasing) {
+		if (status?.operation && status.operation !== 'merge') {
 			return commit('✓ Continue');
 		}
-		if (hasChanges || !status?.remotes.length || status.isMerging || status.branch === undefined || !status.commit) {
+		if (hasChanges || !status?.remotes.length || status.operation || status.branch === undefined || !status.commit) {
 			return commit('✓ Commit', !hasChanges);
 		}
 		if (activity === 'sync') {
@@ -210,6 +272,13 @@ export class SourceControlView extends Disposable implements ListView {
 		}
 	}
 
+	/** Opis cofniętego commita. Nie zastępuje tego, co użytkownik już wpisał. */
+	restoreMessage(message: string): void {
+		if (!this.input.value.trim()) {
+			this.input.value = message;
+		}
+	}
+
 	private requireMessage(): string | undefined {
 		const message = this.input.value.trim();
 		if (!message) {
@@ -234,9 +303,9 @@ export class SourceControlView extends Disposable implements ListView {
 			await this.actions.openChange(focused, moveFocus);
 		}
 	}
-	/** Spacja: to samo co `Enter`, ale fokus zostaje na liście. */
+	/** Spacja: to samo co `Enter`, ale fokus zostaje na liście. W historii pokazuje też menu commita. */
 	toggleOrPreviewFocused(): Promise<void> {
-		return this.openFocused(false);
+		return this.isHistoryFocused ? this.history.previewFocused() : this.openFocused(false);
 	}
 
 	private run(action: Promise<unknown>): void {
@@ -245,22 +314,36 @@ export class SourceControlView extends Disposable implements ListView {
 	//#endregion
 
 	//#region Lista
+	/** Strzałka na końcu listy przechodzi do sąsiedniej części widoku. */
 	move(delta: number): void {
-		const hasMoved = this.list.move(delta);
-		if (!hasMoved && delta === -1) {
-			this.focusNeighbour(-1);
+		const hasMoved = this.isHistoryFocused ? this.history.moveBy(delta) : this.list.move(delta);
+		if (!hasMoved && (delta === 1 || delta === -1)) {
+			this.focusNeighbour(delta);
 		}
 		this.changeList(() => undefined);
 	}
-	scroll(lines: number): void {
+	/** Przewija tę listę, nad którą jest wskaźnik. */
+	scroll(lines: number, y: number): void {
+		if (y >= this.historyY) {
+			this.history.scroll(lines);
+			return;
+		}
 		this.viewport.scroll(lines);
 		this.didChange.fire();
 	}
 	collapseOrFocusParent(): void {
-		this.changeList(() => this.list.collapseOrFocusParent());
+		if (this.isHistoryFocused) {
+			this.history.collapseOrFocusParent();
+		} else {
+			this.changeList(() => this.list.collapseOrFocusParent());
+		}
 	}
-	expandOrFocusChild(): void {
-		this.changeList(() => this.list.expandOrFocusChild());
+	async expandOrFocusChild(): Promise<void> {
+		if (this.isHistoryFocused) {
+			await this.history.expandOrFocusChild();
+		} else {
+			this.changeList(() => this.list.expandOrFocusChild());
+		}
 	}
 	private changeList(change: () => void): void {
 		change();
@@ -349,8 +432,26 @@ export class SourceControlView extends Disposable implements ListView {
 				cursor = this.pushButton(lines, width, hasFocus, 'trust', messages.TRUST, false);
 			}
 		}
-		this.listRows = Math.max(1, rows - lines.length);
-		return { rows: [...lines.map(row => fit(row, width, bg)), ...this.listLines(width, hasFocus)].slice(0, rows), cursor };
+		const available = Math.max(0, rows - lines.length),
+			historyRows = state.kind === 'ready' ? this.historyRowsIn(available) : 0;
+		this.listRows = available - historyRows;
+		this.historyY = rows - historyRows;
+		return {
+			rows: [
+				...lines.map(row => fit(row, width, bg)),
+				...this.listLines(width, hasFocus),
+				...this.history.render(width, historyRows, hasFocus && this.isHistoryFocused),
+			].slice(0, rows),
+			cursor,
+		};
+	}
+
+	/** Historia bierze miejsce, którego nie potrzebuje lista zmian, ale co najmniej połowę. Zwinięta zostawia sam nagłówek. */
+	private historyRowsIn(available: number): number {
+		const { items } = this.list,
+			// Pusty wiersz oddziela listę od historii.
+			free = available - (items.length ? items.length + 1 : 0);
+		return Math.min(available, this.history.isExpanded ? Math.max(Math.ceil(available / 2), free) : 1);
 	}
 
 	/** Zwraca położenie kursora, gdy przycisk ma fokus. */

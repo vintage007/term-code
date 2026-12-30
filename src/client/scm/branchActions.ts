@@ -1,19 +1,9 @@
-import type { GitCheckout, GitHead, GitLocalChanges, GitRef } from '../../shared/protocol.js';
-import type { IQuickInputService } from '../../upstream/quickInput.js';
+import type { GitCheckout, GitCommit, GitLocalChanges, GitOperation, GitRef } from '../../shared/protocol.js';
 import { askBranchName, sanitizeBranchName } from './branchName.js';
+import { startAction, type GitHost } from './gitHost.js';
 import type { GitRepository } from './gitRepository.js';
 import * as messages from './messages.js';
 import { pickRef, type RefCommand } from './refPicker.js';
-
-/** To, czego działania na gałęziach i innych serwerach potrzebują od okna programu. */
-export interface GitHost {
-	readonly quickInput: IQuickInputService;
-	/** Sprawdza bieżącą gałąź. Gdy Git nie działa, pokazuje widok, który mówi dlaczego. */
-	requireHead(): Promise<GitHead | undefined>;
-	ask(question: messages.Question): Promise<string | undefined>;
-	notify(message: string): void;
-	showStatus(message: string): void;
-}
 
 const CREATE_BRANCH: RefCommand = { label: '+ Create new branch...' },
 	CREATE_BRANCH_FROM: RefCommand = { label: '+ Create new branch from...' };
@@ -43,6 +33,20 @@ export class BranchActions {
 	async create(isFromOtherRef: boolean): Promise<void> {
 		if (await this.start()) {
 			await this.createBranch(isFromOtherRef);
+		}
+	}
+	async createAt({ id }: GitCommit): Promise<void> {
+		if (await this.start()) {
+			const newBranch = await askBranchName(this.host.quickInput, this.branchNames());
+			if (newBranch) {
+				await this.switchTo({ ref: { type: 'commit', name: id }, newBranch });
+			}
+		}
+	}
+	/** Pliki wracają do stanu z tego commita, a następne commity nie należą do żadnej gałęzi. */
+	async checkoutCommit({ id }: GitCommit): Promise<void> {
+		if (await this.start()) {
+			await this.switchTo({ ref: { type: 'commit', name: id }, newBranch: undefined });
 		}
 	}
 
@@ -75,27 +79,21 @@ export class BranchActions {
 		}
 	}
 
-	/** Rezygnuje z scalania albo rebase, które wstrzymał konflikt. */
-	async abort(operation: 'merge' | 'rebase'): Promise<void> {
+	/** Rezygnuje z działania, które wstrzymał konflikt. */
+	async abort(operation: GitOperation): Promise<void> {
 		const head = await this.start();
 		if (!head) {
 			return;
 		}
-		if (!(operation === 'rebase' ? head.isRebasing : head.isMerging && !head.isRebasing)) {
-			this.host.notify(`There is no ${operation} in progress.`);
+		if (head.operation !== operation) {
+			this.host.notify(messages.noOperation(operation));
 			return;
 		}
 		await this.repository.abort();
 	}
 
-	/** Zwraca bieżącą gałąź, o ile Git działa i nie robi właśnie czegoś innego. */
-	private async start(): Promise<GitHead | undefined> {
-		const { activity } = this.repository;
-		if (activity) {
-			this.host.showStatus(messages.ACTIVITIES[activity]);
-			return undefined;
-		}
-		return this.host.requireHead();
+	private start(): ReturnType<typeof startAction> {
+		return startAction(this.repository, this.host);
 	}
 
 	/** `text` to nazwa wpisana już na liście gałęzi. */

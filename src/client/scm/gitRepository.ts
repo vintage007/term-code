@@ -2,11 +2,15 @@ import type {
 	GitChange,
 	GitChannelCommands,
 	GitCheckout,
+	GitCommits,
+	GitFileCommit,
 	GitHead,
+	GitHistoryScope,
 	GitPull,
 	GitRepositoryStatus,
 	GitState,
 	GitUnavailable,
+	GitVersion,
 } from '../../shared/protocol.js';
 import { Disposable, Emitter, toDisposable, URI } from '../../upstream/editor.js';
 import { serverUri, type ServerConnection } from '../connection.js';
@@ -186,16 +190,43 @@ export class GitRepository extends Disposable {
 	publish(remote: string): Promise<void> {
 		return this.change(folder => this.connection.git('publish', { folder, remote }));
 	}
-	continueRebase(): Promise<void> {
-		return this.change(folder => this.connection.git('continueRebase', { folder }));
+	revert(commit: string, evenIfMerge: boolean): Promise<'done' | 'merge'> {
+		return this.change(folder => this.connection.git('revert', { folder, commit, evenIfMerge }));
 	}
-	/** Rezygnuje z rozpoczętego scalania albo rebase. */
+	cherryPick(commit: string, evenIfMerge: boolean): Promise<'done' | 'merge'> {
+		return this.change(folder => this.connection.git('cherryPick', { folder, commit, evenIfMerge }));
+	}
+	reset(commit: string, keepChanges: boolean): Promise<void> {
+		return this.change(folder => this.connection.git('reset', { folder, commit, keepChanges }));
+	}
+	undoCommit(evenIfMerge: boolean): Promise<GitChannelCommands['undoCommit']['result']> {
+		return this.change(folder => this.connection.git('undoCommit', { folder, evenIfMerge }));
+	}
+	createTag(name: string, message: string | undefined, commit: string | undefined): Promise<void> {
+		return this.change(folder => this.connection.git('createTag', { folder, name, message, commit }));
+	}
+	/** Kończy rebase, cherry-pick albo revert wstrzymany przez konflikt. */
+	continueOperation(): Promise<void> {
+		return this.change(folder => this.connection.git('continueOperation', { folder }));
+	}
+	/** Rezygnuje z działania wstrzymanego przez konflikt. */
 	abort(): Promise<void> {
 		return this.change(folder => this.connection.git('abort', { folder }));
 	}
 
-	/** Treść pliku z ostatniego commita albo wybrana do następnego. */
-	async content(path: string, version: 'head' | 'index'): Promise<Uint8Array | undefined> {
+	history(scope: GitHistoryScope, limit: number): Promise<GitCommits> {
+		return this.connection.git('history', { folder: this.requireFolder(), scope, limit });
+	}
+	/** Commity, które zmieniły plik. */
+	fileHistory(path: string, limit: number): Promise<GitCommits<GitFileCommit>> {
+		return this.connection.git('fileHistory', { folder: this.requireFolder(), path, limit });
+	}
+	/** Pliki, którymi różnią się dwa commity. */
+	compare(original: string | undefined, modified: string): Promise<GitChannelCommands['compare']['result']> {
+		return this.connection.git('compare', { folder: this.requireFolder(), original, modified });
+	}
+
+	async content(path: string, version: GitVersion): Promise<Uint8Array | undefined> {
 		return (await this.connection.git('content', { folder: this.requireFolder(), path, version }))?.buffer;
 	}
 
@@ -294,7 +325,7 @@ export class GitRepository extends Disposable {
 }
 
 const isStatus = (head: GitHead): head is GitRepositoryStatus => 'changes' in head;
-const toHead = ({ kind, root, branch, tag, commit, upstream, remotes, isMerging, isRebasing }: GitHead): GitHead => ({
+const toHead = ({ kind, root, branch, tag, commit, upstream, remotes, operation }: GitHead): GitHead => ({
 	kind,
 	root,
 	branch,
@@ -302,6 +333,5 @@ const toHead = ({ kind, root, branch, tag, commit, upstream, remotes, isMerging,
 	commit,
 	upstream,
 	remotes,
-	isMerging,
-	isRebasing,
+	operation,
 });

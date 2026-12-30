@@ -14,9 +14,9 @@ export interface GitStatusItem {
 }
 
 /** Nazwa gałęzi albo tagu, a gdy żadnych nie wybrano, początek identyfikatora commita. */
-export function headLabel({ branch, tag, commit, isMerging, isRebasing }: GitHead): string {
+export function headLabel({ branch, tag, commit, operation }: GitHead): string {
 	const name = branch ?? tag ?? commit?.slice(0, messages.LONG_COMMIT_LENGTH) ?? '';
-	return `${name}${isRebasing ? ' (Rebasing)' : isMerging ? ' (Merging)' : ''}`;
+	return operation ? `${name} (${messages.OPERATIONS[operation]})` : name;
 }
 
 /** Gałąź i synchronizacja na pasku stanu. Odpowiada `statusbar.ts` z rozszerzenia Git w VS Code. */

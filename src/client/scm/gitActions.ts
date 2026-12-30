@@ -1,14 +1,17 @@
-import type { GitChange } from '../../shared/protocol.js';
+import type { GitChange, GitFileChange } from '../../shared/protocol.js';
 import type { URI } from '../../upstream/editor.js';
 import type { DiffSource } from '../diff/diffEditor.js';
 import { nameOf as fileName, readTextFile, type TextDocument } from '../editor/document.js';
 import type { IFileService } from '../../upstream/remote.js';
-import { comparisonFor, createGitDiff, diffKey } from './gitDiff.js';
+import { keyOfChange, type CommitRange } from './commitList.js';
+import { comparisonFor, createCommitDiff, createGitDiff, diffKey } from './gitDiff.js';
 import type { GitRepository } from './gitRepository.js';
 import * as messages from './messages.js';
 
 /** Znaczniki nierozwiązanego konfliktu, jak w VS Code. */
 const CONFLICT_MARKER = /^(?:<{7}\s|={7}$|>{7}\s)/m;
+
+const COMPLETED = { rebase: 'Rebase completed', cherryPick: 'Cherry pick completed', revert: 'Revert completed' } as const;
 
 /** Które zmiany zatwierdzić. `smart` bierze wybrane, a gdy żadnych nie wybrano, pyta o wszystkie. */
 export type CommitScope = 'smart' | 'staged' | 'all';
@@ -49,6 +52,13 @@ export class GitActions {
 		const source = await createGitDiff(this.repository, change, comparison, uri => this.host.openDocument(uri));
 		if (source) {
 			await this.host.openDiff(source, moveFocus);
+		}
+	}
+
+	/** Pokazuje, co w pliku zmienił commit z historii. */
+	async openCommitChange(range: CommitRange, change: GitFileChange, moveFocus: boolean): Promise<void> {
+		if (!this.host.showDiff(keyOfChange(range, change), moveFocus)) {
+			await this.host.openDiff(await createCommitDiff(this.repository, range, change), moveFocus);
 		}
 	}
 
@@ -102,8 +112,8 @@ export class GitActions {
 	}
 
 	/**
-	 * Zwraca `true`, gdy commit powstał. `requireMessage` prosi o opis i zwraca go, o ile jest. W trakcie rebase powtarza
-	 * wstrzymany commit z jego własnym opisem i przechodzi do następnych, jak w VS Code.
+	 * Zwraca `true`, gdy commit powstał. `requireMessage` prosi o opis i zwraca go, o ile jest. Rebase, cherry-pick i revert
+	 * wstrzymane przez konflikt kończy z opisem, który ma już dany commit, jak VS Code przy rebase.
 	 */
 	async commit(scope: CommitScope, requireMessage: () => string | undefined): Promise<boolean> {
 		// Lista na ekranie mogła powstać, zanim ktoś zmienił pliki.
@@ -111,10 +121,11 @@ export class GitActions {
 		if (!this.repository.status || !(await this.saveBeforeCommit(scope))) {
 			return false;
 		}
-		const { changes, isMerging, isRebasing } = this.repository.status;
-		if (isRebasing) {
-			await this.repository.continueRebase();
-			this.host.showStatus('Rebase completed');
+		const { changes, operation } = this.repository.status,
+			isMerging = operation === 'merge';
+		if (operation && !isMerging) {
+			await this.repository.continueOperation();
+			this.host.showStatus(COMPLETED[operation]);
 			return false;
 		}
 		const hasStaged = changes.some(({ group }) => group === 'index'),

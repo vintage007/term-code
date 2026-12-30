@@ -16,6 +16,7 @@ export function registerContextMenus(): void {
 			['openInIntegratedTerminal', 'Open in Integrated Terminal'],
 		],
 		'4_search': [['filesExplorer.findInFolder', 'Find in Folder...']],
+		'4_timeline': [['files.openTimeline', 'Open Timeline', MenuContext.isFolderSelected.negate()]],
 		'5_cutcopypaste': [
 			['filesExplorer.cut', 'Cut', MenuContext.hasSelectedItem],
 			['filesExplorer.copy', 'Copy', MenuContext.hasSelectedItem],
@@ -53,6 +54,44 @@ function registerSourceControlMenus(): void {
 		'1_modification': actions,
 	});
 	registerMenu(MenuId.SCMResourceGroupContext, { '1_modification': actions });
+	registerHistoryMenus();
+}
+
+/** Nazwy i kolejność są z VS Code. Odwracania, cofania i resetu commita VS Code w tym menu nie ma. */
+function registerHistoryMenus(): void {
+	const { isCurrentCommit, hasRemoteBranch } = MenuContext;
+	registerMenu(MenuId.SCMHistoryItemContext, {
+		'1_checkout': [['git.graph.checkoutDetached', 'Checkout (Detached)', isCurrentCommit.negate()]],
+		'2_branch': [['git.branch', 'Create Branch...']],
+		'3_tag': [['git.createTag', 'Create Tag...']],
+		'4_modify': [
+			['git.graph.cherryPick', 'Cherry Pick', isCurrentCommit.negate()],
+			['git.graph.revert', 'Revert Commit'],
+			['git.undoCommit', 'Undo Last Commit', undefined, isCurrentCommit],
+			['git.graph.reset', 'Reset to Commit...', undefined, isCurrentCommit.negate()],
+		],
+		'5_compare': [
+			['git.graph.compareWithRemote', 'Compare with Remote', hasRemoteBranch],
+			['git.graph.compareRef', 'Compare with...'],
+		],
+		'9_copy': [
+			['git.copyCommitId', 'Copy Commit ID'],
+			['git.copyCommitMessage', 'Copy Commit Message'],
+		],
+	});
+	registerMenu(MenuId.SCMHistoryItemChangeContext, {
+		'0_view': [
+			['list.select', 'Open Changes'],
+			['workbench.scm.action.graph.openFile', 'Open File'],
+		],
+	});
+	registerMenu(MenuId.TimelineItemContext, {
+		'1_actions': [['list.select', 'Open Changes']],
+		'5_copy': [
+			['git.copyCommitId', 'Copy Commit ID'],
+			['git.copyCommitMessage', 'Copy Commit Message'],
+		],
+	});
 }
 
 function registerEditorMenus(): void {

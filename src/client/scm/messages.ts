@@ -1,4 +1,4 @@
-import type { GitChange } from '../../shared/protocol.js';
+import type { GitChange, GitCommit, GitFileChange, GitOperation } from '../../shared/protocol.js';
 
 /** Teksty z rozszerzenia Git w VS Code (`commands.ts`), jeśli komentarz nie mówi inaczej. */
 export interface Question {
@@ -28,7 +28,7 @@ export const NO_CHANGES = 'There are no changes to commit.';
 export const NO_MESSAGE = 'Please provide a commit message';
 export const tooManyChanges = (count: number): string => `There are too many changes. Only the first ${count} are listed.`;
 
-export const nameOf = ({ path }: GitChange): string => path.slice(path.lastIndexOf('/') + 1);
+export const nameOf = ({ path }: GitFileChange): string => path.slice(path.lastIndexOf('/') + 1);
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
 /** Odrzucenie zmian: pliki spoza repozytorium znikają z dysku, a pozostałe wracają do poprzedniej wersji. */
@@ -107,6 +107,10 @@ export const SHORT_COMMIT_LENGTH = 7,
 
 export const tooManyRefs = (count: number): string => `There are too many branches and tags. Only the latest ${count} are listed.`;
 export const NO_REFS = 'There are no matching branches or tags.';
+/** Pierwszy wiersz opisu commita. */
+export const subjectOf = (message: string): string => message.split('\n', 1)[0]!.trim();
+export const shortId = (id: string): string => id.slice(0, SHORT_COMMIT_LENGTH);
+
 export const aheadAndBehind = (ahead: number, behind: number): string => `${behind}↓ ${ahead}↑`;
 
 export const BRANCH_NAME_PROMPT = 'Please provide a new branch name';
@@ -127,6 +131,12 @@ export const FORCE_CHECKOUT_QUESTION: Question = {
 };
 /** W VS Code schowane zmiany widać na liście, której tu jeszcze nie ma. */
 export const STASHED = 'Your changes were stashed. To bring them back, run "Git: Pop Latest Stash".';
+
+export const TAG_NAME_PROMPT = 'Please provide a tag name',
+	TAG_MESSAGE_PROMPT = 'Please provide a message to annotate the tag',
+	COMMIT_HASH_PROMPT = 'Please provide the commit hash';
+export const tagExists = (name: string): string => `Tag "${name}" already exists`;
+export const changedTagName = (name: string): string => `The new tag will be "${name}"`;
 
 export const deleteUnmergedQuestion = (name: string): Question => ({
 	message: `The branch "${name}" is not fully merged. Delete anyway?`,
@@ -164,6 +174,60 @@ export const divergedQuestion = (branch: string, upstream: string): Question => 
 	detail: `"${MERGE}" adds a merge commit. "${REBASE}" moves your commits on top of the remote ones.`,
 	answers: [MERGE, REBASE],
 });
+
+/** Napis przy gałęzi, gdy działanie wstrzymał konflikt. */
+export const OPERATIONS: Readonly<Record<GitOperation, string>> = {
+	merge: 'Merging',
+	rebase: 'Rebasing',
+	cherryPick: 'Cherry-picking',
+	revert: 'Reverting',
+};
+export const noOperation = (operation: GitOperation): string => {
+	const names: Readonly<Record<GitOperation, string>> = {
+		merge: 'merge',
+		rebase: 'rebase',
+		cherryPick: 'cherry pick',
+		revert: 'revert',
+	};
+	return `There is no ${names[operation]} in progress.`;
+};
+
+/** VS Code pyta tylko przy cofaniu. Odwrócenie i skopiowanie kończy się tam błędem Gita. */
+export const UNDO_MERGE_QUESTION: Question = {
+	message: 'The last commit was a merge commit. Are you sure you want to undo it?',
+	detail: '',
+	answers: ['Undo merge commit'],
+};
+export const copyMergeQuestion = (action: 'Revert' | 'Cherry Pick'): Question => ({
+	message: 'This is a merge commit.',
+	detail:
+		action === 'Revert'
+			? 'Would you like to revert all the changes that it brought into the branch?'
+			: 'Would you like to apply all the changes that it brought into its branch as one commit?',
+	answers: [action],
+});
+
+/** VS Code nie ma tego polecenia, więc pytanie jest nasze. */
+export const KEEP_CHANGES = 'Keep Changes';
+export const resetQuestion = (branch: string | undefined, commit: string): Question => ({
+	message: `Reset ${branch === undefined ? 'HEAD' : `"${branch}"`} to ${commit}?`,
+	detail: `Newer commits will disappear from the branch. "${KEEP_CHANGES}" leaves their changes in your files, staged. "Discard Changes" removes them.`,
+	answers: [KEEP_CHANGES, 'Discard Changes'],
+});
+/** Opis commita w pytaniach i na pasku stanu. */
+export const describeCommit = ({ id, message }: Pick<GitCommit, 'id' | 'message'>): string =>
+	[shortId(id), subjectOf(message)].filter(Boolean).join(' ');
+export const noDifferences = (first: string, second: string): string => `There are no changes between "${first}" and "${second}".`;
+export const noRemoteToCompare = 'The current branch has no remote branch to compare with.';
+
+export const NO_COMMITS = 'There are no commits yet.',
+	NO_FILE_CHANGES = 'No files were changed.',
+	LOADING = 'Loading...',
+	LOAD_MORE = 'Load More...';
+/** Teksty z `timelinePane.ts`. */
+export const NO_TIMELINE = 'The active editor cannot provide timeline information.',
+	EMPTY_TIMELINE = 'No timeline information was provided.';
+export const historyIsCut = (count: number): string => `Only the latest ${count} commits are listed.`;
 
 /** Działania, które trwają dłużej. */
 export const ACTIVITIES = { checkout: 'Checking out...', sync: 'Syncing...' } as const;
