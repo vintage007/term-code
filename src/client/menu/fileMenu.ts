@@ -28,6 +28,12 @@ export const MenuContext = {
 	inMergeGroup: ContextKeyExpr.equals('scmResourceGroup', 'merge'),
 	inStagedGroup: ContextKeyExpr.equals('scmResourceGroup', 'index'),
 	inChangesGroup: ContextKeyExpr.equals('scmResourceGroup', 'workingTree'),
+	/** Jest co zatwierdzić, jest co poprawić i jest dokąd wysłać bieżącą gałąź. */
+	canCommit: ContextKeyExpr.has('scmCanCommit'),
+	canAmend: ContextKeyExpr.has('scmCanAmend'),
+	canPush: ContextKeyExpr.has('scmCanPush'),
+	/** Nazwa z VS Code. */
+	isMerging: ContextKeyExpr.has('gitMergeInProgress'),
 	/** Fokus jest w historii commitów. Wartość to rodzaj wybranego wiersza. */
 	inHistory: ContextKeyExpr.has('scmHistoryRow'),
 	inComparison: ContextKeyExpr.equals('scmHistoryRow', 'comparison'),

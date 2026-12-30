@@ -9,7 +9,7 @@ export {
 	type Repository,
 	type SpawnOptions,
 } from 'vscode-git/git.js';
-export { GitErrorCodes, RefType, Status } from 'vscode-git/api/git.constants.js';
+export { ForcePushMode, GitErrorCodes, RefType, Status } from 'vscode-git/api/git.constants.js';
 export type { Branch } from 'vscode-git/api/git.js';
 export { VSBuffer } from 'vs/base/common/buffer.js';
 export { CancellationToken } from 'vs/base/common/cancellation.js';

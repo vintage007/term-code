@@ -168,6 +168,21 @@ describe('Git na serwerze', () => {
 		assert.deepEqual(repository.status(), []);
 	});
 
+	it('poprawia ostatni commit, a bez opisu zostawia mu dotychczasowy', async () => {
+		repository.write('a.txt', 'zmiana\n');
+		repository.write('nowy.txt', 'x');
+		await git('stage', { paths: ['a.txt'] });
+		await git('commit', { message: undefined, all: false, amend: true });
+		assert.equal(repository.git('log', '--format=%s').trim(), 'Początek');
+		assert.equal(repository.git('show', 'HEAD:a.txt'), 'zmiana\n');
+		await git('commit', { message: 'Inny opis', all: false, amend: true });
+		assert.equal(repository.git('log', '--format=%s').trim(), 'Inny opis');
+		assert.deepEqual(repository.status(), ['?? nowy.txt'], 'niewybrane zmiany zostały');
+		await git('commit', { message: undefined, all: true, amend: true });
+		assert.deepEqual(repository.status(), []);
+		assert.equal(repository.git('rev-list', '--count', 'HEAD').trim(), '1');
+	});
+
 	it('działa w repozytorium bez commitów', async () => {
 		work = fs.mkdtempSync(path.join(root, 'puste-'));
 		repository = createRepository(work);
@@ -178,6 +193,7 @@ describe('Git na serwerze', () => {
 		assert.equal(await content('a.txt', 'head'), undefined);
 		await git('unstage', { paths: ['a.txt'] });
 		assert.deepEqual(repository.status(), ['?? a.txt']);
+		await assert.rejects(git('commit', { message: 'x', all: false, amend: true }), /nothing to amend/);
 		await git('commit', { message: 'Pierwszy', all: true });
 		assert.equal(repository.git('log', '--format=%s').trim(), 'Pierwszy');
 	});
@@ -336,6 +352,8 @@ describe('Git na serwerze', () => {
 			['za długa ścieżka', 'stage', { paths: ['x'.repeat(5000)] }],
 			['za dużo ścieżek', 'stage', { paths: Array.from({ length: 20_001 }, () => 'a') }],
 			['pusty opis', 'commit', { message: ' \n', all: true }],
+			['brak opisu nowego commita', 'commit', { all: true }],
+			['pusty opis poprawianego commita', 'commit', { message: '', all: true, amend: true }],
 			['za długi opis', 'commit', { message: 'x'.repeat(100_001), all: true }],
 			['nieznana wersja', 'content', { path: 'a.txt', version: 'HEAD~1' }],
 		];

@@ -1,6 +1,6 @@
 import type { GitChange, GitChangeType, GitFileChange } from '../../shared/protocol.js';
 import type { MouseTarget } from '../terminal/mouse.js';
-import { fit, rowWidth, type Row, type Span } from '../terminal/screen.js';
+import { fit, rowWidth, withTarget, type Row, type Span } from '../terminal/screen.js';
 import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
 import type { Theme } from '../theme.js';
 import { isGroup, type ChangeGroup, type ChangeItem } from './changeList.js';
@@ -99,14 +99,30 @@ export interface ButtonState {
 	/** Naciśnięcie teraz nic nie da, np. gdy nie ma zmian. */
 	readonly isDimmed: boolean;
 	readonly target: MouseTarget;
+	/** Strzałka na końcu przycisku, która otwiera listę podobnych działań. */
+	readonly menuTarget?: MouseTarget | undefined;
 }
 
 /** Przycisk na całą szerokość paska. Kursor terminala staje na nim, gdy ma fokus. */
-export function wideButton(theme: Theme, width: number, { label, hasFocus, isDimmed, target }: ButtonState): { row: Row; cursor: number } {
-	const bg = theme.color(isDimmed ? 'button.secondaryBackground' : 'button.background', BACKGROUND),
+export function wideButton(
+	theme: Theme,
+	width: number,
+	{ label, hasFocus, isDimmed, target, menuTarget }: ButtonState,
+): { row: Row; cursor: number } {
+	const background = isDimmed ? 'button.secondaryBackground' : 'button.background',
+		bg = theme.color(background, BACKGROUND),
 		fg = theme.color(isDimmed ? 'button.secondaryForeground' : 'button.foreground'),
 		margin: Span = { text: ' ', fg: bg, bg: theme.color(BACKGROUND) };
-	const inner = width - 2,
+	const menu: Row = menuTarget
+		? withTarget(
+				[
+					{ text: '│', fg: theme.color('button.separator', background), bg, selected: hasFocus },
+					{ text: ` ${EXPANDED} `, fg, bg, selected: hasFocus },
+				],
+				menuTarget,
+			)
+		: [];
+	const inner = width - 2 - rowWidth(menu),
 		text = ellipsize(hasFocus ? `[${label}]` : label, inner),
 		left = Math.floor((inner - cellWidth(text)) / 2);
 	return {
@@ -117,6 +133,7 @@ export function wideButton(theme: Theme, width: number, { label, hasFocus, isDim
 				selected: hasFocus,
 				target,
 			})),
+			...menu,
 			margin,
 		],
 		cursor: 1 + left + (hasFocus ? 1 : 0),

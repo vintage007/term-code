@@ -2,15 +2,9 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { describe, it } from 'node:test';
 import type { TestRepository } from '../gitRepository.js';
-import { has, hasNot, OPEN_GIT, shows, stopsDrawing, text, withRepository } from './gitHarness.js';
+import { commit, has, hasNot, OPEN_GIT, run, shows, stopsDrawing, text, withRepository } from './gitHarness.js';
 import { copied, KEY, MOUSE, type App } from './harness.js';
 
-const commit = (repository: TestRepository, name: string, content: string, message: string): void => {
-	repository.write(name, content);
-	repository.git('add', '-A');
-	repository.git('commit', '-q', '-m', message);
-};
-const run = (command: string): string => KEY.f1 + command + KEY.enter;
 const OPEN_HISTORY = KEY.ctrl('k') + 'h';
 /** Wiersze historii bez wcięcia i odstępów, od nagłówka w dół. */
 const history = (app: App): string[] => {

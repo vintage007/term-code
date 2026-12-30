@@ -11,7 +11,7 @@ import type {
 	GitRevision,
 	GitUpstream,
 } from '../shared/protocol.js';
-import { GitError, GitErrorCodes, RefType, type Branch, type Repository } from '../upstream/git.js';
+import { ForcePushMode, GitError, GitErrorCodes, RefType, type Branch, type Repository } from '../upstream/git.js';
 import { withoutPassword } from './gitErrors.js';
 
 /** Działania na gałęziach i na innych serwerach. Kolejność kroków jest z `repository.ts` i `commands.ts` w VS Code. */
@@ -229,9 +229,17 @@ async function isMaybeRebased(repository: Repository): Promise<boolean> {
 	return /^=/m.test(stdout);
 }
 
-export async function push(repository: Repository): Promise<void> {
-	const { name, upstream } = await connectedBranch(repository);
-	await repository.push(upstream.remote, `refs/heads/${name}:refs/heads/${upstream.name}`);
+export async function push(repository: Repository, overwriteBranch: string | undefined): Promise<void> {
+	const { name, upstream } = await connectedBranch(repository),
+		isForced = overwriteBranch !== undefined;
+	if (isForced && overwriteBranch !== name) {
+		// Ktoś zmienił gałąź już po pytaniu, np. w terminalu, a zgoda dotyczyła poprzedniej.
+		throw new Error('The current branch has changed. Try again.');
+	}
+	// Samo „lease” przepuściłoby nadpisanie cudzych commitów, które pobrał `fetch`, ale nikt ich tu nie dołączył.
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- VS Code zapisuje wartości tego typu jako zwykłe liczby.
+	const mode: ForcePushMode | undefined = isForced ? ForcePushMode.ForceWithLeaseIfIncludes : undefined;
+	await repository.push(upstream.remote, `refs/heads/${name}:refs/heads/${upstream.name}`, false, false, mode);
 }
 
 export async function publish(repository: Repository, remote: string): Promise<void> {

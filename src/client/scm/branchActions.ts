@@ -35,6 +35,11 @@ export class BranchActions {
 			await this.createBranch(isFromOtherRef);
 		}
 	}
+	/** Gałąź dla commita, który zaraz powstanie. Zmiany wybrane do niego zostają wybrane. Zwraca `false` po rezygnacji. */
+	async createForCommit(): Promise<boolean> {
+		const newBranch = (await this.start()) && (await askBranchName(this.host.quickInput, this.branchNames()));
+		return newBranch ? this.switchTo({ ref: undefined, newBranch }) : false;
+	}
 	async createAt({ id }: GitCommit): Promise<void> {
 		if (await this.start()) {
 			const newBranch = await askBranchName(this.host.quickInput, this.branchNames());
@@ -113,13 +118,14 @@ export class BranchActions {
 		return new Set(refs.filter(({ type }) => type === 'branch').map(({ name }) => name));
 	}
 
-	private async switchTo(target: Pick<GitCheckout, 'ref' | 'newBranch'>, localChanges: GitLocalChanges = 'keep'): Promise<void> {
+	/** Zwraca `false`, gdy użytkownik zrezygnował. */
+	private async switchTo(target: Pick<GitCheckout, 'ref' | 'newBranch'>, localChanges: GitLocalChanges = 'keep'): Promise<boolean> {
 		const result = await this.repository.during('checkout', () => this.repository.checkout({ ...target, localChanges }));
 		if (result === 'done') {
 			if (localChanges === 'stash') {
 				this.host.notify(messages.STASHED);
 			}
-			return;
+			return true;
 		}
 		switch (await this.host.ask(messages.BLOCKED_CHECKOUT_QUESTION)) {
 			case messages.STASH:
@@ -127,9 +133,9 @@ export class BranchActions {
 			case messages.MIGRATE:
 				return this.switchTo(target, 'migrate');
 			case messages.FORCE_CHECKOUT:
-				if (await this.host.ask(messages.FORCE_CHECKOUT_QUESTION)) {
-					await this.switchTo(target, 'discard');
-				}
+				return (await this.host.ask(messages.FORCE_CHECKOUT_QUESTION)) !== undefined && this.switchTo(target, 'discard');
+			default:
+				return false;
 		}
 	}
 }

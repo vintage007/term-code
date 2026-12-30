@@ -272,6 +272,16 @@ export interface GitCheckout {
 	readonly localChanges: GitLocalChanges;
 }
 
+export interface GitCommitRequest {
+	readonly folder: string;
+	/** Bez niego poprawiany commit zachowuje swój opis, a nowy nie powstanie. */
+	readonly message: string | undefined;
+	/** Dodaje przedtem wszystkie zmiany. */
+	readonly all: boolean;
+	/** Poprawia ostatni commit, zamiast tworzyć następny. */
+	readonly amend?: boolean;
+}
+
 export interface GitPull {
 	readonly folder: string;
 	/** Jak połączyć commity stąd i z serwera. `default` oznacza ustawienia Gita. */
@@ -360,8 +370,7 @@ export interface GitChannelCommands {
 	restore: { args: GitPaths; result: void };
 	/** Usuwa z dysku pliki, których Git nie śledzi. */
 	clean: { args: GitPaths; result: void };
-	/** `all` dodaje przedtem wszystkie zmiany. */
-	commit: { args: { readonly folder: string; readonly message: string; readonly all: boolean }; result: void };
+	commit: { args: GitCommitRequest; result: void };
 	/** Gałęzie i tagi, od ostatnio zmienionych. */
 	refs: { args: { readonly folder: string }; result: { readonly refs: readonly GitRef[]; readonly isIncomplete: boolean } };
 	/** `blocked` oznacza, że przełączenie nadpisałoby niezatwierdzone zmiany. */
@@ -377,8 +386,11 @@ export interface GitChannelCommands {
 	 * jak je połączyć.
 	 */
 	pull: { args: GitPull; result: 'done' | 'maybeRebased' | 'diverged' };
-	/** Wysyła bieżącą gałąź tam, skąd się ją pobiera. */
-	push: { args: { readonly folder: string }; result: void };
+	/**
+	 * Wysyła bieżącą gałąź tam, skąd się ją pobiera. `overwriteBranch` to nazwa bieżącej gałęzi, którą użytkownik zgodził się
+	 * zastąpić na serwerze. Bez niej, a także gdy są tam commity, których ta gałąź nie widziała, serwer odmawia.
+	 */
+	push: { args: { readonly folder: string; readonly overwriteBranch?: string }; result: void };
 	/** Tworzy bieżącą gałąź na innym serwerze i ją z nią łączy. */
 	publish: { args: { readonly folder: string; readonly remote: string }; result: void };
 	history: { args: { readonly folder: string; readonly scope: GitHistoryScope; readonly limit: number }; result: GitCommits };

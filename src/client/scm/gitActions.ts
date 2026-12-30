@@ -16,6 +16,22 @@ const COMPLETED = { rebase: 'Rebase completed', cherryPick: 'Cherry pick complet
 /** Które zmiany zatwierdzić. `smart` bierze wybrane, a gdy żadnych nie wybrano, pyta o wszystkie. */
 export type CommitScope = 'smart' | 'staged' | 'all';
 
+export interface CommitOptions {
+	readonly scope: CommitScope;
+	/** Poprawia ostatni commit, zamiast tworzyć następny. */
+	readonly isAmend?: boolean;
+	/** Pyta o nazwę gałęzi i tworzy ją tuż przed commitem. */
+	readonly onNewBranch?: boolean;
+}
+
+/** Opis commita wpisany w widoku. */
+export interface CommitDescription {
+	/** Może być pusty. */
+	read(): string;
+	/** Gdy opis jest pusty, prosi o niego i nic nie zwraca. */
+	require(): string | undefined;
+}
+
 export interface GitActionsHost {
 	readonly files: IFileService;
 	documents(): readonly TextDocument[];
@@ -27,6 +43,8 @@ export interface GitActionsHost {
 	showDiff(key: string, moveFocus: boolean): boolean;
 	openDiff(source: DiffSource, moveFocus: boolean): Promise<void>;
 	ask(question: messages.Question): Promise<string | undefined>;
+	/** Pyta o nazwę i tworzy gałąź w bieżącym miejscu. Zwraca `false`, gdy użytkownik zrezygnował. */
+	createBranch(): Promise<boolean>;
 	/** Następne klawisze czekają na wynik, bo dotyczą już zmienionej listy. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	notify(message: string): void;
@@ -112,46 +130,75 @@ export class GitActions {
 	}
 
 	/**
-	 * Zwraca `true`, gdy commit powstał. `requireMessage` prosi o opis i zwraca go, o ile jest. Rebase, cherry-pick i revert
-	 * wstrzymane przez konflikt kończy z opisem, który ma już dany commit, jak VS Code przy rebase.
+	 * Zwraca `true`, gdy commit powstał. Rebase, cherry-pick i revert wstrzymane przez konflikt kończy z opisem, który ma już
+	 * dany commit, jak VS Code przy rebase.
 	 */
-	async commit(scope: CommitScope, requireMessage: () => string | undefined): Promise<boolean> {
+	async commit({ scope, isAmend = false, onNewBranch = false }: CommitOptions, description: CommitDescription): Promise<boolean> {
 		// Lista na ekranie mogła powstać, zanim ktoś zmienił pliki.
 		await this.repository.refresh();
-		if (!this.repository.status || !(await this.saveBeforeCommit(scope))) {
+		if (!this.repository.status) {
 			return false;
 		}
-		const { changes, operation } = this.repository.status,
-			isMerging = operation === 'merge';
-		if (operation && !isMerging) {
+		const { operation } = this.repository.status;
+		if (operation && (isAmend || onNewBranch)) {
+			// Przy tworzeniu gałęzi Git po cichu zapomina o scalaniu, a w trakcie rebase poprawiłby inny commit.
+			this.host.notify(messages.finishFirst(operation));
+			return false;
+		}
+		if (!(await this.saveBeforeCommit(scope))) {
+			return false;
+		}
+		if (operation && operation !== 'merge') {
 			await this.repository.continueOperation();
 			this.host.showStatus(COMPLETED[operation]);
 			return false;
 		}
-		const hasStaged = changes.some(({ group }) => group === 'index'),
-			hasUnstaged = changes.some(({ group }) => group === 'workingTree');
-		if (!(hasStaged || isMerging || (hasUnstaged && scope !== 'staged'))) {
-			this.host.notify(messages.NO_CHANGES);
+		const included = await (isAmend ? this.changesToAmend(description.read() !== '') : this.changesToCommit(scope));
+		if (!included) {
 			return false;
 		}
-		const isEverything = scope === 'all' || (!hasStaged && !isMerging);
-		if (isEverything && scope === 'smart' && !(await this.host.ask(messages.COMMIT_ALL_QUESTION))) {
+		// Poprawiany commit ma już opis, więc pusty tekst go zostawia. Bez żadnych zmian nie byłoby wtedy czego poprawiać.
+		const message = isAmend && included !== 'none' ? description.read() : description.require();
+		if (message === undefined || (onNewBranch && !(await this.host.createBranch()))) {
 			return false;
 		}
-		const message = requireMessage();
-		if (!message) {
-			return false;
-		}
-		await this.repository.commit(message, isEverything);
-		this.host.showStatus(`Committed: ${message.split('\n')[0]}`);
+		await this.repository.commit({ message: message || undefined, all: included === 'all', amend: isAmend });
+		this.host.showStatus(message ? `${isAmend ? 'Amended' : 'Committed'}: ${messages.subjectOf(message)}` : 'Amended the last commit');
 		return true;
+	}
+
+	/** Co obejmie nowy commit. Bez wyniku nie ma czego zatwierdzić albo użytkownik zrezygnował. */
+	private async changesToCommit(scope: CommitScope): Promise<'staged' | 'all' | undefined> {
+		const isReady = this.hasChanges('index') || this.repository.status?.operation === 'merge';
+		if (!isReady && (scope === 'staged' || !this.hasChanges('workingTree'))) {
+			this.host.notify(messages.NO_CHANGES);
+			return undefined;
+		}
+		if (scope === 'all') {
+			return 'all';
+		}
+		return isReady ? 'staged' : (await this.host.ask(messages.COMMIT_ALL_QUESTION)) ? 'all' : undefined;
+	}
+	/** Co dołączy do ostatniego commita. `none` oznacza zmianę samego opisu, a brak wyniku rezygnację. */
+	private async changesToAmend(hasMessage: boolean): Promise<'staged' | 'all' | 'none' | undefined> {
+		if (this.hasChanges('index')) {
+			return 'staged';
+		}
+		if (!this.hasChanges('workingTree')) {
+			return 'none';
+		}
+		const answer = await this.host.ask(messages.amendAllQuestion(hasMessage));
+		return answer === messages.MESSAGE_ONLY ? 'none' : answer ? 'all' : undefined;
+	}
+	private hasChanges(group: GitChange['group']): boolean {
+		return this.repository.status?.changes.some(change => change.group === group) ?? false;
 	}
 
 	/** Pyta o niezapisane pliki, bo Git zatwierdza to, co jest na dysku. Zwraca `false`, gdy użytkownik zrezygnował. */
 	private async saveBeforeCommit(scope: CommitScope): Promise<boolean> {
 		const isStaged = (document: TextDocument): boolean => this.repository.changesIn(document.uri).some(({ group }) => group === 'index');
 		const root = `${this.repository.uriOf('').path.replace(/\/$/, '')}/`,
-			isPartial = scope !== 'all' && this.repository.status?.changes.some(({ group }) => group === 'index');
+			isPartial = scope !== 'all' && this.hasChanges('index');
 		const unsaved = this.host
 			.documents()
 			.filter(document => document.isDirty && !document.isUntitled && document.uri.path.startsWith(root))
