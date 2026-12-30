@@ -27,7 +27,7 @@ const MB = 1024 * 1024;
 const root = path.join(import.meta.dirname, '..'),
 	out = path.join(root, 'out'),
 	dist = path.join(root, 'dist');
-const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const version = execFileSync(path.join(import.meta.dirname, 'version.sh'), { encoding: 'utf8' }).trim();
 /** Data commita zamiast bieżącej: ten sam kod daje wtedy tę samą paczkę. Zmienna jest zwyczajowa: https://reproducible-builds.org */
 const builtAt = Number(
 	process.env.SOURCE_DATE_EPOCH ?? execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { cwd: root, encoding: 'utf8' }),
