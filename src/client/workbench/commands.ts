@@ -7,6 +7,7 @@ import {
 	KeyMod,
 	MenuId,
 	MenuRegistry,
+	SelectAllCommand,
 } from '../../upstream/commands.js';
 import { CommandsRegistry, ContextKeyExpr, EditorContextKeys, type ContextKeyExpression } from '../../upstream/editor.js';
 import {
@@ -20,6 +21,7 @@ import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/tex
 import { registerContextMenus } from '../menu/contextMenus.js';
 import { registerEditMenu } from '../menu/editMenu.js';
 import { MenuContext, registerFileMenu } from '../menu/fileMenu.js';
+import { registerSelectionMenu, TOGGLE_MULTI_CURSOR_MODIFIER } from '../menu/selectionMenu.js';
 import type { Workbench } from './workbench.js';
 
 export const COMMAND_PALETTE_PREFIX = '>';
@@ -229,6 +231,7 @@ const COMMANDS: readonly Definition[] = [
 	['editor.action.clipboardCopyAction', 'Copy', w => w.copy(), [KeyMod.CtrlCmd | KeyCode.KeyC], inTextInput],
 	['editor.action.clipboardCutAction', 'Cut', w => w.cut(), [KeyMod.CtrlCmd | KeyCode.KeyX], inTextInput],
 	['editor.action.clipboardPasteAction', 'Paste', w => w.paste(), [KeyMod.CtrlCmd | KeyCode.KeyV], inTextInput],
+	[TOGGLE_MULTI_CURSOR_MODIFIER, 'Toggle Multi-Cursor Modifier', w => w.toggleMultiCursorModifier()],
 
 	// `Ctrl+J` działa w każdym terminalu, a klasyczny wysyła Ctrl z akcentem tak samo jak `Ctrl+Spacja`.
 	[
@@ -554,7 +557,9 @@ const COMMANDS: readonly Definition[] = [
 	],
 ];
 
-/** Dodatkowe skróty poleceń okna, które działają tylko w jednym jego miejscu. */
+const ADD_NEXT_OCCURRENCE = 'editor.action.addSelectionToNextFindMatch';
+
+/** Dodatkowe skróty, które działają tylko w jednym miejscu okna. */
 const LOCAL_KEYS: readonly (readonly [id: string, primary: number, when: ContextKeyExpression])[] = [
 	// W widoku wyszukiwania ten skrót pokazuje pola z wzorcami plików.
 	['workbench.action.terminal.new', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyJ, inSearchView.toNegated()],
@@ -564,6 +569,8 @@ const LOCAL_KEYS: readonly (readonly [id: string, primary: number, when: Context
 		KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyMod.Shift | KeyMod.Alt | KeyCode.KeyC),
 		EditorContextKeys.focus,
 	],
+	// Zamiast `Ctrl+D`, które usuwa u nas wiersz.
+	[ADD_NEXT_OCCURRENCE, KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyD), EditorContextKeys.focus],
 ];
 
 /** Nasze skróty poleceń edytora VS Code. Działają tylko w pliku, a nie w polach tekstowych. */
@@ -575,12 +582,22 @@ const EDITOR_KEYS = [
 	['editor.action.deleteLines', KeyMod.CtrlCmd | KeyCode.KeyD],
 ] as const;
 
+/** Litery menu na pasku. Skrót jest dodatkowy, żeby listy nadal pokazywały przy poleceniu menu `F10`. */
+const MENU_KEYS = [
+	['Edit', KeyMod.Alt | KeyCode.KeyE],
+	['Selection', KeyMod.Alt | KeyCode.KeyS],
+] as const;
+
+/** Wyższa niż przejście do edytora aktywnej karty, które VS Code robi, gdy fokusu nie ma żaden edytor. */
+const SELECT_ALL_PRIORITY = 1;
+
 /** Te polecenia działają w terminalu, zamiast trafić do powłoki. Lista jest z VS Code; zakończenie programu obsługuje tam system. */
 export const COMMANDS_SKIPPING_SHELL: ReadonlySet<string> = new Set([...DEFAULT_COMMANDS_TO_SKIP_SHELL, 'workbench.action.quit']);
 
 export function registerWorkbenchCommands(workbench: Workbench): void {
 	registerFileMenu();
 	registerEditMenu();
+	registerSelectionMenu();
 	registerContextMenus();
 	for (const [id, title, run, keys = [], when] of COMMANDS) {
 		CommandsRegistry.registerCommand(id, (_services, context: unknown) => run(workbench, context));
@@ -590,12 +607,29 @@ export function registerWorkbenchCommands(workbench: Workbench): void {
 		const [primary = 0, ...secondary] = keys;
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary, secondary });
 	}
-	// Litera menu „Edit”. Skrót jest dodatkowy, żeby listy nadal pokazywały przy tym poleceniu `F10`.
+	SelectAllCommand.addImplementation(
+		SELECT_ALL_PRIORITY,
+		'terminal',
+		() => {
+			workbench.panel.selectAll();
+			return true;
+		},
+		inTerminal,
+	);
+	for (const [name, key] of MENU_KEYS) {
+		KeybindingsRegistry.registerKeybindingRule({
+			id: FOCUS_MENU_BAR,
+			weight: KeybindingWeight.WorkbenchContrib,
+			secondary: [key],
+			args: name,
+		});
+	}
+	// Minus usuwa skrót domyślny, tak jak w `keybindings.json`. `Ctrl+D` usuwa u nas wiersz, więc menu i paleta nie mogą
+	// pokazywać go przy zaznaczaniu następnego wystąpienia.
 	KeybindingsRegistry.registerKeybindingRule({
-		id: FOCUS_MENU_BAR,
+		id: `-${ADD_NEXT_OCCURRENCE}`,
 		weight: KeybindingWeight.WorkbenchContrib,
-		secondary: [KeyMod.Alt | KeyCode.KeyE],
-		args: 'Edit',
+		primary: KeyMod.CtrlCmd | KeyCode.KeyD,
 	});
 	for (const [id, primary, when] of LOCAL_KEYS) {
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary });

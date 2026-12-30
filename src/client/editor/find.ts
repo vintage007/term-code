@@ -7,6 +7,7 @@ import type { TerminalCodeEditor } from './codeEditor.js';
  * bo jeden edytor pokazuje kolejne pliki; u nas każda karta ma własny.
  */
 export function carryFind(from: TerminalCodeEditor, to: TerminalCodeEditor | undefined): void {
+	from.setTextFocused(false);
 	const source = CommonFindController.get(from.asCodeEditor)?.getState();
 	if (!source) {
 		return;

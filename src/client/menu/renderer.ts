@@ -11,6 +11,8 @@ export interface MenuEntry {
 	readonly mnemonic: number;
 	readonly keyLabel: string;
 	readonly isEnabled: boolean;
+	/** Pozycja włącza tryb, który jest teraz włączony. */
+	readonly isChecked: boolean;
 	/** Nad pozycją jest linia. */
 	readonly startsGroup: boolean;
 }
@@ -18,6 +20,9 @@ export interface MenuEntry {
 export const TITLE_BAR_ROWS = 1;
 const BORDER = '│',
 	LINE = '─';
+/** Znak włączonego trybu. Miejsce na niego jest tylko w menu, w którym coś jest włączone. */
+const CHECK_MARK = '✓ ',
+	NO_MARK = ' ';
 /** Odstęp między najdłuższą nazwą a skrótem. */
 const GAP = 3;
 
@@ -45,8 +50,8 @@ export function titleBar(theme: Theme, width: number, title: string, menus: read
 			withTarget(highlightMnemonic(barMenuLabel(name), 1, isOpen ? open : { fg, bg }), target),
 		),
 		namesWidth = menus.reduce((sum, { name }) => sum + barMenuWidth(name), 0),
-		// Tyle samo miejsca po obu stronach, żeby tytuł był na środku okna.
-		text = ellipsize(sanitize(title), Math.max(0, width - namesWidth * 2)),
+		// Tytuł jest na środku okna, a dłuższy zaczyna się zaraz za menu.
+		text = ellipsize(sanitize(title), Math.max(0, width - namesWidth)),
 		before = Math.max(0, Math.floor((width - cellWidth(text)) / 2) - namesWidth);
 	return fit([...names, { text: ' '.repeat(before) + text, fg, bg }], width, bg);
 }
@@ -64,12 +69,13 @@ export function menu(theme: Theme, { entries, focused, viewport, target }: MenuS
 		border = theme.color('menu.border', 'menu.background'),
 		labelWidth = Math.max(...entries.map(({ label }) => cellWidth(label))),
 		keyWidth = Math.max(...entries.map(({ keyLabel }) => cellWidth(keyLabel))),
-		innerWidth = labelWidth + GAP + keyWidth + 2;
+		markWidth = cellWidth(entries.some(({ isChecked }) => isChecked) ? CHECK_MARK : NO_MARK),
+		innerWidth = markWidth + labelWidth + GAP + keyWidth + 1;
 	const edge = (left: string, right: string): Row => [{ text: left + LINE.repeat(innerWidth) + right, fg: border, bg }];
 	let focusedRow = 0;
 	const lines = entries.flatMap((entry, i): Row[] => {
 		const isFocused = entry === focused,
-			row = entryRow(theme, entry, isFocused, labelWidth, innerWidth);
+			row = entryRow(theme, entry, isFocused, { markWidth, labelWidth, innerWidth });
 		if (isFocused) {
 			focusedRow = i + entries.slice(0, i + 1).filter(({ startsGroup }) => startsGroup).length;
 		}
@@ -81,7 +87,13 @@ export function menu(theme: Theme, { entries, focused, viewport, target }: MenuS
 	return [edge('┌', '┐'), ...lines.slice(top, top + visible), edge('└', '┘')];
 }
 
-function entryRow(theme: Theme, entry: MenuEntry, isFocused: boolean, labelWidth: number, width: number): Row {
+interface MenuColumns {
+	readonly markWidth: number;
+	readonly labelWidth: number;
+	readonly innerWidth: number;
+}
+
+function entryRow(theme: Theme, entry: MenuEntry, isFocused: boolean, { markWidth, labelWidth, innerWidth }: MenuColumns): Row {
 	const bg = isFocused ? theme.color('menu.selectionBackground', 'menu.background') : theme.color('menu.background'),
 		fg = entry.isEnabled
 			? theme.color(isFocused ? 'menu.selectionForeground' : 'menu.foreground')
@@ -90,11 +102,11 @@ function entryRow(theme: Theme, entry: MenuEntry, isFocused: boolean, labelWidth
 		padding = ' '.repeat(labelWidth - cellWidth(entry.label) + GAP);
 	return fit(
 		[
-			{ text: ' ', ...style },
+			{ text: (entry.isChecked ? CHECK_MARK : NO_MARK).padEnd(markWidth), ...style },
 			...highlightMnemonic(entry.label, entry.isEnabled ? entry.mnemonic : -1, style),
 			{ text: `${padding}${entry.keyLabel} `, ...style },
 		],
-		width,
+		innerWidth,
 		bg,
 	).map(span => ({ ...span, selected: isFocused }));
 }

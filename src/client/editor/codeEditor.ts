@@ -94,6 +94,8 @@ export class TerminalCodeEditor extends Disposable {
 	readonly onDidChange = this.didChange.event;
 	private readonly didChangeCursorPosition = this._register(new Emitter<ICursorPositionChangedEvent>());
 	private readonly didChangeCursorSelection = this._register(new Emitter<ICursorSelectionChangedEvent>());
+	private readonly didBlurEditorText = this._register(new Emitter<void>());
+	private wasTextFocused = false;
 	private readonly contributions = new Map<string, IEditorContribution>();
 	private readonly owner: TerminalCodeEditor | undefined;
 	private width = 0;
@@ -147,6 +149,9 @@ export class TerminalCodeEditor extends Disposable {
 				this.didChange.fire();
 			}),
 		);
+		// Tylko edytor z fokusem przywraca po cofnięciu zaznaczenie i pokazuje miejsce zmiany. VS Code pomija pozostałe edytory
+		// tego samego pliku, a u nas każdy model ma jeden.
+		this.viewModel.setHasFocus(true);
 		const events = new RevealHandler(
 			event => this.reveal(event),
 			() => this.didChange.fire(),
@@ -213,8 +218,11 @@ export class TerminalCodeEditor extends Disposable {
 
 	updateContextKeys(focused: boolean): void {
 		const { contextKeys } = this.services,
-			selections = this.getSelections();
-		EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(focused && this.focusedInput === this);
+			selections = this.getSelections(),
+			isTextFocused = focused && this.focusedInput === this;
+		this.setTextFocused(isTextFocused);
+		EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(isTextFocused);
+		EditorContextKeys.columnSelection.bindTo(contextKeys).set(isTextFocused && this.getOption(EditorOption.columnSelection));
 		EditorContextKeys.focus.bindTo(contextKeys).set(focused);
 		EditorContextKeys.hasNonEmptySelection.bindTo(contextKeys).set(selections.some(selection => !selection.isEmpty()));
 		EditorContextKeys.hasMultipleSelections.bindTo(contextKeys).set(selections.length > 1);
@@ -222,6 +230,14 @@ export class TerminalCodeEditor extends Disposable {
 		EditorContextKeys.canUndo.bindTo(contextKeys).set(this.model.canUndo());
 		EditorContextKeys.canRedo.bindTo(contextKeys).set(this.model.canRedo());
 		this.header?.updateContextKeys(focused);
+	}
+
+	/** Po utracie fokusu VS Code kończy zaznaczanie kolejnych wystąpień i przywraca opcje szukania, które na ten czas zmienił. */
+	setTextFocused(isFocused: boolean): void {
+		if (this.wasTextFocused && !isFocused) {
+			this.didBlurEditorText.fire();
+		}
+		this.wasTextFocused = isFocused;
 	}
 
 	/** Zmieniło się okno szukania, a nie treść. */
@@ -232,10 +248,14 @@ export class TerminalCodeEditor extends Disposable {
 	//#region ICodeEditor
 	readonly onDidChangeCursorPosition = this.didChangeCursorPosition.event;
 	readonly onDidChangeCursorSelection = this.didChangeCursorSelection.event;
+	readonly onDidBlurEditorText = this.didBlurEditorText.event;
 	/** Każda karta ma własny edytor, więc jego model się nie zmienia. */
 	readonly onDidChangeModel = Event.None;
 	onDidChangeModelContent(...args: Parameters<TextModel['onDidChangeContent']>): IDisposable {
 		return this.model.onDidChangeContent(...args);
+	}
+	onDidChangeConfiguration(...args: Parameters<TerminalEditorConfiguration['onDidChange']>): IDisposable {
+		return this.configuration.onDidChange(...args);
 	}
 	getId(): string {
 		return this.id;
@@ -278,6 +298,9 @@ export class TerminalCodeEditor extends Disposable {
 		const contribution = this.services.instantiation.createInstance(description.ctor, this.asCodeEditor);
 		this.contributions.set(id, contribution);
 		return contribution;
+	}
+	getAction(id: string): IEditorAction | null {
+		return this.getSupportedActions().find(action => action.id === id) ?? null;
 	}
 	getSupportedActions(): IEditorAction[] {
 		return Array.from(EditorExtensionsRegistry.getEditorActions())

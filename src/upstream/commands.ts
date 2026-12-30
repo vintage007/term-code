@@ -4,14 +4,18 @@ import 'vs/editor/contrib/comment/browser/comment.js';
 import 'vs/editor/contrib/find/browser/findController.js';
 import 'vs/editor/contrib/indentation/browser/indentation.js';
 import 'vs/editor/contrib/linesOperations/browser/linesOperations.js';
+import 'vs/editor/contrib/multicursor/browser/multicursor.js';
+import 'vs/editor/contrib/smartSelect/browser/smartSelect.js';
 import 'vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import 'vs/editor/contrib/wordPartOperations/browser/wordPartOperations.js';
+import 'vs/workbench/contrib/codeEditor/browser/toggleColumnSelection.js';
 
 export { NavigationCommandRevealType } from 'vs/editor/browser/coreCommands.js';
+export { SelectAllCommand } from 'vs/editor/browser/editorExtensions.js';
 /** Co zrobi kliknięcie i przeciągnięcie. Moduł nie używa DOM; położenie wskaźnika podaje `EditorMouse`. */
 export { ViewController } from 'vs/editor/browser/view/viewController.js';
 export { CommonFindController, FindStartFocusAction, getSelectionSearchString } from 'vs/editor/contrib/find/browser/findController.js';
-export { MenuId, MenuRegistry } from 'vs/platform/actions/common/actions.js';
+export { MenuId, MenuRegistry, type MenuItemAction, type SubmenuItemAction } from 'vs/platform/actions/common/actions.js';
 export { MenuService } from 'vs/platform/actions/common/menuService.js';
 export { KeyCode, KeyCodeUtils, KeyMod, KeyChord } from 'vs/base/common/keyCodes.js';
 export { decodeKeybinding, KeyCodeChord, type Keybinding, type ResolvedKeybinding } from 'vs/base/common/keybindings.js';

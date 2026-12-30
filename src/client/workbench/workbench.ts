@@ -4,6 +4,7 @@ import {
 	CommandsRegistry,
 	Disposable,
 	EditorContextKeys,
+	EditorExtensionsRegistry,
 	EditorOption,
 	Emitter,
 	MutableDisposable,
@@ -101,6 +102,7 @@ const isTab = (value: unknown): value is Tab => value instanceof TextDocument ||
 /** Plik z karty, o ile jest już na dysku. */
 const fileOf = (tab: Tab | undefined): URI | undefined => (tab && isDocument(tab) && !tab.isUntitled ? tab.uri : undefined);
 const parentOf = (uri: URI): URI => URI.joinPath(uri, '..');
+const isEditorAction = (id: string): boolean => Array.from(EditorExtensionsRegistry.getEditorActions()).some(action => action.id === id);
 
 /** Okno programu: układ, fokus, otwarte pliki i polecenia. */
 export class Workbench extends Disposable {
@@ -189,7 +191,7 @@ export class Workbench extends Disposable {
 			keybindings: this.keybindings.service,
 			commands: this.commands,
 			keyLabel: command => this.keybindings.label(command),
-			run: (command, context) => this.run(this.executeCommand(command, context)),
+			run: (command, context) => this.run(this.executeMenuCommand(command, context)),
 		});
 		this._register(this.registerQuickAccess());
 		this.search = this._register(this.createSearch());
@@ -973,6 +975,10 @@ export class Workbench extends Disposable {
 		this.clipboardTarget?.trigger('keyboard', 'paste', { text });
 	}
 
+	toggleMultiCursorModifier(): Promise<void> {
+		return this.services.settings.toggleMultiCursorModifier();
+	}
+
 	private get clipboardTarget(): TerminalCodeEditor | undefined {
 		return this.focusedInput ?? this.active?.editor;
 	}
@@ -1445,9 +1451,25 @@ export class Workbench extends Disposable {
 		if (!command) {
 			throw new Error(`command '${id}' not found`);
 		}
-		// Z palety: jej zamknięcie zmieniło fokus, a od niego zależą warunki polecenia.
+		await this.perform(() => this.services.instantiation.invokeFunction(command.handler, ...args));
+	}
+
+	/**
+	 * Działania edytora z menu, np. powielenie wiersza, dotyczą pliku także wtedy, gdy fokus jest w polu tekstowym. W VS Code
+	 * pola nie są edytorami, więc dzieje się to samo z siebie, a u nas takie działanie zmieniłoby treść pola.
+	 */
+	private async executeMenuCommand(id: string, context: unknown): Promise<void> {
+		if (this.focusedInput?.isSimpleWidget && isEditorAction(id)) {
+			await this.perform(() => this.active?.editor.getAction(id)?.run());
+		} else {
+			await this.executeCommand(id, context);
+		}
+	}
+
+	private async perform(command: () => unknown): Promise<void> {
+		// Z palety i menu: ich zamknięcie zmieniło fokus, a od niego zależą warunki polecenia.
 		this.updateContextKeys();
-		const result: unknown = this.services.instantiation.invokeFunction(command.handler, ...args);
+		const result = command();
 		if (result instanceof Promise) {
 			// Szukanie przenosi fokus asynchronicznie, choć na nic nie czeka. Następny klawisz ma trafić już w nowe miejsce.
 			if (!this.navigation) {
@@ -1497,6 +1519,7 @@ export class Workbench extends Disposable {
 		} else {
 			EditorContextKeys.editorTextFocus.bindTo(contextKeys).set(false);
 			EditorContextKeys.focus.bindTo(contextKeys).set(false);
+			EditorContextKeys.columnSelection.bindTo(contextKeys).set(false);
 		}
 	}
 

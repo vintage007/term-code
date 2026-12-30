@@ -38,6 +38,8 @@ export {
 	type IModelDecorationsChangeAccessor,
 } from 'vs/editor/common/model.js';
 export { TextModel } from 'vs/editor/common/model/textModel.js';
+export { ILanguageFeaturesService } from 'vs/editor/common/services/languageFeatures.js';
+export { LanguageFeaturesService } from 'vs/editor/common/services/languageFeaturesService.js';
 export { IModelService } from 'vs/editor/common/services/model.js';
 export { LanguageService } from 'vs/editor/common/services/languageService.js';
 export { ITreeSitterLibraryService } from 'vs/editor/common/services/treeSitter/treeSitterLibraryService.js';
@@ -49,7 +51,11 @@ export { OutgoingViewModelEventKind } from 'vs/editor/common/viewModelEventDispa
 export { AccessibilitySupport, IAccessibilityService } from 'vs/platform/accessibility/common/accessibility.js';
 export { IClipboardService } from 'vs/platform/clipboard/common/clipboardService.js';
 export { CommandsRegistry } from 'vs/platform/commands/common/commands.js';
-export { IConfigurationService } from 'vs/platform/configuration/common/configuration.js';
+export {
+	ConfigurationTarget,
+	IConfigurationService,
+	type IConfigurationChangeEvent,
+} from 'vs/platform/configuration/common/configuration.js';
 export { ContextKeyExpr, IContextKeyService, type ContextKeyExpression } from 'vs/platform/contextkey/common/contextkey.js';
 export { ContextKeyService } from 'vs/platform/contextkey/browser/contextKeyService.js';
 export { IContextViewService } from 'vs/platform/contextview/browser/contextView.js';

@@ -28,10 +28,10 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 | Eksplorator | kliknięcie otwiera plik albo rozwija katalog, podwójne przechodzi do edytora; puste miejsce zaznacza cały katalog; przeciąganie [przenosi](#jak-przenieść-plik-katalog-lub-kartę) |
 | Edytor | kliknięcie ustawia kursor, podwójne zaznacza słowo, potrójne wiersz, poczwórne wszystko; przeciąganie zaznacza, a za krawędzią przewija |
 | Numer wiersza | zaznacza wiersz, przeciąganie kilka |
-| `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, dodaj kursor; o ile terminal je przekazuje |
+| `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, [dodaj kursor](#kilka-kursorów-naraz); o ile terminal je przekazuje |
 | Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
 | Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny |
-| Listy, pola, przyciski, menu „File” i „Edit”, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy drugiego menu od razu je otwiera |
+| Listy, pola, przyciski, menu na pasku, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy innego menu od razu je otwiera |
 | Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
 | Lista skrótów | podwójne kliknięcie zmienia skrót |
 | Terminal | przeciąganie zaznacza, podwójne kliknięcie słowo, potrójne wiersz; `Ctrl+C` kopiuje |
@@ -56,7 +56,7 @@ Opcja dotyczy tylko programów, które obsługują mysz, więc w zwykłej powło
 |---|---|
 | Plik lub katalog w eksploratorze | utwórz plik lub katalog, otwórz terminal w tym katalogu, szukaj w nim, wytnij, kopiuj, wklej, kopiuj ścieżkę, zmień nazwę, usuń |
 | Karta | zamknij ją, pozostałe, te po prawej, zapisane albo wszystkie; zapisz; kopiuj ścieżkę; pokaż plik w eksploratorze |
-| Edytor | wytnij, kopiuj, wklej, paleta poleceń |
+| Edytor | zaznacz wszystkie wystąpienia słowa („Change All Occurrences”), wytnij, kopiuj, wklej, paleta poleceń |
 | Pole tekstowe | cofnij, ponów, wytnij, kopiuj, wklej, zaznacz wszystko |
 | Wynik szukania w projekcie | zamień, usuń z listy, kopiuj ten wiersz, ścieżkę albo wszystkie wyniki; pokaż plik w eksploratorze |
 | Terminal | kopiuj, wklej, zaznacz wszystko, wyczyść, zakończ; na jego karcie „Kill Terminal”, a obok kart „New Terminal” |
@@ -157,7 +157,7 @@ W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudz
 |---|---|
 | `↑`, `↓`, `Enter` | wybierz i uruchom |
 | podkreślona litera, np. `N`, `O`, `S` | uruchom od razu; `F` przechodzi między „Open Folder” i „Close Folder”, a uruchamia `Enter` |
-| `←`, `→` | przejdź do [menu Edit](#menu-edit) i z powrotem |
+| `←`, `→` | przejdź do menu obok: [Edit](#menu-edit), [Selection](#menu-selection) |
 | `Escape`, `F10` | zamknij |
 
 Te skróty działają też bez otwierania menu:
@@ -198,6 +198,47 @@ Stoi obok „File”. Otwiera je kliknięcie, `Alt+E` albo `F10` i `→`. Klawis
 
 - **„Cut”, „Copy” i „Paste” dotyczą miejsca, w którym jesteś:** tekstu w edytorze, plików w eksploratorze, zaznaczenia w terminalu. Pozycja jest wyszarzona, gdy nie da się jej tam użyć, np. „Cut” w terminalu.
 - **Menu działa też bez rozszerzonych klawiszy**, więc stąd uruchomisz polecenia oznaczone gwiazdką.
+
+### Menu Selection
+
+Stoi obok „Edit”. Otwiera je kliknięcie, `Alt+S` albo `F10` i dwa razy `→`.
+
+| Pozycja | Skrót | Działanie |
+|---|---|---|
+| Select All | `Ctrl+A` | zaznacz wszystko; w terminalu z menu, bo `Ctrl+A` dostaje tam powłoka |
+| Expand Selection, Shrink Selection | `Shift+Alt+→`, `Shift+Alt+←` | rozszerz zaznaczenie: słowo, zawartość nawiasu, nawias, wiersz i dalej; zmniejsz z powrotem |
+| Copy Line Up, Copy Line Down | `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | powiel wiersz; kursor jest potem w górnym albo dolnym |
+| Move Line Up, Move Line Down | `Alt+↑`, `Alt+↓` | przesuń wiersz |
+| Duplicate Selection | brak | powiel zaznaczony tekst, a bez zaznaczenia cały wiersz |
+| Add Cursor Above, Add Cursor Below | `Shift+Alt+↑`, `Shift+Alt+↓` | dodaj kursor wiersz wyżej, niżej |
+| Add Cursors to Line Ends | `Shift+Alt+I` | postaw kursor na końcu każdego zaznaczonego wiersza |
+| Add Next Occurrence | `Ctrl+K D` | zaznacz też następne takie samo słowo |
+| Add Previous Occurrence | brak | zaznacz też poprzednie takie samo słowo |
+| Select All Occurrences | `Ctrl+Shift+L`\* | zaznacz wszystkie takie same słowa |
+| Switch to Ctrl+Click for Multi-Cursor | brak | dodawaj kursor kliknięciem z `Ctrl` zamiast z `Alt`; potem ta pozycja przywraca `Alt` |
+| Column Selection Mode | brak | zaznaczaj prostokąt zamiast całych wierszy; `✓` oznacza, że tryb jest włączony |
+
+- **Polecenia na wierszach i kursorach dotyczą otwartego pliku**, także gdy piszesz w polu szukania.
+- **Dwie ostatnie pozycje** działają na wszystkich kartach do końca programu.
+
+### Kilka kursorów naraz
+
+Piszesz wtedy w kilku miejscach jednocześnie. Pasek stanu pokazuje ich liczbę, np. `3 selections`, a `Escape` zostawia jeden kursor.
+
+**Zmiana słowa w kilku miejscach:**
+
+1. Ustaw kursor na słowie.
+2. Naciśnij `Ctrl+K`, puść i naciśnij samo `D`: zaznaczy to słowo. Każde następne `Ctrl+K D` dodaje kolejne wystąpienie. „Select All Occurrences” zaznacza od razu wszystkie.
+3. Zacznij pisać. Nowy tekst pojawi się wszędzie.
+
+Żeby pominąć ostatnio zaznaczone wystąpienie i przejść do następnego, naciśnij `Ctrl+K Ctrl+D`, czyli nie puszczaj `Ctrl`.
+
+**Kolumna tekstu:** włącz „Column Selection Mode”, przeciągnij myszą albo użyj `Shift` ze strzałkami i zacznij pisać. Na koniec wyłącz ten tryb tą samą pozycją.
+
+**Kliknięciem:** przytrzymaj `Alt` i kliknij kolejne miejsca. W iTerm2 `Option` z kliknięciem zatrzymuje dla siebie sam terminal. Zamiast tego:
+
+1. W iTerm2 otwórz Settings (`Cmd+,`) → Pointer → General i zaznacz „^-Click reported to apps, does not open menu”.
+2. W programie wybierz „Switch to Ctrl+Click for Multi-Cursor” i klikaj z `Ctrl`.
 
 ### Okno wyboru pliku lub katalogu
 
@@ -367,11 +408,17 @@ Skróty kursora, zaznaczania, usuwania i schowka działają też w polach teksto
 | `Shift` z powyższymi i ze strzałkami | zaznacz (nie dotyczy przewijania) |
 | `Ctrl+A` | zaznacz wszystko |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | kopiuj, wytnij, wklej; bez zaznaczenia w pliku dotyczy całego wiersza |
-| `Ctrl+Z` | cofnij |
+| `Ctrl+Z` | cofnij; wraca też zaznaczenie, a widok przewija się do miejsca zmiany |
 | `Ctrl+Y`, `Ctrl+Shift+Z`\* | ponów |
 | `Ctrl+Backspace`\*, `Ctrl+Delete` | usuń słowo przed kursorem, za kursorem |
 | `Alt+↑`, `Alt+↓` | przesuń wiersz |
 | `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | powiel wiersz |
+| `Shift+Alt+→`, `Shift+Alt+←` | rozszerz, zmniejsz zaznaczenie |
+| `Shift+Alt+↑`, `Shift+Alt+↓` | dodaj [kursor](#kilka-kursorów-naraz) wyżej, niżej |
+| `Shift+Alt+I` | kursor na końcu każdego zaznaczonego wiersza |
+| `Ctrl+K D` | zaznacz słowo, a potem [kolejne takie same](#kilka-kursorów-naraz) |
+| `Ctrl+K Ctrl+D` | pomiń ostatnio zaznaczone słowo i zaznacz następne |
+| `Ctrl+Shift+L`\* | zaznacz wszystkie takie same słowa |
 | `Ctrl+D`, `Ctrl+Shift+K`\* | usuń wiersz z kursorem albo wszystkie zaznaczone; `Ctrl+D` działa tylko w pliku, nie w polach tekstowych |
 | `Ctrl+Enter`\*, `Ctrl+Shift+Enter`\* | nowy wiersz poniżej, powyżej |
 | `Tab`, `Shift+Tab` | zwiększ, zmniejsz wcięcie zaznaczonych wierszy |
