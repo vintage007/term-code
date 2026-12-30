@@ -37,6 +37,8 @@ export const KEY = {
 	shiftF3: '\x1b[1;2R',
 	f2: '\x1bOQ',
 	f6: '\x1b[17~',
+	f7: '\x1b[18~',
+	shiftF7: '\x1b[18;2~',
 	f10: '\x1b[21~',
 	saveAs: '\x1b[115;6u',
 	alt: (letter: string): string => `\x1b${letter}`,
@@ -94,6 +96,8 @@ export const MOUSE = {
 	wheelUp: mouse(64),
 	wheelDown: mouse(65),
 	wheelRight: mouse(67),
+	/** Ruch bez wciśniętego przycisku. */
+	hover: mouse(35),
 };
 
 export interface Fixture {
@@ -267,9 +271,10 @@ export const copied = (app: App): string[] =>
 export async function withApp(
 	files: Record<string, string | Buffer>,
 	run: (app: App, fixture: Fixture) => Promise<void>,
-	options: AppOptions & { target?: string; keybindings?: string } = {},
+	options: AppOptions & { target?: string; keybindings?: string; prepare?: (fixture: Fixture) => void } = {},
 ): Promise<void> {
 	const fixture = createFixture(files);
+	options.prepare?.(fixture);
 	if (options.keybindings !== undefined) {
 		fs.mkdirSync(path.dirname(keybindingsFile(fixture)), { recursive: true, mode: 0o700 });
 		fs.writeFileSync(keybindingsFile(fixture), options.keybindings);

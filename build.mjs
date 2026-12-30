@@ -76,7 +76,15 @@ const common = {
 	logLevel: 'warning',
 	sourcemap: 'linked',
 	sourcesContent: false,
-	alias: { vs },
+	alias: {
+		vs,
+		'vscode-git': path.join(vscode, 'extensions/git/src'),
+		vscode: path.join(root, 'src/upstream/overrides/vscodeApi.ts'),
+		// Potrzebują ich tylko funkcje Gita, których nie używamy.
+		...Object.fromEntries(
+			['which', 'file-type', 'byline'].map(name => [name, path.join(root, 'src/upstream/overrides/unusedGitPackages.ts')]),
+		),
+	},
 	tsconfig: path.join(root, 'tsconfig.json'),
 	plugins: [overridePlugin],
 	// `node-pty` ma część natywną, więc jest kopiowany obok programu. Drugi moduł działa tylko w Windows.

@@ -39,7 +39,7 @@ export class EditorMouse implements MouseTarget {
 			return false;
 		}
 		const { height, contentLeft, contentWidth } = this.layout,
-			lines = this.editor.isSimpleWidget ? 0 : dragScrollLines(event.y, height);
+			lines = this.editor.isSingleLine ? 0 : dragScrollLines(event.y, height);
 		if (lines) {
 			this.editor.scroll(Math.min(lines, this.hiddenRowsBelow));
 		}
@@ -53,8 +53,9 @@ export class EditorMouse implements MouseTarget {
 		return this.editor.getOption(EditorOption.layoutInfo);
 	}
 	private get hiddenRowsBelow(): number {
-		const { viewModel } = this.editor;
-		return Math.max(0, viewModel.getLineCount() - viewModel.viewLayout.getCurrentScrollTop() - this.layout.height);
+		const { viewLayout } = this.editor.viewModel,
+			contentHeight = viewLayout.getVerticalOffsetAfterLineNumber(this.editor.viewModel.getLineCount(), true);
+		return Math.max(0, contentHeight - viewLayout.getCurrentScrollTop() - this.layout.height);
 	}
 
 	private dispatch(event: MouseEvent, position: Position, inSelectionMode: boolean): void {
@@ -95,11 +96,14 @@ export class EditorMouse implements MouseTarget {
 	/** Pozycja w widoku. Pod ostatnim wierszem jest koniec treści, jak w VS Code. */
 	private positionAt({ x, y }: Pick<MouseEvent, 'x' | 'y'>): Position {
 		const { viewModel } = this.editor,
-			line = Math.floor(viewModel.viewLayout.getCurrentScrollTop()) + y + 1,
-			lineCount = viewModel.getLineCount();
-		return line > lineCount
-			? new Position(lineCount, viewModel.getLineMaxColumn(lineCount))
-			: new Position(line, this.editor.columnAt(line, this.cellAt(x)));
+			{ viewLayout } = viewModel,
+			offset = Math.floor(viewLayout.getCurrentScrollTop()) + y;
+		if (viewLayout.isAfterLines(offset)) {
+			const lineCount = viewModel.getLineCount();
+			return new Position(lineCount, viewModel.getLineMaxColumn(lineCount));
+		}
+		const line = viewLayout.getLineNumberAtVerticalOffset(offset);
+		return new Position(line, this.editor.columnAt(line, this.cellAt(x)));
 	}
 
 	/** Poza widokiem liczy się jego skrajny wiersz, a nad pierwszym wierszem początek treści. */

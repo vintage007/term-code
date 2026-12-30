@@ -13,7 +13,9 @@ const show = (event: InputEvent): string =>
 				? `${showModifiers(event)}${event.button} ${event.action} ${event.x},${event.y}`
 				: event.type === 'wheel'
 					? `${showModifiers(event)}wheel ${event.deltaX},${event.deltaY} ${event.x},${event.y}`
-					: event.type;
+					: event.type === 'hover'
+						? `hover ${event.x},${event.y}`
+						: event.type;
 
 function decode(...chunks: string[]): string[] {
 	const decoder = new InputDecoder();
@@ -52,7 +54,8 @@ describe('odczyt klawiszy', () => {
 			['shift+right press 0,0', 'ctrl+alt+middle press 0,0'],
 		],
 		['mysz: kółko', '\x1b[<64;1;2M\x1b[<65;1;2M\x1b[<67;1;2M', ['wheel 0,-1 0,1', 'wheel 0,1 0,1', 'wheel 1,0 0,1']],
-		['mysz: ruch bez przycisku i przyciski dodatkowe', '\x1b[<35;4;4M\x1b[<128;4;4M', []],
+		['mysz: ruch bez przycisku', '\x1b[<35;4;5M', ['hover 3,4']],
+		['mysz: przyciski dodatkowe', '\x1b[<128;4;4M', []],
 		['mysz: niepełne i błędne liczby', '\x1b[<0;5M\x1b[<;;M\x1b[<0;0;0M\x1b[<0;1:2;3Ma', ['text:a']],
 		['mysz: stary zapis nie trafia do tekstu', '\x1b[M $#\x1b[M#$#a', ['left press 3,2', 'left release 3,2', 'text:a']],
 		['wklejenie z kodami w środku', '\x1b[200~a\x1b[A\nb\x1b[201~c', ['paste:a\x1b[A\nb', 'text:c']],

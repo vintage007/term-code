@@ -144,3 +144,95 @@ export interface TerminalChannelCommands {
 	/** Klient przetworzył tyle znaków. Bez potwierdzeń serwer wstrzymuje program, który pisze za szybko. */
 	acknowledge: { args: { readonly id: number; readonly characters: number }; result: void };
 }
+
+export const GIT_CHANNEL = 'termCodeGit';
+
+/** Grupa na liście zmian: konflikty, zmiany wybrane do commita i pozostałe. */
+export type GitChangeGroup = 'merge' | 'index' | 'workingTree';
+
+/** Rodzaj zmiany. Odpowiada wyliczeniu `Status` z rozszerzenia Git w VS Code, bez powtarzania w nim grupy. */
+export type GitChangeType =
+	| 'modified'
+	| 'added'
+	| 'deleted'
+	| 'renamed'
+	| 'copied'
+	| 'typeChanged'
+	| 'untracked'
+	| 'intentToAdd'
+	| 'intentToRename'
+	| 'bothDeleted'
+	| 'addedByUs'
+	| 'deletedByThem'
+	| 'addedByThem'
+	| 'deletedByUs'
+	| 'bothAdded'
+	| 'bothModified';
+
+export interface GitChange {
+	readonly group: GitChangeGroup;
+	readonly type: GitChangeType;
+	/** Ścieżka względem katalogu repozytorium. */
+	readonly path: string;
+	/** Poprzednia ścieżka pliku o zmienionej nazwie albo ścieżka pierwowzoru kopii. */
+	readonly originalPath: string | undefined;
+}
+
+export interface GitRepositoryStatus {
+	readonly kind: 'ready';
+	/** Bezwzględna ścieżka katalogu repozytorium. Może być nadrzędny wobec otwartego. */
+	readonly root: string;
+	/** Nie ma jej, gdy zamiast gałęzi wybrano konkretny commit. */
+	readonly branch: string | undefined;
+	/** Nie ma go w repozytorium bez commitów. */
+	readonly commit: string | undefined;
+	/** Trwa scalanie, więc commit jest potrzebny także bez zmian. */
+	readonly isMerging: boolean;
+	readonly changes: readonly GitChange[];
+	/** Zmian jest więcej, niż obejmuje lista. */
+	readonly isIncomplete: boolean;
+	/** Inna wartość oznacza, że zmienił się commit albo wybrane do niego zmiany. */
+	readonly version: string;
+}
+
+export type GitState =
+	/** Na serwerze nie ma programu `git`. */
+	| { readonly kind: 'missing' }
+	/** Katalog nie należy do żadnego repozytorium. */
+	| { readonly kind: 'none' }
+	/** Konfiguracja repozytorium może uruchamiać programy, więc Git czeka na zgodę użytkownika. */
+	| { readonly kind: 'untrusted'; readonly root: string }
+	| GitRepositoryStatus;
+
+/** Wersja pliku z ostatniego commita albo wybrana do następnego. */
+export type GitVersion = 'head' | 'index';
+
+export interface GitPaths {
+	/** Katalog otwarty w programie. */
+	readonly folder: string;
+	/** Ścieżki względem katalogu repozytorium. */
+	readonly paths: readonly string[];
+}
+
+export interface GitChannelCommands {
+	status: { args: { readonly folder: string }; result: GitState };
+	/** Użytkownik ufa repozytorium, do którego należy katalog. `root` pochodzi z odpowiedzi, którą widział. */
+	trust: { args: { readonly folder: string; readonly root: string }; result: void };
+	/** Treść pliku w podanej wersji. Bez wyniku, gdy w tej wersji go nie ma. */
+	content: {
+		args: { readonly folder: string; readonly path: string; readonly version: GitVersion };
+		result: { readonly buffer: Uint8Array } | undefined;
+	};
+	/** Wybiera zmiany do następnego commita. */
+	stage: { args: GitPaths; result: void };
+	/** Przeciwieństwo `stage`; pliki na dysku zostają bez zmian. */
+	unstage: { args: GitPaths; result: void };
+	/** Usuwa pliki z dysku i z repozytorium. Dotyczy konfliktu, w którym jedna strona usunęła plik. */
+	remove: { args: GitPaths; result: void };
+	/** Przywraca pliki do wersji wybranej do commita. */
+	restore: { args: GitPaths; result: void };
+	/** Usuwa z dysku pliki, których Git nie śledzi. */
+	clean: { args: GitPaths; result: void };
+	/** `all` dodaje przedtem wszystkie zmiany. */
+	commit: { args: { readonly folder: string; readonly message: string; readonly all: boolean }; result: void };
+}

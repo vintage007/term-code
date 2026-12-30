@@ -18,7 +18,11 @@
 		"noUncheckedIndexedAccess": true,
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
-		"paths": { "vs/*": ["./lib/vscode/src/vs/*"] }
+		"paths": {
+			"vs/*": ["./lib/vscode/src/vs/*"],
+			"vscode-git/*": ["./lib/vscode/extensions/git/src/*"],
+			"vscode": ["./src/upstream/overrides/vscodeApi.ts"]
+		}
 	},
 	"include": [
 		"src",

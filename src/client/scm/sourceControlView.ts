@@ -1,0 +1,399 @@
+import type { GitChange } from '../../shared/protocol.js';
+import { MAX_GIT_CHANGES } from '../../shared/limits.js';
+import { MenuId } from '../../upstream/commands.js';
+import { Disposable, Emitter } from '../../upstream/editor.js';
+import type { TerminalCodeEditor } from '../editor/codeEditor.js';
+import { formAction } from '../editor/form.js';
+import type { RenderedView } from '../editor/renderer.js';
+import type { EditorServices } from '../editor/services.js';
+import { TextArea } from '../editor/textInput.js';
+import type { InputEvent } from '../terminal/input.js';
+import type { MouseTarget } from '../terminal/mouse.js';
+import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
+import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
+import { ListViewport, type ListView } from '../workbench/list.js';
+import { wrap } from '../workbench/views.js';
+import { ChangeList, isGroup, type ChangeItem } from './changeList.js';
+import type { CommitScope, GitActions } from './gitActions.js';
+import type { GitRepository, RepositoryState } from './gitRepository.js';
+import * as messages from './messages.js';
+import { changeRow, wideButton, type RowAction } from './renderer.js';
+
+const BACKGROUND = 'sideBar.background';
+/** Tyle wierszy opisu commita widać naraz, jak domyślne `scm.inputMaxLineCount` pomniejszone do rozmiaru terminala. */
+const MAX_MESSAGE_ROWS = 6;
+const BRANCH_ICON = '⎇',
+	STAGE = '+',
+	UNSTAGE = '-',
+	DISCARD = '↶';
+
+/** Miejsce, na którym może być fokus. */
+type Stop = 'message' | 'commit' | 'list' | 'trust';
+
+export interface SourceControlHost {
+	/** Pokazuje ten widok i przenosi do niego fokus. */
+	focus(): void;
+	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	showMenu(menu: MenuId): void;
+	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
+	navigate<T>(action: Promise<T>): Promise<T>;
+	reportError(message: string): void;
+	/** Skrót polecenia, tak jak pokazują go listy. */
+	keyLabel(command: string): string;
+}
+
+export const ACCEPT_COMMIT = 'scm.acceptInput';
+
+/** Widok „Source Control” na pasku bocznym. Odpowiada `scmViewPane.ts` z VS Code z jednym repozytorium i listą plików. */
+export class SourceControlView extends Disposable implements ListView {
+	private readonly didChange = this._register(new Emitter<void>());
+	readonly onDidChange = this.didChange.event;
+
+	private readonly input: TextArea;
+	private readonly list = new ChangeList();
+	private readonly viewport = new ListViewport();
+	private stop: Stop = 'list';
+	private listRows = 1;
+	private isCommitting = false;
+	/** Czego brakuje do commita. */
+	private problem: string | undefined;
+
+	constructor(
+		private readonly services: EditorServices,
+		private readonly repository: GitRepository,
+		private readonly actions: GitActions,
+		private readonly host: SourceControlHost,
+	) {
+		super();
+		this.input = this._register(new TextArea(services));
+		this._register(
+			this.input.onDidChange(() => {
+				this.problem = undefined;
+				this.didChange.fire();
+			}),
+		);
+		this._register(this.input.editor.onDidChange(() => this.didChange.fire()));
+		this._register(this.input.onWillFocus(() => this.focusStop('message')));
+		this._register(repository.onDidChange(() => this.update()));
+	}
+
+	//#region Fokus
+	get focusedInput(): TerminalCodeEditor | undefined {
+		return this.stop === 'message' ? this.input.editor : undefined;
+	}
+	get isListFocused(): boolean {
+		return this.stop === 'list';
+	}
+	get pageSize(): number {
+		return this.listRows;
+	}
+	private get stops(): readonly Stop[] {
+		const { kind } = this.repository.state;
+		if (kind === 'untrusted') {
+			return ['trust'];
+		}
+		return kind === 'ready' ? ['message', 'commit', ...(this.list.items.length ? (['list'] as const) : [])] : ['list'];
+	}
+
+	private focusStop(stop: Stop): void {
+		this.stop = stop;
+		this.host.focus();
+		this.didChange.fire();
+	}
+	/** Bez zawijania, żeby strzałka na końcu widoku nie przeskakiwała na jego początek. */
+	private focusNeighbour(delta: 1 | -1): void {
+		const next = this.stops[this.stops.indexOf(this.stop) + delta];
+		if (next) {
+			this.focusStop(next);
+		}
+	}
+
+	updateContextKeys(hasFocus: boolean): void {
+		const { contextKeys } = this.services,
+			focused = hasFocus && this.stop === 'list' ? this.list.focused : undefined;
+		contextKeys.createKey<boolean>('scmRepository', false).set(hasFocus && this.stop === 'message');
+		contextKeys.createKey<string>('scmResourceGroup', '').set(focused?.group ?? '');
+	}
+	//#endregion
+
+	handleInput(event: InputEvent): boolean {
+		const isButton = this.stop === 'commit' || this.stop === 'trust',
+			action = formAction(event, isButton);
+		if (action === 'next' || action === 'previous') {
+			const { stops } = this,
+				delta = action === 'next' ? 1 : -1;
+			this.focusStop(stops[(stops.indexOf(this.stop) + delta + stops.length) % stops.length]!);
+			return true;
+		}
+		if (action === 'press') {
+			this.press(this.stop);
+			return true;
+		}
+		return action !== undefined || this.handleArrow(event, isButton);
+	}
+
+	/** Z opisu commita strzałka wychodzi dopiero z ostatniego wiersza. Na liście strzałki obsługują polecenia. */
+	private handleArrow(event: InputEvent, isButton: boolean): boolean {
+		if (event.type !== 'key' || event.ctrl || event.alt || event.shift || event.meta) {
+			return false;
+		}
+		if (event.key === 'down' && (isButton || (this.stop === 'message' && this.input.isOnLastRow))) {
+			this.focusNeighbour(1);
+			return true;
+		}
+		if (event.key === 'up' && isButton) {
+			this.focusNeighbour(-1);
+			return true;
+		}
+		return false;
+	}
+
+	private press(stop: Stop): void {
+		if (stop === 'commit') {
+			this.run(this.commit('smart'));
+		} else if (stop === 'trust') {
+			this.run(this.host.navigate(this.repository.trust()));
+		}
+	}
+
+	//#region Działania
+	async commit(scope: CommitScope): Promise<void> {
+		if (this.isCommitting) {
+			return;
+		}
+		this.isCommitting = true;
+		this.didChange.fire();
+		const { value } = this.input;
+		try {
+			// Commit może trwać długo, a w tym czasie użytkownik mógł zacząć pisać następny opis.
+			if ((await this.actions.commit(scope, () => this.requireMessage())) && this.input.value === value) {
+				this.input.value = '';
+			}
+		} finally {
+			this.isCommitting = false;
+			this.didChange.fire();
+		}
+	}
+
+	private requireMessage(): string | undefined {
+		const message = this.input.value.trim();
+		if (!message) {
+			this.problem = messages.NO_MESSAGE;
+			this.focusStop('message');
+		}
+		return message || undefined;
+	}
+
+	/** Zmiany z wybranego wiersza. Nagłówek oznacza całą grupę. */
+	get focusedChanges(): readonly GitChange[] {
+		const { focused } = this.list;
+		return isGroup(focused) ? focused.changes : focused ? [focused] : [];
+	}
+
+	/** Pokazuje zmiany w wybranym pliku, a grupę zwija lub rozwija. */
+	async openFocused(moveFocus: boolean): Promise<void> {
+		const { focused } = this.list;
+		if (isGroup(focused)) {
+			this.changeList(() => this.list.setExpanded(focused, !this.list.isExpanded(focused)));
+		} else if (focused) {
+			await this.actions.openChange(focused, moveFocus);
+		}
+	}
+	/** Spacja: to samo co `Enter`, ale fokus zostaje na liście. */
+	toggleOrPreviewFocused(): Promise<void> {
+		return this.openFocused(false);
+	}
+
+	private run(action: Promise<unknown>): void {
+		void action.catch(error => this.host.reportError(error.message));
+	}
+	//#endregion
+
+	//#region Lista
+	move(delta: number): void {
+		const hasMoved = this.list.move(delta);
+		if (!hasMoved && delta === -1) {
+			this.focusNeighbour(-1);
+		}
+		this.changeList(() => undefined);
+	}
+	scroll(lines: number): void {
+		this.viewport.scroll(lines);
+		this.didChange.fire();
+	}
+	collapseOrFocusParent(): void {
+		this.changeList(() => this.list.collapseOrFocusParent());
+	}
+	expandOrFocusChild(): void {
+		this.changeList(() => this.list.expandOrFocusChild());
+	}
+	private changeList(change: () => void): void {
+		change();
+		this.viewport.follow();
+		this.didChange.fire();
+	}
+
+	private update(): void {
+		const { kind } = this.repository.state;
+		if (kind === 'loading' || kind === 'noFolder') {
+			// Otwarto inny katalog, a opis dotyczył zmian w poprzednim.
+			this.input.value = '';
+		}
+		this.list.update(this.repository.status?.changes ?? []);
+		const { stops } = this;
+		if (!stops.includes(this.stop)) {
+			this.stop = stops.includes('list') ? 'list' : stops[0]!;
+		}
+		this.didChange.fire();
+	}
+
+	/** Jak w VS Code: kliknięcie pokazuje zmiany w pliku, a podwójne przenosi tam fokus. Grupa zwija się i rozwija. */
+	private itemTarget(item: ChangeItem): MouseTarget {
+		return {
+			press: ({ button }) => {
+				this.list.focus(item);
+				this.focusStop('list');
+				if (button === 'right') {
+					this.host.showMenu(isGroup(item) ? MenuId.SCMResourceGroupContext : MenuId.SCMResourceContext);
+				}
+			},
+			click: ({ clicks }) => this.run(this.host.navigate(this.openFocused(clicks > 1))),
+		};
+	}
+	private rowActions(item: ChangeItem): RowAction[] {
+		const changes = isGroup(item) ? item.changes : [item];
+		const action = (label: string, run: (targets: readonly GitChange[]) => Promise<void>): RowAction => ({
+			label,
+			target: {
+				press: () => {
+					this.list.focus(item);
+					this.focusStop('list');
+				},
+				click: () => this.run(run(changes)),
+			},
+		});
+		const stage = action(STAGE, targets => this.actions.stage(targets));
+		if (item.group === 'index') {
+			return [action(UNSTAGE, targets => this.actions.unstage(targets))];
+		}
+		return item.group === 'merge' ? [stage] : [action(DISCARD, targets => this.actions.discard(targets)), stage];
+	}
+	//#endregion
+
+	//#region Rysowanie
+	render(width: number, rows: number, hasFocus: boolean): RenderedView {
+		const { theme } = this.services,
+			bg = theme.color(BACKGROUND),
+			lines: Row[] = [this.titleRow(width)];
+		let cursor: RenderedView['cursor'];
+		const { state } = this.repository;
+		if (state.kind === 'ready') {
+			const input = this.input.render(
+				width - 2,
+				Math.min(MAX_MESSAGE_ROWS, Math.max(1, rows - 6)),
+				hasFocus && this.stop === 'message',
+				this.placeholder,
+			);
+			cursor = input.cursor && { x: 1 + input.cursor.x, y: lines.length + input.cursor.y };
+			const margin: Span = { text: ' ', fg: bg, bg };
+			lines.push(...input.rows.map(row => [margin, ...row, margin]));
+			if (this.problem) {
+				lines.push(...this.textRows(this.problem, width, 'errorForeground'));
+			}
+			cursor =
+				this.pushButton(
+					lines,
+					width,
+					hasFocus,
+					'commit',
+					this.isCommitting && this.repository.isChanging ? 'Committing...' : '✓ Commit',
+					!state.changes.length,
+				) ?? cursor;
+			lines.push([]);
+			if (state.isIncomplete) {
+				lines.push(...this.textRows(messages.tooManyChanges(MAX_GIT_CHANGES), width, 'editorWarning.foreground'));
+			}
+		} else {
+			const { text, color } = describe(state);
+			lines.push(...this.textRows(text, width, color));
+			if (state.kind === 'untrusted') {
+				lines.push([], ...this.textRows(state.root, width, 'sideBar.foreground'), []);
+				cursor = this.pushButton(lines, width, hasFocus, 'trust', messages.TRUST, false);
+			}
+		}
+		this.listRows = Math.max(1, rows - lines.length);
+		return { rows: [...lines.map(row => fit(row, width, bg)), ...this.listLines(width, hasFocus)].slice(0, rows), cursor };
+	}
+
+	/** Zwraca położenie kursora, gdy przycisk ma fokus. */
+	private pushButton(lines: Row[], width: number, hasFocus: boolean, stop: Stop, label: string, isDimmed: boolean): RenderedView['cursor'] {
+		const isFocused = hasFocus && this.stop === stop;
+		const { row, cursor } = wideButton(this.services.theme, width, {
+			label,
+			isDimmed,
+			hasFocus: isFocused,
+			target: { press: () => this.focusStop(stop), click: () => this.press(stop) },
+		});
+		lines.push(row);
+		return isFocused ? { x: cursor, y: lines.length - 1 } : undefined;
+	}
+
+	/** Gałąź jest w tytule, bo podpowiedź w polu opisu w wąskim pasku się na nią nie mieści. */
+	private titleRow(width: number): Row {
+		const { theme } = this.services,
+			bg = theme.color(BACKGROUND),
+			title = ' SOURCE CONTROL ',
+			{ branch } = this;
+		const label = branch && ellipsize(`${BRANCH_ICON} ${sanitize(branch)}`, Math.max(0, width - cellWidth(title) - 1));
+		return [
+			...fit([{ text: title, fg: theme.color('sideBarTitle.foreground'), bg }], width - cellWidth(label ?? '') - 1, bg),
+			{ text: `${label ?? ''} `, fg: theme.color('descriptionForeground', BACKGROUND), bg },
+		];
+	}
+	/** Nazwa gałęzi albo początek identyfikatora commita, gdy żadnej nie wybrano. */
+	private get branch(): string | undefined {
+		const { status } = this.repository;
+		return status && (status.branch ?? status.commit?.slice(0, 8));
+	}
+	private get placeholder(): string {
+		const key = this.host.keyLabel(ACCEPT_COMMIT);
+		return `Message (${key ? `${key} to ` : ''}commit on "${this.branch ?? ''}")`;
+	}
+
+	private textRows(text: string, width: number, color: string): Row[] {
+		const { theme } = this.services;
+		return wrap(sanitize(text), width - 2).map(line => [
+			{ text: ` ${line}`, fg: theme.color(color, BACKGROUND), bg: theme.color(BACKGROUND) },
+		]);
+	}
+
+	private listLines(width: number, hasFocus: boolean): Row[] {
+		const { theme } = this.services,
+			{ items, focused } = this.list,
+			top = this.viewport.update(focused ? items.indexOf(focused) : -1, this.listRows, items.length);
+		return Array.from({ length: this.listRows }, (_, y) => {
+			const item = items[top + y];
+			if (!item) {
+				return withTarget(fit([], width, theme.color(BACKGROUND)), this.emptyTarget);
+			}
+			const isFocused = item === focused;
+			const row = changeRow(theme, width, item, {
+				isFocused,
+				hasListFocus: hasFocus && this.stop === 'list',
+				isExpanded: isGroup(item) && this.list.isExpanded(item),
+				// Na pozostałych wierszach byłoby gęsto; VS Code też pokazuje je dopiero pod wskaźnikiem.
+				actions: isFocused || isGroup(item) ? this.rowActions(item) : [],
+			});
+			return withTarget(row, this.itemTarget(item));
+		});
+	}
+	private readonly emptyTarget: MouseTarget = {
+		press: () => this.focusStop(this.stops.includes('list') ? 'list' : this.stops[0]!),
+	};
+	//#endregion
+}
+
+function describe(state: Exclude<RepositoryState, { kind: 'ready' }>): { readonly text: string; readonly color: string } {
+	const text = state.kind === 'error' ? state.message : messages.STATES[state.kind];
+	return { text, color: state.kind === 'error' ? 'errorForeground' : 'sideBar.foreground' };
+}

@@ -170,7 +170,7 @@ export class TextDocument extends Disposable {
 
 export const nameOf = ({ path }: URI): string => path.slice(path.lastIndexOf('/') + 1);
 
-const firstLine = (text: string): string => /^.*/.exec(text)![0];
+export const firstLine = (text: string): string => /^.*/.exec(text)![0];
 
 /** Fragment do zamiany. `expected` chroni przed zamianą w miejscu, które od wyszukania się zmieniło. */
 export interface Replacement {
@@ -201,7 +201,7 @@ export async function readTextFile(uri: URI, files: IFileService): Promise<{ tex
 }
 
 /** Pliku w innym kodowaniu nie otwieramy, bo zapis zmieniłby jego treść. */
-function decode(bytes: Uint8Array): string {
+export function decode(bytes: Uint8Array): string {
 	if (bytes.includes(0)) {
 		throw new Error('The file is binary and cannot be displayed in the text editor');
 	}

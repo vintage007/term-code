@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe, mysz oraz pierwsza część Gita: lista zmian, porównanie obok siebie, odrzucanie zmian i commit. Następne będą gałęzie, `pull` i `push`.
 
 ## Uruchomienie
 
@@ -37,6 +37,8 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
 | `Ctrl+Shift+F`, `Ctrl+Shift+H` | szukaj, zamień w projekcie; bez rozszerzonych klawiszy: `F1` i „Find in Files” |
 | `F4`, `Shift+F4` | następne, poprzednie trafienie w projekcie |
+| `Ctrl+K G` | Git: zmienione pliki; `+` wybiera do commita, `-` wycofuje, `Spacja` pokazuje zmiany; [jak zrobić commit](docs/keymap.md#jak-zrobić-commit) |
+| `F7`, `Shift+F7` | następna, poprzednia zmiana w porównaniu |
 | `Tab`, `Spacja` przy szukaniu | przejdź do opcji, włącz lub wyłącz |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
 | `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
@@ -45,7 +47,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+K Ctrl+S` | skróty klawiszowe: zmień, dodaj kolejny do tego samego polecenia, przywróć domyślny |
 | `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
 | `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
-| `Ctrl+B` | pokaż lub ukryj pasek boczny |
+| `Ctrl+B` | pokaż lub ukryj pasek boczny; ukryty otworzy też najechanie na ikonę po lewej |
 | `Ctrl+J`, `Ctrl+Shift+J`, `Ctrl+Shift+W` | terminal: otwórz, wróć do niego lub ukryj; otwórz kolejny; zamknij |
 | `Ctrl+D` | usuń wiersz w pliku |
 | `Ctrl+K D` | zaznacz słowo, a potem kolejne takie same, żeby zmienić je naraz |
@@ -58,7 +60,7 @@ Mysz działa jak w VS Code: klikanie, zaznaczanie, przeciąganie plików i kart,
 
 ## Budowa
 
-Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
+Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal, Git) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
 
 | Katalog | Zawartość |
 |---|---|
@@ -72,11 +74,15 @@ Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal) to dwa procesy poł�
 
 Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. Pomija pliki z `.gitignore` i katalogi takie jak `node_modules`. W otwartych plikach szuka klient, więc wyniki obejmują też niezapisane zmiany.
 
+Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z rozszerzenia Git z VS Code, a widok i działania są nasze.
+
 ## Bezpieczeństwo i dane
 
 - Serwer słucha tylko na gnieździe Unix w prywatnym katalogu i wymaga jednorazowego tokenu. Nie otwiera portów i kończy się razem z klientem.
 - Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka. Zdarzenia myszy dostaje tylko wtedy, gdy sam o nie poprosi, i tylko z obszaru panelu.
 - Treść plików trafia na ekran tylko po zamianie znaków sterujących na widoczne. Komunikaty bibliotek są wyciszone, dopóki program zajmuje ekran.
+- Gita program uruchamia dopiero wtedy, gdy zaufasz repozytorium, bo jego ustawienia mogą wskazywać programy do wykonania. Zgody są w `~/.term-code/trusted-folders.json`. Git nie ma dostępu do Twojego terminala, więc ani on, ani skrypt uruchomiony przy commicie nie zapyta o nic na ekranie.
+- Odrzucenie zmian w Gicie jest trwałe i zawsze wymaga potwierdzenia.
 - Program nie zbiera telemetrii i nie łączy się z siecią.
 - Usuwanie jest trwałe, bo serwer nie ma kosza, i zawsze wymaga potwierdzenia. Pliki znikają od razu, bez kopii w `/tmp`, a z dowiązania znika tylko ono.
 - Kopiowanie niczego nie zastępuje, a kopia pojawia się dopiero w całości i bez bitów `setuid` i `setgid`. Przeniesienie nie zastępuje niczego bez pytania. Na inny dysk trafia najpierw pełna kopia, a dopiero potem znika źródło, także bez śladu w `/tmp`.

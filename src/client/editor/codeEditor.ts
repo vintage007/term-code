@@ -45,8 +45,6 @@ import { columnAt, measure, renderEditor, type RenderedView } from './renderer.j
 import type { EditorServices } from './services.js';
 
 let nextId = 1;
-/** Oznacza dekoracje edytora w modelu. Każdy model ma u nas jeden edytor, więc wystarczy stała. */
-const DECORATION_OWNER = 1;
 
 const LINE_BREAKS = /[\r\n]+/g;
 
@@ -54,8 +52,10 @@ export interface EditorSettings {
 	/** Kolor tła z motywu. */
 	readonly background?: string;
 	readonly options?: IEditorOptions;
-	/** Jednowierszowe pole tekstowe, a nie edytor pliku. */
+	/** Pole tekstowe, a nie edytor pliku. */
 	readonly isSimpleWidget?: boolean;
+	/** Pole tekstowe mieści kilka wierszy. */
+	readonly isMultiline?: boolean;
 	/** Edytor, do którego należy pole. Polecenia wydane w polu szukania dotyczą szukania w tym edytorze. */
 	readonly owner?: TerminalCodeEditor;
 	/** Przenosi fokus do pola klikniętego myszą. Edytor pliku robi to sam. */
@@ -85,10 +85,13 @@ export class TerminalCodeEditor extends Disposable {
 	readonly configuration: TerminalEditorConfiguration;
 	readonly background: string;
 	readonly isSimpleWidget: boolean;
+	/** `Enter` i wklejone końce linii nie dzielą tekstu. */
+	readonly isSingleLine: boolean;
 	readonly mouse: EditorMouse;
 	header: EditorHeader | undefined;
 
-	private readonly id = `term-code:${nextId++}`;
+	/** Oznacza też dekoracje edytora w modelu, bo ten sam plik może być naraz na karcie i w porównaniu. */
+	private readonly id = nextId++;
 	private readonly didChange = this._register(new Emitter<void>());
 	/** Zmieniło się coś, co widać: treść, kursor, przewinięcie albo kolory. */
 	readonly onDidChange = this.didChange.event;
@@ -103,11 +106,12 @@ export class TerminalCodeEditor extends Disposable {
 	constructor(
 		readonly model: TextModel,
 		readonly services: EditorServices,
-		{ background = 'editor.background', options, isSimpleWidget = false, owner, onMousePress }: EditorSettings = {},
+		{ background = 'editor.background', options, isSimpleWidget = false, isMultiline = false, owner, onMousePress }: EditorSettings = {},
 	) {
 		super();
 		this.background = background;
 		this.isSimpleWidget = isSimpleWidget;
+		this.isSingleLine = isSimpleWidget && !isMultiline;
 		this.owner = owner;
 		this.configuration = this._register(new TerminalEditorConfiguration(options));
 		const attachedView = model.onBeforeAttached();
@@ -115,7 +119,7 @@ export class TerminalCodeEditor extends Disposable {
 		const lineBreaks = MonospaceLineBreaksComputerFactory.create(this.configuration.options);
 		this.viewModel = this._register(
 			new ViewModel(
-				DECORATION_OWNER,
+				this.id,
 				this.configuration,
 				model,
 				lineBreaks,
@@ -146,11 +150,14 @@ export class TerminalCodeEditor extends Disposable {
 						reason,
 					});
 				}
+				if (event.kind === OutgoingViewModelEventKind.ReadOnlyEditAttempt) {
+					services.host.showStatus('Cannot edit in read-only editor');
+				}
 				this.didChange.fire();
 			}),
 		);
 		// Tylko edytor z fokusem przywraca po cofnięciu zaznaczenie i pokazuje miejsce zmiany. VS Code pomija pozostałe edytory
-		// tego samego pliku, a u nas każdy model ma jeden.
+		// tego samego pliku. U nas jest ich najwyżej dwa, na karcie i w porównaniu, i oba pokazują to samo miejsce.
 		this.viewModel.setHasFocus(true);
 		const events = new RevealHandler(
 			event => this.reveal(event),
@@ -185,19 +192,26 @@ export class TerminalCodeEditor extends Disposable {
 
 	layout(width: number, height: number): void {
 		this.width = width;
-		this.configuration.observeContainer({ width, height: Math.max(1, height - (this.header?.height ?? 0)) });
+		this.layoutContent(width, height - (this.header?.height ?? 0));
+	}
+	/** Rozmiar samej treści, bez paska nad nią. */
+	layoutContent(width: number, height: number): void {
+		this.configuration.observeContainer({ width, height: Math.max(1, height) });
 	}
 
 	/** `focused` oznacza, że klawisze trafiają do edytora albo jego okna szukania. */
 	render(focused: boolean): RenderedView {
-		const view = renderEditor(this, this.services.theme, focused && this.focusedInput === this),
-			content = view.rows.map(row => withTarget(row, this.mouse));
+		const view = this.renderContent(focused);
 		if (!this.header?.height) {
-			return { ...view, rows: content };
+			return view;
 		}
 		const header = this.header.render(this.width, focused),
-			rows: Row[] = [...header.rows, ...content];
+			rows: Row[] = [...header.rows, ...view.rows];
 		return { rows, cursor: header.cursor ?? (view.cursor && { x: view.cursor.x, y: view.cursor.y + header.rows.length }) };
+	}
+	renderContent(focused: boolean): RenderedView {
+		const view = renderEditor(this, this.services.theme, focused && this.focusedInput === this);
+		return { ...view, rows: view.rows.map(row => withTarget(row, this.mouse)) };
 	}
 
 	/** Przewija treść bez ruszania kursora. */
@@ -205,9 +219,8 @@ export class TerminalCodeEditor extends Disposable {
 		const { viewLayout } = this.viewModel;
 		if (columns) {
 			// VS Code ogranicza przewijanie do najdłuższej linii, a tę zna dopiero po narysowaniu.
-			const first = Math.floor(viewLayout.getCurrentScrollTop()) + 1,
-				last = Math.min(this.viewModel.getLineCount(), first + this.getOption(EditorOption.layoutInfo).height - 1);
-			for (let line = first; line <= last; line++) {
+			const { startLineNumber, endLineNumber } = viewLayout.getLinesViewportData();
+			for (let line = startLineNumber; line <= endLineNumber; line++) {
 				const width =
 					this.cellOffset(line, this.viewModel.getLineMaxColumn(line)) + this.getOption(EditorOption.revealHorizontalRightPadding);
 				viewLayout.setMaxLineWidth(Math.max(viewLayout.getScrollWidth(), width));
@@ -258,7 +271,7 @@ export class TerminalCodeEditor extends Disposable {
 		return this.configuration.onDidChange(...args);
 	}
 	getId(): string {
-		return this.id;
+		return `term-code:${this.id}`;
 	}
 	hasModel(): boolean {
 		return true;
@@ -322,7 +335,7 @@ export class TerminalCodeEditor extends Disposable {
 		return this.getOption(EditorOption.layoutInfo);
 	}
 	changeDecorations<T>(callback: (accessor: IModelDecorationsChangeAccessor) => T): T | null {
-		return this.model.changeDecorations(callback, DECORATION_OWNER);
+		return this.model.changeDecorations(callback, this.id);
 	}
 	removeDecorations(ids: string[]): void {
 		this.changeDecorations(accessor => accessor.deltaDecorations(ids, []));
@@ -409,7 +422,7 @@ export class TerminalCodeEditor extends Disposable {
 				}
 				return;
 			case Handler.Paste:
-				this.viewModel.paste(this.isSimpleWidget ? text.replace(LINE_BREAKS, '') : text, pasteOnNewLine, multicursorText, source);
+				this.viewModel.paste(this.isSingleLine ? text.replace(LINE_BREAKS, '') : text, pasteOnNewLine, multicursorText, source);
 				return;
 			case Handler.Cut:
 				this.viewModel.cut(source);
@@ -439,8 +452,9 @@ export class TerminalCodeEditor extends Disposable {
 			height = this.getOption(EditorOption.layoutInfo).height;
 		const currentTop = viewLayout.getCurrentScrollTop();
 		const margin = minimalReveal ? 0 : Math.min(Math.floor(height / 2), this.getOption(EditorOption.cursorSurroundingLines));
-		const first = Math.min(...targets.map(target => target.startLineNumber)) - 1 - margin,
-			last = Math.max(...targets.map(target => target.endLineNumber)) + margin;
+		// Położenie wiersza uwzględnia puste miejsca, które w porównaniu wyrównują obie strony.
+		const first = viewLayout.getVerticalOffsetForLineNumber(Math.min(...targets.map(target => target.startLineNumber))) - margin,
+			last = viewLayout.getVerticalOffsetForLineNumber(Math.max(...targets.map(target => target.endLineNumber))) + 1 + margin;
 		const isVisible = first >= currentTop && last <= currentTop + height;
 		let scrollTop = currentTop;
 		if (last - first > height) {

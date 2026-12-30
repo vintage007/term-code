@@ -1,5 +1,5 @@
 /** Zamienia bajty z terminala na zdarzenia klawiatury i myszy: klasyczne kody xterm, protokół kitty i `modifyOtherKeys`. */
-import { decodeMouse, type MouseEvent, type WheelEvent } from './mouse.js';
+import { decodeMouse, type HoverEvent, type MouseEvent, type WheelEvent } from './mouse.js';
 
 export interface KeyEvent {
 	readonly type: 'key';
@@ -14,6 +14,7 @@ export type InputEvent =
 	| KeyEvent
 	| MouseEvent
 	| WheelEvent
+	| HoverEvent
 	| { readonly type: 'text' | 'paste'; readonly text: string }
 	/** Odpowiedź terminala, że zna protokół klawiatury kitty. */
 	| { readonly type: 'extendedKeys' }

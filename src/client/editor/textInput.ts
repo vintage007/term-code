@@ -9,7 +9,8 @@ import {
 } from '../../upstream/editor.js';
 import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
 import { ellipsize, sanitize } from '../terminal/text.js';
-import { TerminalCodeEditor } from './codeEditor.js';
+import { TerminalCodeEditor, type EditorSettings } from './codeEditor.js';
+import type { RenderedView } from './renderer.js';
 import type { EditorServices } from './services.js';
 
 const BACKGROUND = 'input.background';
@@ -33,10 +34,13 @@ const MODEL_OPTIONS = {
 	bracketPairColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
 };
 
-/** Jednowierszowe pole tekstowe. To edytor VS Code, więc działają w nim te same skróty co w pliku. */
-export class TextInput extends Disposable {
+/** Długi wiersz się zawija, a pole nie przewija się poza treść. */
+const MULTILINE_OPTIONS: IEditorOptions = { ...OPTIONS, wordWrap: 'on', wrappingIndent: 'none', scrollBeyondLastLine: false };
+
+/** Pole tekstowe. To edytor VS Code, więc działają w nim te same skróty co w pliku. */
+class EditorInput extends Disposable {
 	readonly editor: TerminalCodeEditor;
-	private readonly model: TextModel;
+	protected readonly model: TextModel;
 	private readonly didChange = this._register(new Emitter<string>());
 	readonly onDidChange = this.didChange.event;
 	private readonly willFocus = this._register(new Emitter<void>());
@@ -44,9 +48,8 @@ export class TextInput extends Disposable {
 	readonly onWillFocus = this.willFocus.event;
 
 	constructor(
-		private readonly services: EditorServices,
-		private readonly placeholder: string,
-		owner?: TerminalCodeEditor,
+		protected readonly services: EditorServices,
+		settings: EditorSettings,
 	) {
 		super();
 		this.model = services.instantiation.createInstance(TextModel, '', PLAINTEXT_LANGUAGE_ID, MODEL_OPTIONS, null);
@@ -54,9 +57,8 @@ export class TextInput extends Disposable {
 		this.editor = this._register(
 			new TerminalCodeEditor(this.model, services, {
 				background: BACKGROUND,
-				options: OPTIONS,
 				isSimpleWidget: true,
-				owner,
+				...settings,
 				onMousePress: () => this.willFocus.fire(),
 			}),
 		);
@@ -70,8 +72,32 @@ export class TextInput extends Disposable {
 	set value(value: string) {
 		if (value !== this.value) {
 			this.model.setValue(value);
-			this.select(value.length, value.length);
+			this.editor.setPosition(this.model.getFullModelRange().getEndPosition());
+			this.editor.revealPosition(this.editor.getPosition());
 		}
+	}
+
+	/** Podpowiedź w pustym polu. */
+	protected hint(text: string, width: number): Row {
+		const { theme } = this.services;
+		const hint: Span = {
+			// Bywa nazwą z pliku użytkownika, np. polecenia z `keybindings.json`.
+			text: ellipsize(sanitize(text), width),
+			fg: theme.color('input.placeholderForeground', BACKGROUND),
+			bg: theme.color(BACKGROUND),
+		};
+		return withTarget(fit([hint], width, hint.bg), this.editor.mouse);
+	}
+}
+
+/** Pole w jednym wierszu. */
+export class TextInput extends EditorInput {
+	constructor(
+		services: EditorServices,
+		private readonly placeholder: string,
+		owner?: TerminalCodeEditor,
+	) {
+		super(services, { options: OPTIONS, owner });
 	}
 
 	/** Początek i koniec zaznaczenia. */
@@ -97,16 +123,33 @@ export class TextInput extends Disposable {
 	}
 
 	render(width: number, isFocused: boolean, placeholder = this.placeholder): { row: Row; cursor: number | undefined } {
-		const { theme } = this.services;
 		this.editor.layout(width, 1);
 		const { rows, cursor } = this.editor.render(isFocused);
-		const hint: Span = {
-			// Bywa nazwą z pliku użytkownika, np. polecenia z `keybindings.json`.
-			text: ellipsize(sanitize(placeholder), width),
-			fg: theme.color('input.placeholderForeground', BACKGROUND),
-			bg: theme.color(BACKGROUND),
-		};
-		const row = this.value ? rows[0]! : withTarget(fit([hint], width, hint.bg), this.editor.mouse);
-		return { row, cursor: cursor?.x };
+		return { row: this.value ? rows[0]! : this.hint(placeholder, width), cursor: cursor?.x };
+	}
+}
+
+/** Pole, które rośnie razem z tekstem. */
+export class TextArea extends EditorInput {
+	private rows = 1;
+
+	constructor(services: EditorServices) {
+		super(services, { options: MULTILINE_OPTIONS, isMultiline: true });
+	}
+
+	/** Kursor jest w ostatnim wierszu, więc strzałka w dół nie ma już dokąd przejść. */
+	get isOnLastRow(): boolean {
+		const { viewModel } = this.editor;
+		return viewModel.getPrimaryCursorState().viewState.position.lineNumber === viewModel.getLineCount();
+	}
+
+	render(width: number, maxRows: number, isFocused: boolean, placeholder: string): RenderedView {
+		// Liczbę wierszy znamy dopiero po zawinięciu tekstu do szerokości pola. Każda zmiana rozmiaru zleca następne rysowanie,
+		// więc pole o niezmienionej treści nie może go zmieniać.
+		this.editor.layout(width, this.rows);
+		this.rows = Math.min(maxRows, this.editor.viewModel.getLineCount());
+		this.editor.layout(width, this.rows);
+		const { rows, cursor } = this.editor.render(isFocused);
+		return { rows: this.value ? rows : [this.hint(placeholder, width)], cursor };
 	}
 }

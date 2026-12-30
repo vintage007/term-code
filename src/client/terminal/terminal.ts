@@ -9,7 +9,10 @@ const ESCAPE_TIMEOUT_MS = 50;
 
 /** Przyciski, ruch z wciśniętym przyciskiem i zapis bez limitu kolumn. Sam ruch myszy obciążałby tylko łącze SSH. */
 const MOUSE_ON = '\x1b[?1000h\x1b[?1002h\x1b[?1006h',
-	MOUSE_OFF = '\x1b[?1006l\x1b[?1002l\x1b[?1000l';
+	/** Terminal ma jeden tryb śledzenia naraz, więc po wyłączeniu ruchu trzeba przywrócić poprzedni. */
+	HOVER_ON = '\x1b[?1003h',
+	HOVER_OFF = '\x1b[?1003l\x1b[?1000h\x1b[?1002h',
+	MOUSE_OFF = '\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l';
 const ENTER = `\x1b[?1049h\x1b[2J\x1b[?2004h\x1b[5 q${MOUSE_ON}`;
 const ASK_FOR_EXTENDED_KEYS = '\x1b[?u\x1b[c';
 const KITTY_KEYS_ON = '\x1b[>1u',
@@ -45,6 +48,7 @@ export class Terminal {
 	private escapeTimer: NodeJS.Timeout | undefined;
 	private escapeFlush: NodeJS.Immediate | undefined;
 	private leaveKeys = '';
+	private reportsHover = false;
 	private unmuteConsole: () => void = () => undefined;
 	private active = false;
 
@@ -81,6 +85,14 @@ export class Terminal {
 
 	draw(cursor: { readonly x: number; readonly y: number } | undefined): void {
 		this.write(this.screen.flush(cursor));
+	}
+
+	/** Zgłaszanie ruchu myszy bez wciśniętego przycisku. */
+	setHoverReporting(isEnabled: boolean): void {
+		if (isEnabled !== this.reportsHover) {
+			this.reportsHover = isEnabled;
+			this.write(isEnabled ? HOVER_ON : HOVER_OFF);
+		}
 	}
 
 	/** Kopiuje tekst do schowka komputera użytkownika, także przez SSH (OSC 52). */
