@@ -12,7 +12,7 @@ const DISK = {
 const restrict = (files, options) => ({ files, rules: { '@typescript-eslint/no-restricted-imports': ['error', options] } });
 
 export default defineConfig(
-	{ ignores: ['out', 'lib', 'prototypes', 'node_modules', '*.mjs', 'scripts'] },
+	{ ignores: ['out', 'dist', 'lib', 'prototypes', 'node_modules', '*.mjs', 'scripts'] },
 	tseslint.configs.strictTypeChecked,
 	{
 		languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },

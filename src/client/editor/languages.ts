@@ -25,6 +25,7 @@ import {
 import { assetPath } from '../assets.js';
 import { configurationRegistry } from '../settings/schema.js';
 import type { Theme } from '../theme.js';
+import { withRetries } from './patientGrammar.js';
 
 /** Dłuższych linii VS Code też nie koloruje (`editor.maxTokenizationLineLength`). */
 const MAX_TOKENIZED_LINE_LENGTH = 20_000;
@@ -143,7 +144,7 @@ export class Languages extends Disposable {
 		const store = this._register(new DisposableStore());
 		const support = store.add(
 			new TextMateTokenizationSupport(
-				grammar,
+				withRetries(grammar),
 				initialState,
 				containsEmbeddedLanguages,
 				undefined,

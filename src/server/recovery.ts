@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import type { RecoveredFile } from '../shared/protocol.js';
 
@@ -15,20 +16,31 @@ const CONTENT_FILE = 'content',
  * Przerwany zapis zostawiłby jednak ucięty plik, więc na czas zapisu trzymamy tu jego pełną nową treść.
  */
 export class RecoveryStore {
+	/** Wpisy, które właśnie zapisuje ten proces. */
+	private readonly active = new Set<string>();
+	/** Nazwa kontenera jest losowa, więc odróżnia też kolejne kontenery z tym samym katalogiem danych. */
+	private readonly host = encodeURIComponent(os.hostname());
+
 	constructor(private readonly directory: string) {}
 
 	/** Zwraca funkcję usuwającą kopię. */
 	async add(file: string, content: Uint8Array): Promise<() => Promise<void>> {
-		const entry = path.join(this.directory, PENDING, `${process.pid}-${randomUUID()}`);
-		await fs.mkdir(entry, { recursive: true, mode: 0o700 });
+		const name = `${process.pid}-${randomUUID()}@${this.host}`,
+			entry = path.join(this.directory, PENDING, name);
+		const remove = async (): Promise<void> => {
+			await fs.rm(entry, { recursive: true, force: true });
+			this.active.delete(name);
+		};
+		this.active.add(name);
 		try {
+			await fs.mkdir(entry, { recursive: true, mode: 0o700 });
 			await writeSynced(path.join(entry, CONTENT_FILE), content);
 			await writeSynced(path.join(entry, PATH_FILE), Buffer.from(file));
 		} catch (error) {
-			await fs.rm(entry, { recursive: true, force: true });
+			await remove();
 			throw error;
 		}
-		return () => fs.rm(entry, { recursive: true, force: true });
+		return remove;
 	}
 
 	async take(): Promise<RecoveredFile[]> {
@@ -36,8 +48,7 @@ export class RecoveryStore {
 			shown = path.join(this.directory, SHOWN);
 		const recovered: RecoveredFile[] = [];
 		for (const name of await readdirIfExists(pending)) {
-			// Wpis działającego procesu to trwający zapis, a nie pozostałość.
-			if (isRunning(Number.parseInt(name, 10))) {
+			if (this.isBeingSaved(name)) {
 				continue;
 			}
 			await fs.mkdir(shown, { recursive: true, mode: 0o700 });
@@ -52,6 +63,18 @@ export class RecoveryStore {
 			recovered.push({ file, copy: path.join(target, CONTENT_FILE) });
 		}
 		return recovered;
+	}
+
+	/** Odróżnia trwający zapis, także innego serwera na tym komputerze, od pozostałości. */
+	private isBeingSaved(name: string): boolean {
+		const pid = Number.parseInt(name, 10),
+			host = name.split('@')[1];
+		if (host !== this.host) {
+			// Numer procesu z innego komputera lub poprzedniego kontenera nic tu nie znaczy.
+			return false;
+		}
+		// Po restarcie kontenera serwer dostaje zwykle ten sam numer co poprzednio.
+		return pid === process.pid ? this.active.has(name) : isRunning(pid);
 	}
 }
 

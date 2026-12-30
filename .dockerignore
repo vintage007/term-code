@@ -1,0 +1,3 @@
+# Obraz potrzebuje tylko gotowych paczek.
+*
+!dist/term-code-*-linux-*.tar.gz

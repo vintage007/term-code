@@ -16,6 +16,9 @@ const POLL_MS = 5;
  */
 const MEMORY_DISK = '/dev/shm';
 const FIXTURES = fs.existsSync(MEMORY_DISK) ? MEMORY_DISK : os.tmpdir();
+/** Zwykle program z `out/`. Test paczki podaje jej plik startowy, a test obrazu polecenie `docker run`. */
+const PACKAGED_PROGRAM = process.env['TERM_CODE_PROGRAM'];
+export const PROGRAM: readonly string[] = PACKAGED_PROGRAM ? [PACKAGED_PROGRAM] : [process.execPath, path.resolve('out/cli.mjs')];
 /** Program otacza każdą klatkę tymi kodami, żeby terminal pokazał ją w całości. */
 const FRAME_START = '\x1b[?2026h',
 	FRAME_END = '\x1b[?2026l';
@@ -108,8 +111,8 @@ export interface Fixture {
 	readonly remove: () => void;
 }
 
-export function createFixture(files: Record<string, string | Buffer>): Fixture {
-	const root = fs.realpathSync(fs.mkdtempSync(path.join(FIXTURES, 'tc-e2e-'))),
+export function createFixture(files: Record<string, string | Buffer>, folder = FIXTURES): Fixture {
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(folder, 'tc-e2e-'))),
 		work = path.join(root, 'projekt'),
 		data = path.join(root, 'dane');
 	fs.mkdirSync(work);
@@ -126,6 +129,7 @@ interface AppOptions {
 	readonly rows?: number;
 	readonly env?: Record<string, string>;
 	readonly knowsKittyKeys?: boolean;
+	readonly command?: readonly string[];
 }
 
 /** Skróty i ustawienia użytkownika tego programu. */
@@ -145,13 +149,17 @@ export class App {
 	exitCode: number | undefined;
 	private unparsedChunks = 0;
 
-	constructor(fixture: Fixture, target: string, { cols = 100, rows = 30, env = {}, knowsKittyKeys = false }: AppOptions = {}) {
+	constructor(
+		fixture: Fixture,
+		target: string,
+		{ cols = 100, rows = 30, env = {}, knowsKittyKeys = false, command = PROGRAM }: AppOptions = {},
+	) {
 		this.term = new xterm.Terminal({ cols, rows, allowProposedApi: true });
 		this.term.loadAddon(new unicode11.Unicode11Addon());
 		this.term.unicode.activeVersion = '11';
 		const runtime = path.join(fixture.root, 'r');
 		fs.mkdirSync(runtime, { recursive: true, mode: 0o700 });
-		this.child = pty.spawn(process.execPath, [path.resolve('out/cli.mjs'), target], {
+		this.child = pty.spawn(command[0]!, [...command.slice(1), target], {
 			cols,
 			rows,
 			cwd: fixture.work,

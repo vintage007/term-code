@@ -1,26 +1,42 @@
 #!/bin/sh
-# Pobiera Node w wersji przypiętej przez VS Code do .tools/node, bez zmiany wersji systemowej.
-# Suma kontrolna pochodzi z submodułu, więc nie zależy od serwera, z którego pobieramy.
+# Pobiera Node w wersji z scripts/node.txt do .tools/, bez zmiany wersji systemowej.
+# Suma kontrolna jest w repo, więc nie zależy od serwera, z którego pobieramy.
+#
+# install-node.sh              Node z npm dla tego komputera, do .tools/node
+# install-node.sh <platforma>  sam program i licencja, do .tools/node-<platforma>; z nich powstaje paczka
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-version=$(cat "$root/lib/vscode/.nvmrc")
-target="$root/.tools/node"
+checksums="$root/scripts/node.txt"
+version=$(sed -n 's/.*  node-v\(.*\)-linux-x64\.tar\.gz$/\1/p' "$checksums")
 
-case "$(uname -s)-$(uname -m)" in
-	Darwin-arm64) platform=darwin-arm64 ;;
-	Linux-x86_64) platform=linux-x64 ;;
-	Linux-aarch64) platform=linux-arm64 ;;
-	*) echo "Niewspierana platforma: $(uname -s) $(uname -m)" >&2; exit 1 ;;
-esac
+# Nowszy Node w VS Code oznacza, że wyjątek opisany w scripts/node.txt nie jest już potrzebny.
+newest=$(printf '%s\n' "$version" "$(cat "$root/lib/vscode/.nvmrc")" | sort -V | tail -n 1)
+[ "$newest" = "$version" ] || { echo "VS Code ma już Node v$newest; usuń wyjątek opisany w scripts/node.txt" >&2; exit 1; }
 
-if [ -x "$target/bin/node" ] && [ "$("$target/bin/node" --version)" = "v$version" ]; then
+if [ $# -gt 0 ]; then
+	platform=$1
+	target="$root/.tools/node-$platform"
+	contents="node-v$version-$platform/bin/node node-v$version-$platform/LICENSE"
+else
+	case "$(uname -s)-$(uname -m)" in
+		Darwin-arm64) platform=darwin-arm64 ;;
+		Linux-x86_64) platform=linux-x64 ;;
+		Linux-aarch64) platform=linux-arm64 ;;
+		*) echo "Niewspierana platforma: $(uname -s) $(uname -m)" >&2; exit 1 ;;
+	esac
+	target="$root/.tools/node"
+	contents=
+fi
+
+# Wersję podaje plik, bo programu dla innej platformy nie da się o nią zapytać.
+if [ "$(cat "$target/.version" 2>/dev/null)" = "$version" ]; then
 	echo "Node v$version jest już w $target"
 	exit 0
 fi
 
 archive="node-v$version-$platform.tar.gz"
-expected=$(awk -v name="$archive" '$2 == name { print $1 }' "$root/lib/vscode/build/checksums/nodejs.txt")
+expected=$(awk -v name="$archive" '$2 == name { print $1 }' "$checksums")
 [ -n "$expected" ] || { echo "Brak sumy kontrolnej dla $archive" >&2; exit 1; }
 
 work=$(mktemp -d)
@@ -35,7 +51,9 @@ fi
 [ "$actual" = "$expected" ] || { echo "Zła suma kontrolna $archive" >&2; exit 1; }
 
 mkdir -p "$work/node"
-tar -xzf "$work/$archive" -C "$work/node" --strip-components=1
+# shellcheck disable=SC2086 # `contents` to lista plików albo nic, czyli całe archiwum
+tar -xzf "$work/$archive" -C "$work/node" --strip-components=1 $contents
+echo "$version" > "$work/node/.version"
 mkdir -p "$root/.tools"
 rm -rf "$target"
 mv "$work/node" "$target"

@@ -51,6 +51,7 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 			async (app, repository) => {
 				await app.press(KEY.ctrl('p') + 'a.txt', /a\.txt +(file|recently)/);
 				await app.press(KEY.enter, /1 {2}raz/);
+				await app.until(statusShows(app, '⎇ main'), 'gałąź');
 				await app.press(MOUSE.click(app.find('⎇ main')), 'Create new branch...');
 				await app.until(/^.*inna +.*Zmiana na innej/);
 				assert.match(text(app), /│ \+ Create new branch from\.\.\. .*\n.*branches/);

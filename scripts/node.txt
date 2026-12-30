@@ -1,0 +1,8 @@
+# Wersja Node programu i paczek, z sumami kontrolnymi. Podpis sum: https://nodejs.org/dist/v24.24.0/SHASUMS256.txt.asc
+#
+# Wyjątek od zasady, że Node ma wersję z przypiętego VS Code (`lib/vscode/.nvmrc`): 24.22.3 z VS Code 1.151.1 ma poważne
+# podatności CVE-2026-143941, CVE-2026-143942, CVE-2026-143943 i CVE-2026-143948, naprawione w 24.24.0.
+# Gdy VS Code będzie mieć co najmniej tę wersję, usuń plik i wróć do `.nvmrc` oraz `lib/vscode/build/checksums/nodejs.txt`.
+a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14  node-v24.24.0-darwin-arm64.tar.gz
+b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8  node-v24.24.0-linux-arm64.tar.gz
+dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937  node-v24.24.0-linux-x64.tar.gz

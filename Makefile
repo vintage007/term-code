@@ -1,10 +1,12 @@
-# Node z .tools ma wersję przypiętą przez VS Code; wersja systemowa nie jest używana.
+# Node z .tools ma wersję z scripts/node.txt; wersja systemowa nie jest używana.
 export PATH := $(CURDIR)/.tools/node/bin:$(CURDIR)/node_modules/.bin:$(PATH)
 ARGS ?= .
+VERSION := $(shell sed -n 's/^[[:space:]]"version": "\(.*\)",$$/\1/p' package.json)
+IMAGE := term-code:$(VERSION)
 PROTO := prototypes/tui
 V ?= own
 
-.PHONY: setup build run check format-check lint types test audit format prototypes prototype prototypes-bench
+.PHONY: setup build run check format-check lint types test audit format package test-package image test-image audit-image version prototypes prototype prototypes-bench
 
 setup: ## Pobiera submoduł VS Code, Node i zależności
 	git submodule update --init --depth 1
@@ -30,13 +32,31 @@ types:
 	node scripts/typecheck.mjs
 
 test: build ## Testy jednostkowe, serwera i całego programu w emulowanym terminalu
-	node --test --test-force-exit --import ./scripts/flush-test-output.mjs 'out/test/**/*.test.mjs'
+	node --test --test-force-exit --import ./scripts/flush-test-output.mjs 'out/test/{unit,server,e2e}/**/*.test.mjs'
 
 audit: ## Znane podatności w zależnościach
 	npm audit
 
+package: build ## Składa samodzielne paczki dla wszystkich platform do dist/
+	node scripts/package.mjs
+
+test-package: ## Sprawdza paczki z dist/ w czystych systemach; wymaga Dockera
+	./scripts/test-package.sh
+
+image: ## Buduje obraz Docker z paczek z dist/; dla obu architektur: PLATFORMS=linux/amd64,linux/arm64
+	docker buildx build --load $(if $(PLATFORMS),--platform $(PLATFORMS)) --tag $(IMAGE) .
+
+test-image: ## Sprawdza obraz: działanie, pliki użytkownika, zatrzymanie
+	./scripts/test-image.sh $(IMAGE)
+
+audit-image: ## Znane podatności w obrazie, dla których jest poprawka
+	./scripts/audit-image.sh $(IMAGE)
+
 format:
 	prettier --write --log-level warn 'src/**/*.ts' 'test/**/*.ts' '*.mjs' 'scripts/*.mjs'
+
+version: ## Wypisuje wersję programu
+	@echo $(VERSION)
 
 prototypes: ## Buduje prototypy TUI
 	cd $(PROTO) && npm ci --silent --no-audit --no-fund && node build.mjs
