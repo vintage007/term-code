@@ -178,7 +178,8 @@ describe('edycja', { concurrency: 4 }, () => {
 				assert.ok(!app.output.includes('\x1b]52'), 'sekwencja z pliku');
 				assert.ok(!app.output.includes('Time limit'), 'komunikat VS Code');
 			},
-			{ target: 'a.md' },
+			// Zawinięty pierwszy wiersz zająłby cały ekran.
+			{ target: 'a.md', settings: { '[markdown]': { 'editor.wordWrap': 'off' } } },
 		));
 
 	it('zachowuje BOM i końce linii CRLF', () =>

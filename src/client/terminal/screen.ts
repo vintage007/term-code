@@ -1,4 +1,4 @@
-import { colorCode, type ColorMode } from './color.js';
+import { colorCode, readableOn, type ColorMode } from './color.js';
 import type { MouseHit, MouseTarget, Point } from './mouse.js';
 import { cellWidth, graphemes, truncate } from './text.js';
 
@@ -88,15 +88,17 @@ export class Screen {
 				(span.underline ? UNDERLINE : 0) |
 				(span.strikethrough ? STRIKETHROUGH : 0) |
 				(this.mode === 'none' && span.selected ? REVERSE : 0);
+			// Motyw dobiera kolory tekstu do zwykłego tła, a na zaznaczeniu mogłyby się z nim zlać.
+			const fg = span.selected ? readableOn(span.bg, span.fg) : span.fg;
 			for (const { text, width } of graphemes(span.text)) {
 				if (width === 0 || x + width > this.columns) {
 					continue;
 				}
 				this.breakWideCell(line, x);
 				// Kolor tekstu spacji jest niewidoczny; pominięcie go zmniejsza liczbę różnic.
-				line[x++] = { text, fg: text === ' ' ? '' : span.fg, bg: span.bg, attributes, target };
+				line[x++] = { text, fg: text === ' ' ? '' : fg, bg: span.bg, attributes, target };
 				if (width === 2) {
-					line[x++] = { text: CONTINUATION, fg: span.fg, bg: span.bg, attributes, target };
+					line[x++] = { text: CONTINUATION, fg, bg: span.bg, attributes, target };
 				}
 			}
 		}

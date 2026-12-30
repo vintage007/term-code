@@ -145,7 +145,13 @@ describe('skróty klawiszowe', { concurrency: 4 }, () => {
 			fs.writeFileSync(keybindingsFile(fixture), '[{"key": "ctrl+r", "command": "nie.ma"}]');
 			await app.until('nie.ma', 'karta pokazuje zmianę z zewnątrz');
 			await app.press(KEY.escape, hasNot(app, 'Problem in'));
-			await app.press(KEY.ctrl('r'), "command 'nie.ma' not found");
+			// Skróty wczytują się osobno niż karta, więc pierwszy klawisz może jeszcze trafić w poprzednie.
+			const pressing = setInterval(() => app.send(KEY.ctrl('r')), 200);
+			try {
+				await app.until("command 'nie.ma' not found");
+			} finally {
+				clearInterval(pressing);
+			}
 		}));
 
 	it('zmiana z listy jest widoczna w otwartym pliku JSON, a niezapisany plik ją blokuje', () =>

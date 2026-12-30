@@ -43,6 +43,15 @@ export const MAX_TEXT_PATTERN_LENGTH = 30_000;
 /** Tyle wzorców włączających lub wykluczających może mieć jedno zapytanie. */
 export const MAX_SEARCH_GLOBS = 1_000;
 
+/** Tyle wzorców może mieć jedno ustawienie w jednym pliku. Cztery takie zbiory mieszczą się w jednym zapytaniu. */
+export const MAX_SETTING_GLOBS = 200;
+
+/** Więcej gwiazdek w jednej części wzorca z ustawień projektu mogłoby zatrzymać program na długo. */
+export const MAX_SETTING_GLOB_WILDCARDS = 3;
+
+/** Większego pliku ustawień lub skrótów nie czytamy; plik projektu mógł przygotować ktoś obcy. */
+export const MAX_SETTINGS_FILE_BYTES = 1024 * 1024;
+
 /** Dłuższy podgląd wiersza tylko zajmowałby pamięć. Tyle samo wysyła VS Code, gdy zamiana używa grup wyrażenia. */
 export const MAX_PREVIEW_CHARS = 10_000;
 
@@ -53,9 +62,6 @@ export const MAX_TERMINALS = 20;
 export const MAX_TERMINAL_INPUT_LENGTH = 64 * 1024;
 
 export const MAX_TERMINAL_SIDE = 1_000;
-
-/** Tyle przewiniętych wierszy pamięta terminal, jak w VS Code. */
-export const TERMINAL_SCROLLBACK_ROWS = 1_000;
 
 /** Tyle zmienionych plików obejmuje lista Gita, jak domyślne `git.statusLimit` w VS Code. */
 export const MAX_GIT_CHANGES = 10_000;

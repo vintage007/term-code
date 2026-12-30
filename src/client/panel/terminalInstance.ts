@@ -1,6 +1,6 @@
 import unicode11 from '@xterm/addon-unicode11';
 import headless from '@xterm/headless';
-import { MAX_TERMINAL_INPUT_LENGTH, TERMINAL_SCROLLBACK_ROWS } from '../../shared/limits.js';
+import { MAX_TERMINAL_INPUT_LENGTH } from '../../shared/limits.js';
 import type { TerminalEvent } from '../../shared/protocol.js';
 import { Disposable, Emitter } from '../../upstream/editor.js';
 import type { ServerConnection } from '../connection.js';
@@ -35,12 +35,14 @@ export class TerminalInstance extends Disposable {
 		cwd: string | undefined,
 		private columns: number,
 		private rows: number,
+		/** Tyle przewiniętych wierszy zostaje w pamięci. */
+		scrollback: number,
 	) {
 		super();
 		this.emulator = new headless.Terminal({
 			cols: columns,
 			rows,
-			scrollback: TERMINAL_SCROLLBACK_ROWS,
+			scrollback,
 			allowProposedApi: true,
 		});
 		this.emulator.loadAddon(new unicode11.Unicode11Addon());

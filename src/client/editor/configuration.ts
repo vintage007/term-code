@@ -53,6 +53,13 @@ const TERMINAL_OPTIONS: IEditorOptions = {
 	padding: { top: 0, bottom: 0 },
 };
 
+/** Ustawienia `editor.*` dla edytora w terminalu. `own` to opcje, o których decyduje widok, a nie użytkownik. */
+export const optionsForTerminal = (settings: IEditorOptions, own: IEditorOptions = {}): IEditorOptions => ({
+	...settings,
+	...TERMINAL_OPTIONS,
+	...own,
+});
+
 class Options implements IComputedEditorOptions {
 	readonly values: unknown[] = [];
 	get<T extends EditorOption>(id: T): FindComputedEditorOptionValueById<T> {

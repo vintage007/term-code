@@ -128,8 +128,14 @@ interface AppOptions {
 	readonly knowsKittyKeys?: boolean;
 }
 
-/** Skróty użytkownika tego programu. */
+/** Skróty i ustawienia użytkownika tego programu. */
 export const keybindingsFile = ({ data }: Fixture): string => path.join(data, 'User/keybindings.json');
+export const settingsFile = ({ data }: Fixture): string => path.join(data, 'User/settings.json');
+
+function writeUserFile(file: string, content: string): void {
+	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+	fs.writeFileSync(file, content);
+}
 
 export class App {
 	/** Surowe dane wysłane do terminala. */
@@ -271,13 +277,16 @@ export const copied = (app: App): string[] =>
 export async function withApp(
 	files: Record<string, string | Buffer>,
 	run: (app: App, fixture: Fixture) => Promise<void>,
-	options: AppOptions & { target?: string; keybindings?: string; prepare?: (fixture: Fixture) => void } = {},
+	options: AppOptions & { target?: string; keybindings?: string; settings?: object | string; prepare?: (fixture: Fixture) => void } = {},
 ): Promise<void> {
 	const fixture = createFixture(files);
 	options.prepare?.(fixture);
 	if (options.keybindings !== undefined) {
-		fs.mkdirSync(path.dirname(keybindingsFile(fixture)), { recursive: true, mode: 0o700 });
-		fs.writeFileSync(keybindingsFile(fixture), options.keybindings);
+		writeUserFile(keybindingsFile(fixture), options.keybindings);
+	}
+	const { settings } = options;
+	if (settings !== undefined) {
+		writeUserFile(settingsFile(fixture), typeof settings === 'string' ? settings : JSON.stringify(settings));
 	}
 	const app = new App(fixture, options.target ?? '.', options);
 	try {

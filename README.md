@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe, mysz oraz Git: lista zmian, porównanie obok siebie, commit (także z poprawieniem ostatniego i od razu z wysłaniem), historia z odwracaniem i kopiowaniem commitów, gałęzie, `pull` i `push`.
+Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, ustawienia użytkownika i projektu z motywami kolorów i automatycznym zapisem, własne skróty klawiszowe, mysz oraz Git: lista zmian, porównanie obok siebie, commit (także z poprawieniem ostatniego i od razu z wysłaniem), historia z odwracaniem i kopiowaniem commitów, gałęzie, `pull` i `push`.
 
 ## Uruchomienie
 
@@ -46,6 +46,8 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
 | `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | przesuń kartę w lewo, w prawo |
 | `Ctrl+K Ctrl+S` | skróty klawiszowe: zmień, dodaj kolejny do tego samego polecenia, przywróć domyślny |
+| `Ctrl+K Ctrl+T` | motyw kolorów |
+| `F1` i „Open User Settings” | [ustawienia](docs/settings.md): wcięcia, automatyczny zapis, ukryte pliki i inne |
 | `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
 | `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny; ukryty otworzy też najechanie na ikonę po lewej |
@@ -90,7 +92,8 @@ Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z 
 - Kopiowanie niczego nie zastępuje, a kopia pojawia się dopiero w całości i bez bitów `setuid` i `setgid`. Przeniesienie nie zastępuje niczego bez pytania. Na inny dysk trafia najpierw pełna kopia, a dopiero potem znika źródło, także bez śladu w `/tmp`.
 - Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
 - Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
-- Własne skróty (`User/keybindings.json`), dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Program nie czyta ustawień zainstalowanego VS Code. Inny katalog ustawia `TERM_CODE_DATA_DIR`.
+- Ustawienia projektu (`.vscode/settings.json`) mogą pochodzić od kogoś obcego, więc nie wyłączą pytań o zgodę, a wzorce plików mają w nich limit. Szczegóły: [docs/settings.md](docs/settings.md#ustawienia-projektu).
+- Własne ustawienia i skróty (`User/settings.json`, `User/keybindings.json`), dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Program nie czyta ustawień zainstalowanego VS Code. Inny katalog ustawia `TERM_CODE_DATA_DIR`.
 
 ## Rozwój
 

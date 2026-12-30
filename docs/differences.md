@@ -56,7 +56,6 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Menu „Edit”: „Emmet: Expand Abbreviation” | brak | Emmet to rozszerzenie wbudowane w VS Code, a program jeszcze nie uruchamia rozszerzeń |
 | Menu „Selection”: klawisz do dodawania kursora | na każdym systemie `Alt` albo `Ctrl` | na Macu VS Code proponuje `Cmd`, którego terminal nie przekazuje |
 | Menu „Selection”: „Select All” w terminalu | zaznacza treść terminala | dotyczy miejsca z fokusem, tak jak „Copy” i „Paste” z menu „Edit” |
-| Menu „Selection”: klawisz do dodawania kursora i „Column Selection Mode” | pamiętane do końca programu | zapisze je dopiero obsługa `settings.json` |
 | Menu pod prawym przyciskiem | tylko pozycje, które program już obsługuje; paski aktywności, tytułu i stanu nie mają menu | w VS Code wybiera się tam głównie, co ma być widać, a tego jeszcze nie ma |
 | „Copy Relative Path” na głównym katalogu | niedostępne | VS Code kopiuje wtedy pusty tekst |
 | „Open in Integrated Terminal” | także w palecie | każde polecenie ma działać bez myszy; VS Code ma je tylko w menu |
@@ -64,7 +63,7 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Mysz: wskazywanie bez klikania | otwiera tylko schowany pasek boczny, po zatrzymaniu na ikonie; poza tym nic nie podświetla i nie pokazuje dymków | życzenie autora; każdy ruch myszy obciążałby łącze SSH, więc program prosi o nie terminal tylko przy schowanym pasku |
 | Mysz: przeciąganie | zaznacza tekst oraz przenosi pliki w eksploratorze i karty na pasku; nie przenosi tekstu, nie otwiera plików upuszczonych na edytor i nie zmienia rozmiaru paneli | jeszcze niezrobione |
 | Przeciąganie pliku | dokąd trafi, mówi też pasek stanu | terminal nie pokaże nazwy przy wskaźniku, a przy małej liczbie kolorów podświetlenie słabo widać |
-| Pytanie po upuszczeniu pliku | zawsze, bez „Do not ask me again” | nie ma jeszcze ustawień, w których program zapamiętałby odpowiedź |
+| Pytanie po upuszczeniu pliku | „Move, Don't Ask Again” jako osobny przycisk | w oknie terminala nie ma pola wyboru, które VS Code pokazuje obok przycisków |
 | Przeciąganie karty | karta zajmuje miejsce tej, na którą ją upuszczono | VS Code patrzy, na którą połowę karty; w terminalu karta ma tylko kilka znaków |
 | Kopiowanie i przenoszenie plików | jedna pozycja naraz, bez cofania; wklejony plik się nie otwiera | zaznaczania wielu pozycji i cofania jeszcze nie ma; bez kart podglądu każdy wklejony plik zostawiałby otwartą kartę |
 | Wklejenie wyciętego pliku, gdy nazwa jest zajęta | pyta, czy zastąpić albo połączyć katalogi, tak samo jak po przeciągnięciu | VS Code pokazuje wtedy tylko błąd |
@@ -74,7 +73,7 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Przenoszenie na inny dysk | kopiuje dowiązania jako dowiązania, a źródło usuwa w miejscu | VS Code kopiuje to, na co wskazują, gubi zerwane, a źródło przenosi do wspólnego `/tmp` |
 | Mysz: kliknięcie pliku w eksploratorze | otwiera go na stałej karcie | nie ma jeszcze kart podglądu, które VS Code zastępuje następnym plikiem |
 | Mysz: kliknięcie znaku w edytorze | kursor staje przed tym znakiem | terminal podaje komórkę, a nie jej połowę |
-| „Open Recent”, praca z kilkoma katalogami naraz i „Auto Save” w menu | brak | jeszcze niezrobione |
+| „Open Recent” i praca z kilkoma katalogami naraz | brak | jeszcze niezrobione |
 | Okna „Open” i „Save As” | ścieżka w polu, a pod nią lista | to okno VS Code do pracy zdalnej; systemowe wymaga środowiska graficznego |
 | Katalog, od którego zaczyna okno „Open” | nadrzędny wobec otwartego | tam zwykle leżą inne repozytoria; VS Code zaczyna od ostatniego pliku, ale pliki z projektu szybciej otwiera `Ctrl+P` |
 | Usuwanie plików | na stałe, bez kosza i cofania, zawsze po pytaniu | serwer nie ma kosza; tak samo robi VS Code przy pracy zdalnej |
@@ -101,14 +100,13 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Git: lista przy przycisku „Commit” | „Commit & Push”, „Commit (Amend)”, „Create New Branch & Commit”, „Commit & Force Push” i „Amend & Force Push”; bez „Commit & Sync” | zestaw wybrał autor; trzech z tych pozycji VS Code nie ma |
 | Git: lista przy „Sync Changes” i „Publish Branch” | taka sama jak przy „Commit” | zaraz po commicie najłatwiej zauważyć, że trzeba go poprawić |
 | Git: „Commit (Amend)” bez wybranych zmian | program pyta, czy dołączyć wszystkie; gdy nie ma żadnych, prosi o nowy opis | VS Code bez pytania pomija niewybrane zmiany, więc commit zostałby taki sam |
-| Git: wymuszone wysłanie | zawsze za zgodą, z nazwą zastępowanej gałęzi; bez „Don't Ask Again” | VS Code domyślnie je blokuje, a włącza się je w ustawieniach, których tu jeszcze nie ma |
+| Git: wymuszone wysłanie | zawsze za zgodą, z nazwą zastępowanej gałęzi; bez „Don't Ask Again” | VS Code domyślnie je blokuje, a włącza się je w ustawieniach, których program nie obsługuje |
 | Git: gałąź na pasku stanu | bez `*` i `+`, które oznaczają zmiany w plikach | wymagałoby to sprawdzania całego repozytorium co kilka sekund, także gdy listy zmian nie widać |
 | Git: lista gałęzi | ostatni commit w tym samym wierszu, a dokładnie wpisana nazwa jest od razu wybrana | wiersz listy ma jedną linię; w VS Code pierwsza bywa gałąź o podobnej nazwie |
 | Git: przełączenie, które nadpisałoby zmiany | pyta także o pliki, których Git nie śledzi; `Force Checkout` odrzuca tylko to, co przeszkadza | VS Code pokazuje wtedy błąd Gita, a `Force Checkout` odrzuca wszystkie zmiany w repozytorium |
 | Git: chowanie zmian przy przełączaniu | bez pytania o opis; gdy przełączyć się nie da, zmiany od razu wracają | mniej kroków; w VS Code zostałyby schowane |
 | Git: commity po obu stronach | program pyta, czy scalić, czy zrobić rebase | VS Code pokazuje błąd Gita, który każe zmienić ustawienia |
 | Git: tagi przy `pull` | tylko te, które dotyczą pobranych commitów, jak w samym Gicie | VS Code pobiera wszystkie i przerywa, gdy któryś przesunięto na serwerze |
-| Git: „OK, Don't Show Again” przed synchronizacją | działa do końca programu | nie ma jeszcze `settings.json` |
 | Git: menu „…” w widoku | brak; polecenia są w palecie (`F1`) | jeszcze niezrobione |
 | Git: odświeżanie listy | co kilka sekund, i tylko gdy ją lub porównanie widać; w dużym repozytorium rzadziej | VS Code śledzi wszystkie katalogi, co na serwerze zajmuje dużo zasobów systemu |
 | Git: zgoda na połączenie z nowym serwerem SSH | na początku zaznaczone jest „no”, a pytanie zawiera cały tekst z SSH | pytanie pojawia się w trakcie pracy, więc przypadkowy `Enter` nie może oznaczać zgody |
@@ -144,4 +142,11 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Skrót z samego modyfikatora, np. `shift shift` | niedostępny | terminal nie przekazuje naciśnięcia samego `Shift` |
 | Historia poleceń i opcje szukania | pamiętane do końca programu | jeszcze niezrobione |
 | Kodowanie plików | tylko UTF-8; innych plików nie otwiera | zapis zmieniłby ich treść |
-| Ustawienia użytkownika (`settings.json`) | jeszcze nieobsługiwane; własne skróty już działają | kolejny etap |
+| Ustawienia | tylko plik `settings.json`, bez ekranu z listą ustawień i bez podpowiadania nazw; `Ctrl+,` otwiera plik | jeszcze niezrobione; listę ma [Ustawienia](settings.md) |
+| Ustawienia: błędy | powiadomienie z nazwą ustawienia i dozwolonymi wartościami; błędna wartość nie działa | nie ma jeszcze podkreślania błędów w JSON; VS Code część błędnych wartości po cichu poprawia |
+| Ustawienia projektu | `git.confirmSync` i `explorer.confirmDragAndDrop` działają tylko z pliku użytkownika, a wzorce plików mają najwyżej 3 gwiazdki w jednej części ścieżki | bezpieczeństwo: cudze repozytorium nie może wyłączyć pytań o zgodę ani zatrzymać programu |
+| Automatyczny zapis po konflikcie lub błędzie | czeka, aż zapiszesz plik sam | okno z pytaniem przerwałoby pisanie |
+| Motywy | 10 wbudowanych; bez motywów z rozszerzeń, ikon plików i dopasowania do systemu | rozszerzenia to kolejny etap |
+| Motywy o wysokim kontraście | zaznaczenie ma tło w kolorze ramki | VS Code rysuje ramkę, na którą w komórce terminala nie ma miejsca |
+| Zaznaczony tekst w motywie, w którym byłby nieczytelny | biały albo czarny | w terminalu wiersz ma więcej kolorów niż w VS Code, a motyw nie dobiera ich do zaznaczenia |
+| Terminal: `terminal.integrated.scrollback` | najwyżej 50000 wierszy | każdy terminal trzyma je w pamięci, a VS Code nie ma limitu |

@@ -23,7 +23,7 @@ describe('paleta poleceń', { concurrency: 4 }, () => {
 	it('filtruje polecenia, pokazuje skróty i wykonuje wybrane', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.f1, 'File: Save All');
-			await app.press('file: save', () => list(app).length === 3, 'trzy polecenia zapisu');
+			await app.press('file: save', () => list(app).length === 4, 'trzy polecenia zapisu i przełącznik automatycznego');
 			assert.match(list(app)[0]!, /^File: Save +Ctrl\+S$/);
 			await app.press(KEY.escape, closed(app), 'Escape zamyka');
 			await app.press(KEY.ctrl('p') + 'panel.ts' + KEY.enter, 'Ln 1, Col 1');

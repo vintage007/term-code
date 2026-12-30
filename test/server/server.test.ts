@@ -333,10 +333,22 @@ describe('serwer', () => {
 	describe('wyszukiwanie plików', () => {
 		const folder = (): string => file('szukane');
 		let nextList = 1;
-		const find = async (pattern: string, cacheKey = `test-${nextList++}`): Promise<string[]> => {
+		const SCOPE = {
+			excludes: { '**/.git': true, '**/node_modules': true },
+			useIgnoreFiles: true,
+			useGlobalIgnoreFiles: false,
+			useParentIgnoreFiles: false,
+			followSymlinks: true,
+		};
+		const find = async (
+			pattern: string,
+			cacheKey = `test-${nextList++}`,
+			scope: Partial<Omit<FileSearchQuery, 'pattern' | 'cacheKey'>> = {},
+		): Promise<string[]> => {
+			const query = { folder: folder(), ...SCOPE, ...scope, cacheKey };
 			// Pierwsze zapytanie tylko wczytuje listę, tak jak szybkie otwieranie.
-			await connection.search('files', { folder: folder(), pattern: '', cacheKey });
-			return (await connection.search('files', { folder: folder(), pattern, cacheKey })).paths;
+			await connection.search('files', { ...query, pattern: '' });
+			return (await connection.search('files', { ...query, pattern })).paths;
 		};
 
 		before(() => {
@@ -365,6 +377,43 @@ describe('serwer', () => {
 
 		it('przekazuje nazwę ze znakami sterującymi bez zmian', async () => assert.deepEqual(await find('zły'), ['src/zły\x1b[2J.ts']));
 
+		it('wykluczenia pochodzą z zapytania: warunek z sąsiednim plikiem, wyjątek i pliki ignorowane', async () => {
+			const lista = 'src/panele/lista.ts',
+				panel = 'src/panel.ts',
+				ignored = 'wynik/panel.ts',
+				library = 'node_modules/panel/index.js';
+			fs.writeFileSync(path.join(folder(), 'src/panel.js'), '');
+			try {
+				const compiled = { ...SCOPE.excludes, '**/*.js': { when: '$(basename).ts' } };
+				assert.deepEqual(await find('panel', undefined, { excludes: compiled }), [panel, lista]);
+				assert.deepEqual(
+					(await find('panel', undefined, { useIgnoreFiles: false })).sort(),
+					['src/panel.js', panel, lista, ignored].sort(),
+				);
+				const excepted = { '**/.git': true, '**/*.ts': true, '!src/panele': true, '**/panel.js': true, '**/node_modules': true };
+				assert.deepEqual(await find('panel', undefined, { excludes: excepted }), [lista]);
+				assert.ok((await find('panel', undefined, { excludes: { '**/node_modules': false } })).includes(library));
+			} finally {
+				fs.rmSync(path.join(folder(), 'src/panel.js'));
+			}
+		});
+
+		it('zakres obejmuje pliki ignorowane w katalogu nadrzędnym i dowiązania', async () => {
+			const parent = file('zakres'),
+				inner = path.join(parent, 'projekt');
+			fs.mkdirSync(path.join(inner, '.git'), { recursive: true });
+			fs.mkdirSync(path.join(parent, 'obok'));
+			fs.writeFileSync(path.join(parent, '.ignore'), 'panel-a.ts\n');
+			fs.writeFileSync(path.join(inner, 'panel-a.ts'), '');
+			fs.writeFileSync(path.join(parent, 'obok/panel-b.ts'), '');
+			fs.symlinkSync('../obok', path.join(inner, 'skrot'));
+			const linked = 'skrot/panel-b.ts',
+				search = async (scope: object): Promise<string[]> => (await find('panel', undefined, { folder: inner, ...scope })).sort();
+			assert.deepEqual(await search({}), ['panel-a.ts', linked]);
+			assert.deepEqual(await search({ useParentIgnoreFiles: true }), [linked]);
+			assert.deepEqual(await search({ followSymlinks: false }), ['panel-a.ts']);
+		});
+
 		it('korzysta z wczytanej listy, dopóki klient jej nie zwolni', async () => {
 			assert.deepEqual(await find('nowszy', 'lista'), []);
 			fs.writeFileSync(path.join(folder(), 'nowszy.txt'), '');
@@ -386,7 +435,11 @@ describe('serwer', () => {
 		for (const [name, query] of [
 			['względny katalog', { folder: 'src', pattern: '', cacheKey: 'a' }],
 			['za długi wzorzec', { folder: '/', pattern: 'x'.repeat(5000), cacheKey: 'a' }],
-			['niepoprawny klucz', { folder: '/', pattern: '', cacheKey: '../a' }],
+			['niepoprawny klucz', { folder: '/', pattern: '', ...SCOPE, cacheKey: '../a' }],
+			['brak zakresu', { folder: '/', pattern: '', cacheKey: 'a', excludes: {} }],
+			['wykluczenia jako lista', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: ['a'] }],
+			['wykluczenie z warunkiem innego typu', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: { a: { when: 1 } } }],
+			['wykluczenie bez wartości', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: { a: null } }],
 			['brak pól', {}],
 			['brak danych', undefined],
 		] as const) {
@@ -402,10 +455,13 @@ describe('serwer', () => {
 			isCaseSensitive: false,
 			isWordMatch: false,
 			isMultiline: false,
-			folders: [{ path: folder(), excludes: ['**/node_modules'] }],
-			excludes: [],
+			folders: [{ path: folder(), excludes: { '**/node_modules': true } }],
+			excludes: {},
 			ignoreGlobCase: false,
 			useIgnoreFiles: true,
+			useGlobalIgnoreFiles: false,
+			useParentIgnoreFiles: false,
+			followSymlinks: true,
 			charsPerLine: 1000,
 			...changes,
 		});
@@ -466,20 +522,21 @@ describe('serwer', () => {
 			['tekst podobny do argumentu', { pattern: '--files' }, []],
 			['znaki wyrażenia w zwykłym tekście', { pattern: 'k.t' }, []],
 			['pliki włączone', { includes: ['**/*.ts', '**/*.ts/**'] }, [...B, CONTROL]],
-			['pliki wykluczone', { excludes: ['**/*.ts'] }, A],
+			['pliki wykluczone', { excludes: { '**/*.ts': true } }, A],
+			['wyjątek od wykluczonych', { excludes: { '**/*.ts': true, '!src/zły*': true } }, [...A, CONTROL]],
 			['pliki ignorowane', { useIgnoreFiles: false }, [...A, ...B, CONTROL, 'wynik/c.txt:0:0']],
 		] as const) {
 			it(`znajduje: ${name}`, async () => assert.deepEqual(await find(changes), [...expected].sort()));
 		}
 
 		it('przeszukuje tylko podany katalog i jego wzorce', async () => {
-			assert.deepEqual(await find({ folders: [{ path: folder(), includes: ['src', 'src/**'], excludes: ['src/zły*'] }] }), B);
+			assert.deepEqual(await find({ folders: [{ path: folder(), includes: ['src', 'src/**'], excludes: { 'src/zły*': true } }] }), B);
 		});
 
 		it('skraca podgląd długiego wiersza i wskazuje w nim trafienie', async () => {
 			fs.mkdirSync(file('dlugi'));
 			fs.writeFileSync(file('dlugi/a.txt'), `${'x'.repeat(5000)}kot${'y'.repeat(5000)}`);
-			const [event] = await run(query({ folders: [{ path: file('dlugi'), excludes: [] }], charsPerLine: 100 }));
+			const [event] = await run(query({ folders: [{ path: file('dlugi'), excludes: {} }], charsPerLine: 100 }));
 			assert.ok(event?.type === 'files');
 			const { previewText, rangeLocations } = event.files[0]!.results[0]!;
 			assert.ok(previewText.length < 300);
@@ -489,7 +546,7 @@ describe('serwer', () => {
 		it('kończy na limicie trafień i mówi o tym', async () => {
 			fs.mkdirSync(file('duzo'));
 			fs.writeFileSync(file('duzo/a.txt'), 'kot\n'.repeat(MAX_TEXT_MATCHES + 1));
-			const events = await run(query({ folders: [{ path: file('duzo'), excludes: [] }] }));
+			const events = await run(query({ folders: [{ path: file('duzo'), excludes: {} }] }));
 			assert.deepEqual(events.at(-1), { type: 'done', limitHit: true, timedOut: false, warnings: [] });
 			const count = events.flatMap(event => (event.type === 'files' ? event.files : [])).flatMap(({ results }) => results).length;
 			assert.equal(count, MAX_TEXT_MATCHES);
@@ -503,12 +560,13 @@ describe('serwer', () => {
 		});
 
 		for (const [name, changes] of [
-			['względny katalog', { folders: [{ path: 'src', excludes: [] }] }],
+			['względny katalog', { folders: [{ path: 'src', excludes: {} }] }],
 			['katalog bez wykluczeń', { folders: [{ path: '/' }] }],
 			['pusty tekst', { pattern: '' }],
 			['za długi tekst', { pattern: 'x'.repeat(40_000) }],
 			['wzorzec innego typu', { includes: [1] }],
-			['za dużo wzorców', { excludes: Array<string>(2000).fill('a') }],
+			['za dużo wzorców', { excludes: Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`a${i}`, true])) }],
+			['zakres innego typu', { followSymlinks: 'tak' }],
 			['opcja innego typu', { isRegExp: 'tak' }],
 			['za długi podgląd', { charsPerLine: 1e9 }],
 			['ujemny podgląd', { charsPerLine: -1 }],
@@ -534,7 +592,7 @@ describe('serwer', () => {
 			createSlowFolder(file('wolne'));
 			const listener = connection.onSearchEvent(
 				'text',
-				query({ pattern, folders: [{ path: file('wolne'), excludes: [] }] }),
+				query({ pattern, folders: [{ path: file('wolne'), excludes: {} }] }),
 			)(() => undefined);
 			await until(isSearching);
 			listener.dispose();

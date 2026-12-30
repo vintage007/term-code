@@ -15,7 +15,8 @@ import { firstLine, TextDocument } from '../editor/document.js';
 import { carryFind } from '../editor/find.js';
 import type { Languages } from '../editor/languages.js';
 import type { RenderedView } from '../editor/renderer.js';
-import { MODEL_OPTIONS, type EditorServices } from '../editor/services.js';
+import { optionsForTerminal } from '../editor/configuration.js';
+import type { EditorServices } from '../editor/services.js';
 import type { Row, Span } from '../terminal/screen.js';
 import { breadcrumbs } from '../workbench/views.js';
 import { decorate, findDifferences, findGaps, type Difference, type Gap } from './differences.js';
@@ -24,8 +25,11 @@ import { decorate, findDifferences, findGaps, type Difference, type Gap } from '
 const UPDATE_DELAY_MS = 200;
 const SEPARATOR = '│',
 	LABEL_ROWS = 1;
-/** Każda strona ma pół okna, więc numery wierszy zajmują mniej miejsca niż w zwykłym edytorze. */
-const NARROW_GUTTER: IEditorOptions = { lineNumbersMinChars: 3 };
+/**
+ * Każda strona ma pół okna, więc numery wierszy zajmują mniej miejsca niż w zwykłym edytorze. Wiersze się nie zawijają,
+ * bo te same muszą stać obok siebie.
+ */
+const SIDE_OPTIONS: IEditorOptions = { lineNumbersMinChars: 3, wordWrap: 'off' };
 
 type Side = 'original' | 'modified';
 
@@ -106,23 +110,26 @@ export class DiffEditor extends Disposable {
 
 	private createModel(version: ReadOnlyVersion): TextModel {
 		const language = languageOf(version, this.services);
-		return this.services.instantiation.createInstance(TextModel, version.text, language, MODEL_OPTIONS, version.uri);
+		const options = this.services.modelOptions.get(language.languageId, version.uri);
+		return this.services.instantiation.createInstance(TextModel, version.text, language, options, version.uri);
 	}
 
 	private createEditor(side: Side, model: TextModel, { readOnly } = { readOnly: true }): TerminalCodeEditor {
 		const { services } = this,
-			{ settings } = services;
+			{ settings, modelOptions } = services;
+		const options = (): IEditorOptions => optionsForTerminal(settings.editorOptions(model.getLanguageId()), { ...SIDE_OPTIONS, readOnly });
 		const editor = this._register(
 			new TerminalCodeEditor(model, services, {
-				options: { ...settings.editorOptions, ...NARROW_GUTTER, readOnly },
+				options: options(),
 				onMousePress: () => this.focusSide(side),
 			}),
 		);
 		// Zwalnianie idzie w kolejności rejestracji: edytor musi odłączyć się od modelu, zanim model zniknie.
 		if (readOnly) {
 			this._register(model);
+			this._register(modelOptions.follow(model));
 		}
-		this._register(settings.onDidChangeConfiguration(() => editor.configuration.updateOptions(settings.editorOptions)));
+		this._register(settings.onDidChangeConfiguration(() => editor.configuration.updateOptions(options())));
 		this._register(editor.onDidChange(() => this.didChange.fire()));
 		this._register(model.onDidChangeContent(() => this.compareSoon()));
 		return editor;

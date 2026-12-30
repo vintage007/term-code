@@ -30,6 +30,7 @@ const root: ExplorerItem = {
 	parent: undefined,
 	children: undefined,
 	isExpanded: true,
+	leadsToException: false,
 };
 const item = (name: string, parent: ExplorerItem, isDirectory: boolean): ExplorerItem =>
 	createItem({ uri: URI.joinPath(parent.uri, name), name, isDirectory, isSymbolicLink: false, parent });

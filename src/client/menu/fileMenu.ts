@@ -93,4 +93,14 @@ export function registerMenu(menu: MenuId, groups: Readonly<Record<string, reado
 
 export function registerFileMenu(): void {
 	registerMenu(MenuId.MenubarFileMenu, GROUPS);
+	// Jedyna pozycja, która pokazuje, czy jest włączona. W VS Code ma własną grupę, ale wtedy menu nie mieści się w 80×24.
+	MenuRegistry.appendMenuItem(MenuId.MenubarFileMenu, {
+		group: '4_save',
+		order: Number.MAX_SAFE_INTEGER,
+		command: {
+			id: 'workbench.action.toggleAutoSave',
+			title: 'A&&uto Save',
+			toggled: ContextKeyExpr.notEquals('config.files.autoSave', 'off'),
+		},
+	});
 }

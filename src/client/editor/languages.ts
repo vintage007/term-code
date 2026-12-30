@@ -23,6 +23,7 @@ import {
 	type IValidGrammarDefinition,
 } from '../../upstream/languages.js';
 import { assetPath } from '../assets.js';
+import { configurationRegistry } from '../settings/schema.js';
 import type { Theme } from '../theme.js';
 
 /** Dłuższych linii VS Code też nie koloruje (`editor.maxTokenizationLineLength`). */
@@ -54,6 +55,13 @@ interface GrammarData {
 	unbalancedBracketScopes?: string[];
 }
 
+interface LanguagesData {
+	readonly languages: LanguageData[];
+	readonly grammars: GrammarData[];
+	/** Ustawienia domyślne dla języków, np. `"[yaml]": { "editor.tabSize": 2 }`. */
+	readonly defaults: Record<string, Record<string, unknown>>;
+}
+
 /** Języki z wbudowanych rozszerzeń VS Code. Gramatykę i ustawienia wczytujemy dopiero, gdy ktoś otworzy plik w danym języku. */
 export class Languages extends Disposable {
 	private readonly configurationLoads = new Map<string, Promise<void>>();
@@ -61,7 +69,7 @@ export class Languages extends Disposable {
 	private grammars: Promise<TMGrammarFactory> | undefined;
 
 	private constructor(
-		private readonly data: { readonly languages: LanguageData[]; readonly grammars: GrammarData[] },
+		private readonly data: LanguagesData,
 		private readonly languageService: LanguageService,
 		private readonly configurations: ILanguageConfigurationService,
 		private readonly theme: Theme,
@@ -70,6 +78,10 @@ export class Languages extends Disposable {
 		super();
 		this._register(languageService.onDidRequestBasicLanguageFeatures(id => void this.prepare(id)));
 		this._register(languageService.onDidRequestRichLanguageFeatures(id => this.colorize(id)));
+		this._register(
+			// Bez wczytanych gramatyk nie ma czego kolorować, a przy wczytywaniu trafi do nich bieżący motyw.
+			theme.onDidChange(() => void this.grammars?.then(factory => this.applyTheme(factory)).catch(error => reportError(error.message))),
+		);
 	}
 
 	static async register(
@@ -78,11 +90,12 @@ export class Languages extends Disposable {
 		theme: Theme,
 		reportError: (message: string) => void,
 	): Promise<Languages> {
-		const data = JSON.parse(await fs.readFile(assetPath('extensions/languages.json'), 'utf8'));
+		const data: LanguagesData = JSON.parse(await fs.readFile(assetPath('extensions/languages.json'), 'utf8'));
 		const languages = new Languages(data, languageService, configurations, theme, reportError);
 		for (const { id, extensions, filenames, filenamePatterns, firstLine, aliases } of languages.data.languages) {
 			ModesRegistry.registerLanguage({ id, extensions, filenames, filenamePatterns, firstLine, aliases });
 		}
+		configurationRegistry.registerDefaultConfigurations([{ overrides: data.defaults }]);
 		return languages;
 	}
 
@@ -166,10 +179,14 @@ export class Languages extends Disposable {
 				createOnigString: (text: string) => oniguruma.createOnigString(text),
 			}),
 		);
+		this.applyTheme(factory);
+		return factory;
+	}
+
+	private applyTheme(factory: TMGrammarFactory): void {
 		const { label, tokenColors, tokenColorMap } = this.theme.data;
 		factory.setTheme({ name: label, settings: tokenColors }, tokenColorMap);
 		TokenizationRegistry.setColorMap(tokenColorMap.map(hex => (hex ? Color.fromHex(hex) : null!)));
-		return factory;
 	}
 
 	private toDefinition(grammar: GrammarData): IValidGrammarDefinition {

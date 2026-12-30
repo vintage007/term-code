@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { connect } from '../client/connection.js';
 import { Terminal } from '../client/terminal/terminal.js';
 import { Workbench } from '../client/workbench/workbench.js';
-import { keybindingsFile } from '../shared/userData.js';
+import { keybindingsFile, settingsFile } from '../shared/userData.js';
 import { product } from '../upstream/remote.js';
 import { startLocalServer } from './serverProcess.js';
 
@@ -73,7 +73,8 @@ async function main(): Promise<void> {
 	terminal.onLost = () => void stop(EXIT_CODES.SIGHUP);
 
 	const connection = await connect({ ...server, pathCaseSensitive: process.platform === 'linux' });
-	const workbench = (state.workbench = await Workbench.create(terminal, connection, keybindingsFile(dataDirectory), () => void stop(0)));
+	const userFiles = { settings: settingsFile(dataDirectory), keybindings: keybindingsFile(dataDirectory) };
+	const workbench = (state.workbench = await Workbench.create(terminal, connection, userFiles, () => void stop(0)));
 	void server.exited.then(() => {
 		if (!state.isStopping) {
 			workbench.serverStopped();

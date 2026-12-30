@@ -27,13 +27,30 @@ export interface EnvironmentChannelCommands {
 
 export const SEARCH_CHANNEL = 'termCodeSearch';
 
-export interface FileSearchQuery {
+/**
+ * Wzorce wykluczeń w składni `glob` z VS Code. `when` wyklucza plik tylko wtedy, gdy obok leży inny, a wzorzec
+ * z wykrzyknikiem na początku jest wyjątkiem od pozostałych.
+ */
+export type ExcludeGlobs = Readonly<Record<string, boolean | { readonly when: string }>>;
+
+/** Ustawienia `search.*`, które mówią, co przeszukiwać. */
+export interface SearchScope {
+	/** Pomija pliki wymienione w `.gitignore` i `.ignore`. */
+	readonly useIgnoreFiles: boolean;
+	/** Uwzględnia też ustawienia Gita całego konta i pliki z katalogów nadrzędnych. */
+	readonly useGlobalIgnoreFiles: boolean;
+	readonly useParentIgnoreFiles: boolean;
+	readonly followSymlinks: boolean;
+}
+
+export interface FileSearchQuery extends SearchScope {
 	/** Bezwzględna ścieżka przeszukiwanego katalogu. */
 	readonly folder: string;
 	/** Przybliżona nazwa lub ścieżka. Pusta tylko wczytuje listę plików. */
 	readonly pattern: string;
 	/** Zapytania z tym samym kluczem korzystają z raz wczytanej listy plików. */
 	readonly cacheKey: string;
+	readonly excludes: ExcludeGlobs;
 }
 
 export interface FileSearchResult {
@@ -49,10 +66,10 @@ export interface TextSearchFolder {
 	readonly path: string;
 	/** Brak oznacza wszystkie pliki. */
 	readonly includes?: readonly string[];
-	readonly excludes: readonly string[];
+	readonly excludes: ExcludeGlobs;
 }
 
-export interface TextSearchQuery {
+export interface TextSearchQuery extends SearchScope {
 	readonly pattern: string;
 	readonly isRegExp: boolean;
 	readonly isCaseSensitive: boolean;
@@ -61,10 +78,8 @@ export interface TextSearchQuery {
 	readonly folders: readonly TextSearchFolder[];
 	/** Brak oznacza wszystkie pliki. */
 	readonly includes?: readonly string[];
-	readonly excludes: readonly string[];
+	readonly excludes: ExcludeGlobs;
 	readonly ignoreGlobCase: boolean;
-	/** Pomija pliki wymienione w `.gitignore` i `.ignore`. */
-	readonly useIgnoreFiles: boolean;
 	/** Tyle znaków za początkiem trafienia zawiera podgląd wiersza. */
 	readonly charsPerLine: number;
 }

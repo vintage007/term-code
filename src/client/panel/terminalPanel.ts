@@ -17,6 +17,8 @@ const FRAME_MS = 16;
 export interface TerminalPanelHost {
 	/** Katalog, w którym startuje powłoka. */
 	folder(): string | undefined;
+	/** Tyle przewiniętych wierszy pamięta każdy terminal. */
+	scrollback(): number;
 	reportError(message: string): void;
 	/** Skończył się ostatni terminal. */
 	closed(): void;
@@ -87,7 +89,7 @@ export class TerminalPanel extends Disposable {
 	}
 
 	create(folder = this.host.folder()): void {
-		const terminal = new TerminalInstance(this.connection, folder, this.columns, this.rows);
+		const terminal = new TerminalInstance(this.connection, folder, this.columns, this.rows, this.host.scrollback());
 		// Nowy terminal pojawia się za aktywnym, tak jak karta edytora.
 		this.terminals.splice(this.active ? this.terminals.indexOf(this.active) + 1 : this.terminals.length, 0, terminal);
 		terminal.onDidChange(() => terminal === this.active && this.requestFrame());
@@ -98,6 +100,13 @@ export class TerminalPanel extends Disposable {
 			this.remove(terminal);
 		});
 		this.activate(terminal);
+	}
+
+	/** Po zmianie ustawienia. Zmniejszenie usuwa najstarsze wiersze. */
+	updateScrollback(): void {
+		for (const { emulator } of this.terminals) {
+			emulator.options.scrollback = this.host.scrollback();
+		}
 	}
 
 	kill(): void {

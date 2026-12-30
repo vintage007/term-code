@@ -5,5 +5,7 @@ export const userDirectory = (dataDirectory: string): string => path.join(dataDi
 
 export const keybindingsFile = (dataDirectory: string): string => path.join(userDirectory(dataDirectory), 'keybindings.json');
 
+export const settingsFile = (dataDirectory: string): string => path.join(userDirectory(dataDirectory), 'settings.json');
+
 /** Repozytoria, którym użytkownik ufa. Czyta je i zapisuje tylko serwer. */
 export const trustedFoldersFile = (dataDirectory: string): string => path.join(dataDirectory, 'trusted-folders.json');

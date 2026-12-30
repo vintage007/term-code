@@ -16,6 +16,8 @@ export type InputEvent =
 	| WheelEvent
 	| HoverEvent
 	| { readonly type: 'text' | 'paste'; readonly text: string }
+	/** Okno terminala dostało albo straciło fokus. */
+	| { readonly type: 'focus'; readonly isFocused: boolean }
 	/** Odpowiedź terminala, że zna protokół klawiatury kitty. */
 	| { readonly type: 'extendedKeys' }
 	/** Odpowiedź, którą wysyła każdy terminal; oznacza koniec odpowiedzi na wcześniejsze pytania. */
@@ -226,6 +228,9 @@ function decodeCsi(prefix: string, parameters: string, final: string): InputEven
 	}
 	if (prefix) {
 		return undefined;
+	}
+	if (!parameters && (final === 'I' || final === 'O')) {
+		return { type: 'focus', isFocused: final === 'I' };
 	}
 	const values = parameters.split(';').map(group => group.split(':').map(value => (value === '' ? undefined : Number(value))));
 	const first = values[0]?.[0] ?? 1,

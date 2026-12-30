@@ -154,6 +154,15 @@ W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudz
 - **W terminalu** pojedynczy skrót działa tylko dla poleceń z listy VS Code, np. palety; pozostałe klawisze dostaje powłoka. Skrót dwuczęściowy działa zawsze.
 - **Samego `Enter` i `Escape`** nie da się nagrać, bo sterują oknem; wpisz je w pliku jako `enter` i `escape`. `Tab` w oknach szukania jest stały.
 
+## Ustawienia i motyw
+
+| Skrót | Działanie |
+|---|---|
+| `Ctrl+,`\* | otwórz plik z ustawieniami; zawsze działa `F1` i „Open User Settings (JSON)” |
+| `Ctrl+K Ctrl+T` | wybierz motyw kolorów; strzałki pokazują go od razu, `Enter` wybiera, `Escape` rezygnuje |
+
+Ustawienia projektu otwiera `F1` i „Open Workspace Settings (JSON)”. Wszystkie ustawienia i przykłady: [Ustawienia](settings.md).
+
 ## Menu File
 
 `F10` albo `Alt+F` otwiera menu z działaniami na plikach i katalogach, razem ze skrótami. Z terminala otworzysz je przez `F1` i „Focus Application Menu”, bo `F10` i `Alt+F` dostaje tam powłoka.
@@ -174,7 +183,7 @@ Te skróty działają też bez otwierania menu:
 | `Ctrl+N` | nowy plik bez nazwy; nazwę podasz przy zapisie |
 | `Ctrl+K N` | nowy plik w zaznaczonym katalogu albo obok otwartego pliku |
 | `Ctrl+K Shift+N` | nowy katalog w tym samym miejscu |
-| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
+| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko; „Auto Save” w menu włącza [automatyczny zapis](settings.md#pliki) |
 | `Ctrl+Shift+S`\* | zapisz pod inną nazwą; bez rozszerzonych klawiszy: `F10`, `A` |
 | `F2` w eksploratorze | zmień nazwę; ścieżka, np. `docs/a.md`, przenosi plik |
 | `Ctrl+C`, `Ctrl+V` w eksploratorze | [skopiuj](#jak-skopiować-plik-lub-katalog) do zaznaczonego katalogu; w menu są w „Edit” |

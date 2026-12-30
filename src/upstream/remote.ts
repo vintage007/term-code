@@ -16,6 +16,7 @@ export {
 	type IFileService,
 	type IFileStat,
 	type IFileStatWithMetadata,
+	FileSystemProviderCapabilities,
 } from 'vs/platform/files/common/files.js';
 export { FileService } from 'vs/platform/files/common/fileService.js';
 export { NullLogService, type ILogService } from 'vs/platform/log/common/log.js';

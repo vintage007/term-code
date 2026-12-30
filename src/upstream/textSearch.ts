@@ -4,7 +4,6 @@ export { comparePaths } from 'vs/base/common/comparers.js';
 export { CancellationError, isCancellationError } from 'vs/base/common/errors.js';
 export type { IExpression } from 'vs/base/common/glob.js';
 export { escapeRegExpCharacters, lcut } from 'vs/base/common/strings.js';
-export { USUAL_WORD_SEPARATORS } from 'vs/editor/common/core/wordHelper.js';
 export { ModelDecorationOptions } from 'vs/editor/common/model/textModel.js';
 export { UriIdentityService } from 'vs/platform/uriIdentity/common/uriIdentityService.js';
 export { toWorkspaceFolder, WorkbenchState, type IWorkspaceContextService } from 'vs/platform/workspace/common/workspace.js';

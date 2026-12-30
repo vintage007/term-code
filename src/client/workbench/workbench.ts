@@ -17,11 +17,13 @@ import {
 } from '../../upstream/editor.js';
 import { QuickInputHideReason, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
-import { Schemas, type FileChangesEvent } from '../../upstream/remote.js';
+import { FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
+import { parseExcludeExpression } from '../../upstream/settings.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 import { DiffEditor, type DiffSource } from '../diff/diffEditor.js';
 import type { TerminalCodeEditor } from '../editor/codeEditor.js';
 import { nameOf, SaveConflictError, TextDocument, type WrittenCopy } from '../editor/document.js';
+import { applyFileAssociations } from '../editor/fileAssociations.js';
 import { carryFind } from '../editor/find.js';
 import { Languages } from '../editor/languages.js';
 import type { RenderedView } from '../editor/renderer.js';
@@ -47,7 +49,10 @@ import { SourceControlView } from '../scm/sourceControlView.js';
 import { gitStatusItems } from '../scm/statusItems.js';
 import { TimelineCommit, TimelineView } from '../scm/timelineView.js';
 import { SearchView } from '../search/searchView.js';
-import { TextSearch } from '../search/textSearch.js';
+import { fileSearchScope, TextSearch } from '../search/textSearch.js';
+import { COLOR_THEME, registerThemeSetting, type AutoSaveMode } from '../settings/schema.js';
+import { Settings } from '../settings/settings.js';
+import type { SettingsOwner } from '../settings/settingsFile.js';
 import { characterKey, type InputEvent, type KeyEvent } from '../terminal/input.js';
 import {
 	MouseDispatcher,
@@ -60,11 +65,12 @@ import {
 } from '../terminal/mouse.js';
 import { rowWidth, withTarget, type Row } from '../terminal/screen.js';
 import type { Terminal } from '../terminal/terminal.js';
-import { Theme } from '../theme.js';
+import { DEFAULT_THEME, Theme } from '../theme.js';
 import { ActivityHover, ActivityTarget } from './activityHover.js';
+import { AutoSave } from './autoSave.js';
 import { CommandPalette } from './commandPalette.js';
 import { COMMAND_PALETTE_PREFIX, COMMANDS_SKIPPING_SHELL, registerWorkbenchCommands } from './commands.js';
-import { Explorer, folderOf, isInFolder, type ExplorerItem } from './explorer.js';
+import { Explorer, folderOf, isInFolder, type ExplorerExcludes, type ExplorerItem } from './explorer.js';
 import { ExplorerItemMouse } from './explorerMouse.js';
 import { Keybindings } from './keybindings.js';
 import type { ListView } from './list.js';
@@ -72,6 +78,7 @@ import { registerQuickAccess } from './quickAccess.js';
 import { QuickInput } from './quickInput.js';
 import { QuickOpen } from './quickOpen.js';
 import { TabMouse, TabPlace } from './tabMouse.js';
+import { pickTheme } from './themePicker.js';
 import * as views from './views.js';
 
 const MIN_SIDE_WIDTH = 30,
@@ -119,6 +126,15 @@ const WHEEL_LINES = 3;
 
 const APPLICATION_NAME = 'term-code';
 
+const AUTO_SAVE = 'files.autoSave',
+	CONFIRM_DROP = 'explorer.confirmDragAndDrop';
+
+/** Położenie plików z ustawieniami użytkownika. */
+export interface UserFiles {
+	readonly settings: string;
+	readonly keybindings: string;
+}
+
 const isInside = ({ origin, width, height }: Overlay, { x, y }: Point): boolean =>
 	x >= origin.x && x < origin.x + width && y >= origin.y && y < origin.y + height;
 const isDocument = (tab: Tab): tab is TextDocument => tab instanceof TextDocument;
@@ -150,6 +166,8 @@ export class Workbench extends Disposable {
 	readonly fileOperations: FileOperations;
 	readonly menuBar: MenuBar;
 
+	private readonly settings: Settings;
+	private readonly autoSave: AutoSave;
 	private readonly services: EditorServices;
 	private readonly keybindings: Keybindings;
 	private readonly userKeybindings: UserKeybindings;
@@ -208,11 +226,19 @@ export class Workbench extends Disposable {
 		private readonly terminal: Terminal,
 		private readonly connection: ServerConnection,
 		private readonly theme: Theme,
-		keybindingsFile: string,
+		userFiles: UserFiles,
 		private readonly exit: () => void,
 	) {
 		super();
-		this.services = createEditorServices(theme, {
+		this.settings = this._register(
+			new Settings(serverUri(userFiles.settings), {
+				files: connection.files,
+				hasUnsavedChanges: resource => this.findDocument(resource)?.isDirty ?? false,
+				navigate: change => this.navigate(change),
+				reportError: message => this.fail(message),
+			}),
+		);
+		this.services = createEditorServices(theme, this.settings, {
 			activeEditor: () => this.activeEditor,
 			focusedInput: () => this.focusedInput,
 			focusEditor: () => this.setFocus('editor'),
@@ -225,7 +251,7 @@ export class Workbench extends Disposable {
 		this.keybindings = this._register(new Keybindings(this.services.contextKeys));
 		this._register(this.keybindings.onDidChange(() => this.requestRender()));
 		this.userKeybindings = this._register(
-			new UserKeybindings(serverUri(keybindingsFile), connection.files, message => this.notify('error', message)),
+			new UserKeybindings(serverUri(userFiles.keybindings), connection.files, message => this.notify('error', message)),
 		);
 		this._register(this.userKeybindings.onDidChange(items => this.keybindings.setUserKeybindings(items)));
 		this.keybindingsEditing = this._register(this.createKeybindingsEditing());
@@ -256,7 +282,7 @@ export class Workbench extends Disposable {
 				await this.navigate(this.scm.history.showComparison(range));
 			},
 		});
-		this.remotes = new RemoteActions(this.git, this.services.settings, this.gitHost);
+		this.remotes = new RemoteActions(this.git, this.settings, this.gitHost);
 		this._register(new CredentialPrompts(connection, this.quickInput.service));
 		this.scm = this._register(this.createSourceControl());
 		this._register(this.scm.onDidChange(() => this.requestRender()));
@@ -266,6 +292,7 @@ export class Workbench extends Disposable {
 		this.panel = this._register(
 			new TerminalPanel(theme, connection, {
 				folder: () => this.explorer?.root.uri.path,
+				scrollback: () => this.settings.read('terminal.integrated.scrollback'),
 				reportError: message => this.fail(message),
 				closed: () => this.hidePanel(),
 				focus: () => this.setFocus('panel'),
@@ -273,6 +300,13 @@ export class Workbench extends Disposable {
 			}),
 		);
 		this._register(this.panel.onDidChange(() => this.requestRender()));
+		this.autoSave = this._register(
+			new AutoSave(this.settings, {
+				documents: () => this.documents,
+				save: document => this.saveAutomatically(document),
+			}),
+		);
+		this.applySettings();
 		terminal.onInput = events => {
 			const isHover = (event: InputEvent): boolean => event.type === 'hover';
 			events.filter(isHover).forEach(event => this.handleHover(event as HoverEvent));
@@ -299,20 +333,49 @@ export class Workbench extends Disposable {
 		);
 	}
 
-	static async create(
-		terminal: Terminal,
-		connection: ServerConnection,
-		/** Położenie `keybindings.json` użytkownika. */
-		keybindingsFile: string,
-		exit: () => void,
-	): Promise<Workbench> {
-		const workbench = new Workbench(terminal, connection, await Theme.load(), keybindingsFile, exit);
-		const { languages, languageConfigurations, theme } = workbench.services;
+	static async create(terminal: Terminal, connection: ServerConnection, userFiles: UserFiles, exit: () => void): Promise<Workbench> {
+		const theme = await Theme.load();
+		registerThemeSetting(
+			theme.entries.map(({ id }) => id),
+			DEFAULT_THEME,
+		);
+		const workbench = new Workbench(terminal, connection, theme, userFiles, exit);
+		const { languages, languageConfigurations } = workbench.services;
 		workbench.languages = workbench._register(
 			await Languages.register(languages, languageConfigurations, theme, message => workbench.notify('error', message)),
 		);
-		await workbench.userKeybindings.load();
+		await Promise.all([workbench.userKeybindings.load(), workbench.settings.load()]);
+		// Pierwsza klatka ma już mieć właściwe kolory.
+		await theme.use(workbench.settings.read(COLOR_THEME));
 		return workbench;
+	}
+
+	/** Zmiana w pliku ustawień działa od razu. Wcięcia, opcje edytora i zapis automatyczny śledzą ją same. */
+	private applySettings(): void {
+		const { settings, theme } = this;
+		this._register(theme.onDidChange(() => this.requestRender()));
+		this._register(
+			settings.onDidChangeConfiguration(event => {
+				if (event.affectsConfiguration(COLOR_THEME)) {
+					this.run(theme.use(settings.read(COLOR_THEME)));
+				}
+				if (event.affectsConfiguration('files.exclude')) {
+					this.run(this.explorer?.setExcludes(this.explorerExcludes) ?? Promise.resolve());
+				}
+				if (event.affectsConfiguration('terminal.integrated.scrollback')) {
+					this.panel.updateScrollback();
+				}
+				this.requestRender();
+			}),
+		);
+		const detectLanguages = (): void => this.documents.forEach(document => this.run(document.detectLanguage(this.languages)));
+		this._register(applyFileAssociations(settings, detectLanguages));
+	}
+
+	private get explorerExcludes(): ExplorerExcludes {
+		const { files } = this.connection,
+			ignoreCase = !files.hasCapability(serverUri('/'), FileSystemProviderCapabilities.PathCaseSensitive);
+		return parseExcludeExpression({ ...this.settings.read('files.exclude') }, { ignoreCase });
 	}
 
 	/** Drzewo otwartego katalogu. */
@@ -470,6 +533,21 @@ export class Workbench extends Disposable {
 		return true;
 	}
 
+	/** Nie pyta o nic, bo okno z pytaniem przerwałoby pisanie. */
+	private async saveAutomatically(document: TextDocument): Promise<void> {
+		try {
+			await document.save({ isAutomatic: true });
+		} catch (error) {
+			const reason = error instanceof SaveConflictError ? 'The content of the file is newer.' : `${error.message}.`;
+			this.fail(`Failed to save '${document.name}' automatically: ${reason} Save it yourself to continue.`);
+		}
+	}
+
+	toggleAutoSave(): Promise<void> {
+		const next: AutoSaveMode = this.settings.read(AUTO_SAVE) === 'off' ? 'afterDelay' : 'off';
+		return this.settings.updateValue(AUTO_SAVE, next);
+	}
+
 	async saveAll(): Promise<void> {
 		for (const document of this.documents.filter(candidate => candidate.isDirty)) {
 			await this.save(document);
@@ -544,11 +622,15 @@ export class Workbench extends Disposable {
 		const document = documentOf(tab);
 		// Plik otwarty też na innej karcie zostaje w programie razem ze zmianami, więc nie ma o co pytać.
 		if (document?.isDirty && this.tabsOf(document).length === 1) {
-			const answer = await this.ask(
-				`Do you want to save the changes you made to ${document.name}?`,
-				"Your changes will be lost if you don't save them.",
-				['Save', "Don't Save", 'Cancel'],
-			);
+			// Samo pytanie zabrałoby plikowi fokus, więc i tak by się zapisał.
+			const isSavedOnLeaving = !document.isUntitled && !document.hasSaveFailed && this.autoSave.modeFor(document) === 'onFocusChange';
+			const answer = isSavedOnLeaving
+				? 'Save'
+				: await this.ask(
+						`Do you want to save the changes you made to ${document.name}?`,
+						"Your changes will be lost if you don't save them.",
+						['Save', "Don't Save", 'Cancel'],
+					);
 			if (answer === 'Save' ? !(await this.saveBeforeClosing(document)) : answer !== "Don't Save") {
 				return false;
 			}
@@ -788,13 +870,21 @@ export class Workbench extends Disposable {
 	}
 
 	async quit(): Promise<void> {
-		if (await this.closeUnsavedEditors()) {
+		if (await this.finishEditing()) {
 			this.exit();
 		}
 	}
 
+	/** Przed zamknięciem katalogu lub programu: zapisuje to, co zapisuje się samo, a o resztę pyta. */
+	private async finishEditing(): Promise<boolean> {
+		const isAutomatic = (document: TextDocument): boolean =>
+			document.isDirty && !document.isUntitled && !document.hasSaveFailed && this.autoSave.modeFor(document) !== 'off';
+		await Promise.all(this.documents.filter(isAutomatic).map(document => this.saveAutomatically(document)));
+		return this.closeUnsavedEditors(this.tabs);
+	}
+
 	/** Pyta po kolei o niezapisane pliki. Zwraca `false`, gdy użytkownik zrezygnował. */
-	private async closeUnsavedEditors(tabs: readonly Tab[] = this.tabs): Promise<boolean> {
+	private async closeUnsavedEditors(tabs: readonly Tab[]): Promise<boolean> {
 		for (const tab of tabs.filter(candidate => candidate.isDirty)) {
 			this.activate(tab, true);
 			if (!(await this.closeEditor(tab))) {
@@ -863,13 +953,13 @@ export class Workbench extends Disposable {
 	private async openFolder(folder: URI): Promise<void> {
 		if (folder.path === this.explorer?.root.uri.path) {
 			this.showSideBar('explorer');
-		} else if (await this.closeUnsavedEditors()) {
+		} else if (await this.finishEditing()) {
 			await this.navigate(this.changeFolder(folder));
 		}
 	}
 
 	async closeFolder(): Promise<void> {
-		if (this.explorer && (await this.closeUnsavedEditors())) {
+		if (this.explorer && (await this.finishEditing())) {
 			await this.navigate(this.changeFolder(undefined));
 		}
 	}
@@ -880,7 +970,10 @@ export class Workbench extends Disposable {
 			this.removeTab(tab);
 		}
 		this.recentFiles = [];
-		const explorer = folder && new Explorer(folder, this.connection.files, error => this.notify('error', error.message));
+		// Przed wczytaniem drzewa, bo projekt może ukrywać część plików.
+		await this.settings.setFolder(folder);
+		const explorer =
+			folder && new Explorer(folder, this.connection.files, this.explorerExcludes, error => this.notify('error', error.message));
 		this.openedFolder.value = explorer;
 		this.git.setFolder(folder);
 		this.timeline.setFile(undefined);
@@ -939,6 +1032,8 @@ export class Workbench extends Disposable {
 				}
 			},
 			navigate: change => this.navigate(change),
+			confirmsDrop: () => this.settings.read(CONFIRM_DROP),
+			stopConfirmingDrop: () => this.settings.updateValue(CONFIRM_DROP, false),
 			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
 			showStatus: message => this.showStatus(message),
 			reportError: message => this.fail(message),
@@ -1058,7 +1153,7 @@ export class Workbench extends Disposable {
 	}
 	private createSearch(): SearchView {
 		const host = { folder: () => this.explorer?.root.uri, documents: () => this.documents };
-		return new SearchView(this.services, this._register(new TextSearch(host, this.connection)), {
+		return new SearchView(this.services, this._register(new TextSearch(host, this.connection, this.settings)), {
 			...host,
 			files: this.connection.files,
 			onDidOpenDocument: this.didOpenDocument.event,
@@ -1384,7 +1479,8 @@ export class Workbench extends Disposable {
 	}
 
 	toggleMultiCursorModifier(): Promise<void> {
-		return this.services.settings.toggleMultiCursorModifier();
+		const key = 'editor.multiCursorModifier';
+		return this.settings.updateValue(key, this.settings.read(key) === 'alt' ? 'ctrlCmd' : 'alt');
 	}
 
 	private get clipboardTarget(): TerminalCodeEditor | undefined {
@@ -1535,7 +1631,10 @@ export class Workbench extends Disposable {
 
 	private watchDocument(document: TextDocument): void {
 		document.editor.onDidChange(() => this.requestRender());
-		document.onDidChangeState(() => this.requestRender());
+		document.onDidChangeState(() => {
+			this.autoSave.update(document);
+			this.requestRender();
+		});
 		if (!document.isUntitled) {
 			this.fileWatchers.set(document, this.connection.files.watch(document.uri, { recursive: false, excludes: [] }));
 		}
@@ -1543,6 +1642,7 @@ export class Workbench extends Disposable {
 	}
 
 	private stopWatching(document: TextDocument): void {
+		this.autoSave.forget(document);
 		this.fileWatchers.get(document)?.dispose();
 		this.fileWatchers.delete(document);
 	}
@@ -1652,7 +1752,8 @@ export class Workbench extends Disposable {
 				open: (file, range) => void this.navigate(this.openListedFile(file, range)).catch(error => this.fail(error.message)),
 				isFile: path => this.isFile(serverUri(path)),
 				fileUri: serverUri,
-				search: (folder, pattern, cacheKey, token) => connection.search('files', { folder: folder.path, pattern, cacheKey }, token),
+				search: (folder, pattern, cacheKey, token) =>
+					connection.search('files', { folder: folder.path, pattern, cacheKey, ...fileSearchScope(this.settings) }, token),
 				forget: cacheKey => connection.search('forgetFiles', cacheKey).catch(() => undefined),
 				reportError: message => this.fail(message),
 			}),
@@ -1673,7 +1774,20 @@ export class Workbench extends Disposable {
 		]);
 	}
 
-	//#region Skróty klawiszowe
+	//#region Ustawienia i skróty klawiszowe
+	async openSettingsFile(owner: SettingsOwner): Promise<void> {
+		const file = await this.settings.ensureFile(owner);
+		if (file) {
+			await this.navigate(this.openFile(file));
+		} else {
+			this.fail('Open a folder first.');
+		}
+	}
+
+	selectTheme(): Promise<void> {
+		return this.pickIn(() => pickTheme(this.theme, this.settings, this.quickInput.service));
+	}
+
 	openKeybindings(): void {
 		let editor = this.tabs.find(tab => tab instanceof KeybindingsEditor);
 		if (!editor) {
@@ -1769,6 +1883,12 @@ export class Workbench extends Disposable {
 		}
 		if (event.type === 'wheel') {
 			this.handleWheel(event);
+			return;
+		}
+		if (event.type === 'focus') {
+			if (!event.isFocused) {
+				this.autoSave.windowLostFocus();
+			}
 			return;
 		}
 		const wasDropping = (this.draggedItem?.dropFolder ?? this.draggedTab?.dropIndex) !== undefined;
@@ -2196,6 +2316,8 @@ export class Workbench extends Disposable {
 		this.terminal.setHoverReporting(!this.isSideBarVisible);
 		const showsChanges = (this.isSideBarVisible && this.sideBarView === 'scm') || this.diffEditor !== undefined;
 		this.git.setWatched(showsChanges ? 'changes' : 'head');
+		this.autoSave.setFocused(this.hasEditorFocus ? this.active : undefined);
+		this.terminal.setFocusReporting(this.autoSave.needsWindowFocus);
 		if (columns < MIN_COLUMNS || rows < MIN_ROWS) {
 			screen.put(0, 0, [{ text: 'Terminal too small', fg: theme.color('editor.foreground'), bg: theme.color('editor.background') }]);
 			this.terminal.draw(undefined);
