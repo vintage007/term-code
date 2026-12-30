@@ -1,4 +1,4 @@
-import { MenuId, MenuService } from '../../upstream/commands.js';
+import { MenuId, MenuService, type MenuItemAction, type SubmenuItemAction } from '../../upstream/commands.js';
 import { InMemoryStorageService, type ContextKeyService } from '../../upstream/editor.js';
 import type { ICommandService } from '../../upstream/quickInput.js';
 import type { IKeybindingService } from '../../upstream/keybindings.js';
@@ -28,6 +28,7 @@ export interface BarMenu {
 export const BAR_MENUS: readonly BarMenu[] = [
 	{ id: MenuId.MenubarFileMenu, name: 'File' },
 	{ id: MenuId.MenubarEditMenu, name: 'Edit' },
+	{ id: MenuId.MenubarSelectionMenu, name: 'Selection' },
 ];
 
 /**
@@ -75,9 +76,10 @@ export class MenuBar implements MenuState {
 		this.items = groups.flatMap(([, actions], group) =>
 			actions.map((action, i) => ({
 				id: action.id,
-				...parseMnemonic(action.label),
+				...parseMnemonic(menuTitle(action.item)),
 				keyLabel: this.host.keyLabel(action.id),
 				isEnabled: action.enabled,
+				isChecked: action.checked ?? false,
 				startsGroup: group > 0 && i === 0,
 			})),
 		);
@@ -169,6 +171,11 @@ export class MenuBar implements MenuState {
 			this.host.run(focused.id, context);
 		}
 	}
+}
+
+/** Część poleceń ma w menu inną nazwę niż w palecie, np. „Column Selection Mode” zamiast „Toggle Column Selection Mode”. */
+function menuTitle({ title }: MenuItemAction['item'] | SubmenuItemAction['item']): string {
+	return typeof title === 'string' ? title : (title.mnemonicTitle ?? title.value);
 }
 
 function parseMnemonic(title: string): { label: string; mnemonic: number } {

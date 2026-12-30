@@ -125,12 +125,12 @@ describe('skróty klawiszowe', { concurrency: 4 }, () => {
 			await find(app, 'File: Save', /File: Save +.*Ctrl\+S/);
 			const copied = Buffer.from(JSON.stringify(entry('ctrl+s', 'workbench.action.files.save'), null, '  ')).toString('base64');
 			await app.press(KEY.ctrl('c'), () => app.output.includes(copied), 'wpis w schowku terminala');
-			await app.press(KEY.ctrl('f') + 'find next', /│ find next/, 'Ctrl+F wraca do pola i zaznacza jego treść');
+			await app.press(KEY.ctrl('f') + 'nextMatchFind', /│ nextMatchFind/, 'Ctrl+F wraca do pola i zaznacza jego treść');
 			await app.press(KEY.down + ' same' + KEY.enter, () => /│ "f3"/.test(app.screen[2]!), 'Show Same Keybindings');
 			await app.press(KEY.up + KEY.escape, 'Type to search in keybindings', 'strzałka w górę wraca do pola');
-			assert.match(app.screen[4]!, /Add Line Comment/, 'alfabetycznie');
-			await app.press(KEY.alt('p'), () => !app.screen[4]!.includes('Add Line Comment'), 'według pierwszeństwa');
-			await app.press(KEY.tab + KEY.tab + ' ', () => app.screen[4]!.includes('Add Line Comment'), 'przycisk Sort');
+			assert.match(app.screen[4]!, /Add Cursor Above/, 'alfabetycznie');
+			await app.press(KEY.alt('p'), () => !app.screen[4]!.includes('Add Cursor Above'), 'według pierwszeństwa');
+			await app.press(KEY.tab + KEY.tab + ' ', () => app.screen[4]!.includes('Add Cursor Above'), 'przycisk Sort');
 			await app.press(KEY.shiftTab + ' ', 'Recording Keys', 'przycisk Record');
 		}));
 

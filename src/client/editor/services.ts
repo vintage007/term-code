@@ -12,6 +12,7 @@ import {
 	IHoverService,
 	IKeybindingService,
 	ILanguageConfigurationService,
+	ILanguageFeaturesService,
 	ILanguageService,
 	ILogService,
 	IModelService,
@@ -25,6 +26,7 @@ import {
 	ITreeSitterLibraryService,
 	IUndoRedoService,
 	LanguageConfigurationService,
+	LanguageFeaturesService,
 	LanguageService,
 	NullLogService,
 	NullTelemetryService,
@@ -34,6 +36,7 @@ import {
 } from '../../upstream/editor.js';
 import type { Theme } from '../theme.js';
 import type { TerminalCodeEditor } from './codeEditor.js';
+import { SessionSettings } from './settings.js';
 
 /** `DEFAULT_CREATION_OPTIONS` nie wykrywa wcięć, choć domyślne ustawienia VS Code to robią. */
 export const MODEL_OPTIONS = { ...TextModel.DEFAULT_CREATION_OPTIONS, detectIndentation: true };
@@ -60,15 +63,13 @@ export interface EditorServices {
 	readonly languages: LanguageService;
 	readonly languageConfigurations: ILanguageConfigurationService;
 	readonly contextKeys: ContextKeyService;
+	readonly settings: SessionSettings;
 	readonly theme: Theme;
 }
 
 export function createEditorServices(theme: Theme, host: EditorHost): EditorServices {
-	// Ustawienia użytkownika jeszcze nie są obsługiwane; `undefined` oznacza wartość domyślną, a pusty obiekt brak ustawień.
-	const configuration = {
-		getValue: (section?: unknown) => (typeof section === 'string' ? undefined : {}),
-		onDidChangeConfiguration: Event.None,
-	} as unknown as IConfigurationService;
+	const settings = new SessionSettings(),
+		configuration = settings as unknown as IConfigurationService;
 	const languages = new LanguageService();
 	const languageConfigurations = new LanguageConfigurationService(configuration, languages);
 	const contextKeys = new ContextKeyService(configuration);
@@ -92,6 +93,7 @@ export function createEditorServices(theme: Theme, host: EditorHost): EditorServ
 			[IConfigurationService, configuration],
 			[ILanguageService, languages],
 			[ILanguageConfigurationService, languageConfigurations],
+			[ILanguageFeaturesService, new LanguageFeaturesService()],
 			[IContextKeyService, contextKeys],
 			[ILogService, new NullLogService()],
 			[INotificationService, notifications],
@@ -114,5 +116,5 @@ export function createEditorServices(theme: Theme, host: EditorHost): EditorServ
 		),
 		true,
 	);
-	return { host, instantiation, languages, languageConfigurations, contextKeys, theme };
+	return { host, instantiation, languages, languageConfigurations, contextKeys, settings, theme };
 }

@@ -35,8 +35,10 @@ export class TextDocument extends Disposable {
 	) {
 		super();
 		this.name = nameOf(uri);
+		const { settings } = services;
 		// Zwalnianie idzie w kolejności rejestracji: edytor musi odłączyć się od modelu, zanim model zniknie.
-		this.editor = this._register(new TerminalCodeEditor(model, services));
+		this.editor = this._register(new TerminalCodeEditor(model, services, { options: settings.editorOptions }));
+		this._register(settings.onDidChangeConfiguration(() => this.editor.configuration.updateOptions(settings.editorOptions)));
 		this._register(model);
 		this.savedVersion = model.getAlternativeVersionId();
 		this._register(model.onDidChangeContent(() => this.didChangeState.fire()));

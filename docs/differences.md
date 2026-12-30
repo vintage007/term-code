@@ -12,14 +12,15 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+]`, `Ctrl+[` | zwiększenie i zmniejszenie wcięcia wiersza | następna i poprzednia karta | `Ctrl+PageDown` i `Ctrl+PageUp` wymagają brakujących klawiszy; wcięcie zmieniają `Tab` i `Shift+Tab` |
 | `Ctrl+J` | pokazuje lub ukrywa panel | otwiera terminal, wraca do niego, a z terminala ukrywa panel | jeden skrót, który działa w każdym terminalu, wystarcza do pracy z terminalem i plikami |
 | `Ctrl+Shift+J` poza wyszukiwaniem | brak | kolejny terminal | leży obok `Ctrl+J`; ``Ctrl+Shift+` `` też działa |
-| `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a zaznaczania wystąpień jeszcze nie ma |
+| `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a następne wystąpienie zaznacza `Ctrl+K D` |
+| `Ctrl+K D` | porównuje plik z zapisaną wersją | zaznacza następne wystąpienie | życzenie autora; `Ctrl+D` usuwa wiersz, a porównywania plików jeszcze nie ma |
 | `Ctrl+Shift+W` w terminalu | zamyka okno programu | kończy powłokę i zamyka jej kartę | życzenie autora; `Ctrl+W` w powłoce usuwa słowo |
 | `Ctrl+C` w terminalu z zaznaczonym tekstem | na Linuksie przerywa program, na Windows kopiuje | kopiuje i usuwa zaznaczenie; następny przerywa program | klasyczny terminal nie odróżnia `Ctrl+Shift+C` od `Ctrl+C` |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
 | `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | brak | przesuwają kartę | skrót z VS Code, `Ctrl+Shift+PageUp` i `Ctrl+Shift+PageDown`, też działa, ale wymaga brakujących klawiszy, a część terminali go przejmuje |
 | `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
-| `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File, a z niego strzałkami w bok Edit | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
+| `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File, a z niego strzałkami w bok Edit i Selection | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
 | `Backspace` w eksploratorze | brak | usuwa plik, po potwierdzeniu | klawiatura Apple nie ma osobnego Delete |
 | `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
 
@@ -46,9 +47,12 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Obszar | term-code | Powód |
 |---|---|---|
 | Uruchomienie bez ścieżki | otwiera bieżący katalog | w terminalu katalog roboczy jest już wybrany |
-| Menu | tylko „File” i „Edit”; w „File” są też „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
+| Menu | tylko „File”, „Edit” i „Selection”; w „File” są też „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
 | Menu „Edit”: „Cut”, „Copy” i „Paste” | dotyczą tego, co ma fokus, także plików w eksploratorze; bez niczego do skopiowania są niedostępne | w VS Code są zawsze dostępne, ale „Cut” i „Copy” nie działają na plikach z eksploratora |
 | Menu „Edit”: „Emmet: Expand Abbreviation” | brak | Emmet to rozszerzenie wbudowane w VS Code, a program jeszcze nie uruchamia rozszerzeń |
+| Menu „Selection”: klawisz do dodawania kursora | na każdym systemie `Alt` albo `Ctrl` | na Macu VS Code proponuje `Cmd`, którego terminal nie przekazuje |
+| Menu „Selection”: „Select All” w terminalu | zaznacza treść terminala | dotyczy miejsca z fokusem, tak jak „Copy” i „Paste” z menu „Edit” |
+| Menu „Selection”: klawisz do dodawania kursora i „Column Selection Mode” | pamiętane do końca programu | zapisze je dopiero obsługa `settings.json` |
 | Menu pod prawym przyciskiem | tylko pozycje, które program już obsługuje; paski aktywności, tytułu i stanu nie mają menu | w VS Code wybiera się tam głównie, co ma być widać, a tego jeszcze nie ma |
 | „Copy Relative Path” na głównym katalogu | niedostępne | VS Code kopiuje wtedy pusty tekst |
 | „Open in Integrated Terminal” | także w palecie | każde polecenie ma działać bez myszy; VS Code ma je tylko w menu |

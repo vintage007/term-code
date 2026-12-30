@@ -70,6 +70,36 @@ describe('edycja', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
+	it('cofnięcie przywraca zaznaczenie i kursory sprzed zmiany, a ponowienie te po niej', () =>
+		withApp(
+			{ 'a.txt': 'raz dwa\nraz dwa' },
+			async app => {
+				await app.until('Ln 1, Col 1');
+				await app.press(KEY.shiftRight.repeat(3) + 'X', /1 {2}X dwa/);
+				await app.press(KEY.ctrl('z'), 'Ln 1, Col 4 (3 selected)');
+				await app.press(KEY.ctrl('y'), /1 {2}X dwa/);
+				await app.until(/Ln 1, Col 2 +(?!\()/);
+				await app.press(KEY.ctrl('z') + 'Y', /1 {2}Y dwa/, 'pisanie znów zastępuje zaznaczenie');
+				await app.press(KEY.ctrlHome + '\x1b[1;4B' + '-', /2 {2}-raz dwa/, 'Shift+Alt+↓ dodaje kursor');
+				await app.press(KEY.ctrlEnd, 'Ln 2, Col 9');
+				await app.press(KEY.ctrl('z'), '2 selections');
+			},
+			{ target: 'a.txt' },
+		));
+
+	it('cofnięcie pokazuje miejsce zmiany, także daleko poza ekranem', () =>
+		withApp(
+			{ 'a.txt': lines(200) },
+			async app => {
+				await app.until('Ln 1, Col 1');
+				await app.press('X', /1 {2}Xwiersz 1 /);
+				await app.press(KEY.ctrlEnd, /200 {2}wiersz 200/);
+				await app.press(KEY.ctrl('z'), / 1 {2}wiersz 1 /);
+				await app.until('Ln 1, Col 1');
+			},
+			{ target: 'a.txt' },
+		));
+
 	it('kopiuje, wycina i wkleja', () =>
 		withApp(
 			{ 'a.txt': 'raz dwa' },

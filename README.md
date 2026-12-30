@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File i Edit, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
+Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe i mysz. Następny będzie Git.
 
 ## Uruchomienie
 
@@ -28,6 +28,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `F1` | paleta poleceń |
 | `F10`, `Alt+F` | menu File: wszystkie działania na plikach i katalogach |
 | `F10` i `→`, `Alt+E` | menu Edit: cofanie, schowek, szukanie i komentarze |
+| `F10` i dwa razy `→`, `Alt+S` | menu Selection: zaznaczanie, powielanie i przesuwanie wierszy, kilka kursorów naraz |
 | `Ctrl+O` | otwórz katalog, repozytorium albo plik |
 | `Ctrl+N`, `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik bez nazwy, nowy plik w katalogu, nowy katalog |
 | `F2`, `Delete` w eksploratorze | zmień nazwę, usuń na stałe po potwierdzeniu |
@@ -47,6 +48,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
 | `Ctrl+J`, `Ctrl+Shift+J`, `Ctrl+Shift+W` | terminal: otwórz, wróć do niego lub ukryj; otwórz kolejny; zamknij |
 | `Ctrl+D` | usuń wiersz w pliku |
+| `Ctrl+K D` | zaznacz słowo, a potem kolejne takie same, żeby zmienić je naraz |
 | `Ctrl+Shift+[`, `Ctrl+Shift+]` | strona w górę, strona w dół |
 | `Enter`, `Spacja`, `←`, `→` w eksploratorze | otwórz, podejrzyj, zwiń, rozwiń |
 

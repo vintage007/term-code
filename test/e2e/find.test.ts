@@ -145,6 +145,6 @@ describe('szukanie w pliku', { concurrency: 4 }, () => {
 	it('Ctrl+F z palety w eksploratorze przenosi fokus do edytora', () =>
 		withApp({ 'a.txt': TEXT }, async app => {
 			await app.press(KEY.enter, 'Ln 1, Col 1');
-			await app.press(KEY.f6 + KEY.f1 + 'find' + KEY.enter + 'pies', '1 of 1');
+			await app.press(KEY.f6 + KEY.f1 + 'actions.find' + KEY.enter + 'pies', '1 of 1');
 		}));
 });

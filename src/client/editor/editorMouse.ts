@@ -58,6 +58,8 @@ export class EditorMouse implements MouseTarget {
 	}
 
 	private dispatch(event: MouseEvent, position: Position, inSelectionMode: boolean): void {
+		// Na Macu VS Code dodaje kursor z `Cmd`. Terminal go nie przekazuje, więc na każdym systemie zastępuje go `Ctrl`.
+		const isMetaForCursors = this.editor.getOption(EditorOption.multiCursorModifier) === 'metaKey';
 		this.controller.dispatchMouse({
 			position,
 			mouseColumn: this.cellAt(event.x) + 1,
@@ -66,8 +68,8 @@ export class EditorMouse implements MouseTarget {
 			inSelectionMode,
 			mouseDownCount: event.clicks,
 			altKey: event.alt,
-			ctrlKey: event.ctrl,
-			metaKey: false,
+			ctrlKey: event.ctrl && !isMetaForCursors,
+			metaKey: event.ctrl && isMetaForCursors,
 			shiftKey: event.shift,
 			leftButton: event.button === 'left',
 			middleButton: event.button === 'middle',

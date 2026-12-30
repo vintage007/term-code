@@ -53,7 +53,8 @@ describe('menu Edit', { concurrency: 4 }, () => {
 					assert.match(text(app), line);
 				}
 				await app.press(KEY.left, hasOnly(app, IN_FILE, IN_EDIT));
-				await app.press(KEY.left, hasOnly(app, IN_EDIT, IN_FILE), 'z pierwszego menu do ostatniego');
+				await app.press(KEY.left, 'Shrink Selection', 'z pierwszego menu do ostatniego');
+				await app.press(KEY.left, hasOnly(app, IN_EDIT, 'Shrink Selection'));
 				await app.press(KEY.escape, isClosed(app));
 				await app.press(KEY.alt('e'), IN_EDIT, 'Alt+E');
 				await app.press(KEY.f10, isClosed(app));

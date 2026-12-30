@@ -56,7 +56,7 @@ describe('menu File', { concurrency: 4 }, () => {
 			await app.until('plik.txt');
 			await app.press(KEY.f10 + 'nnotatka', /1 {2}notatka/);
 			assert.match(app.tabs, /Untitled-1 ●/);
-			assert.match(app.screen[0]!, /^ File {2}Edit +Untitled-1 - projekt - term-code/);
+			assert.match(app.screen[0]!, /^ File {2}Edit {2}Selection +Untitled-1 - projekt - term-code/);
 		}));
 
 	it('działa w najmniejszym oknie', () =>

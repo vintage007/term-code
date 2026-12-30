@@ -43,6 +43,8 @@ export class FindWidget extends Disposable implements EditorHeader {
 	private readonly replaceInput: TextInput;
 	private focusedStop: Stop | undefined;
 	private wasReplaceFocused = false;
+	/** Pola dostają właśnie tekst ze stanu szukania, więc ich zmiana nie może do niego wrócić. */
+	private isUpdating = false;
 
 	constructor(
 		editor: ICodeEditor,
@@ -54,8 +56,8 @@ export class FindWidget extends Disposable implements EditorHeader {
 		this.editor = editor as unknown as TerminalCodeEditor;
 		this.findInput = this._register(new TextInput(this.editor.services, 'Find', this.editor));
 		this.replaceInput = this._register(new TextInput(this.editor.services, 'Replace', this.editor));
-		this._register(this.findInput.onDidChange(searchString => state.change({ searchString }, true)));
-		this._register(this.replaceInput.onDidChange(replaceString => state.change({ replaceString }, false)));
+		this._register(this.findInput.onDidChange(searchString => this.changeState({ searchString }, true)));
+		this._register(this.replaceInput.onDidChange(replaceString => this.changeState({ replaceString }, false)));
 		for (const [stop, input] of [
 			['find', this.findInput],
 			['replace', this.replaceInput],
@@ -212,13 +214,23 @@ export class FindWidget extends Disposable implements EditorHeader {
 		if (stop === 'find' || stop === 'replace') {
 			this.wasReplaceFocused = stop === 'replace';
 		}
+		this.editor.setTextFocused(false);
 		this.editor.services.host.focusEditor();
+	}
+
+	/** Każda zmiana stanu kasuje opcje, które VS Code włącza na chwilę, np. całe słowa przy zaznaczaniu wystąpień. */
+	private changeState(change: Parameters<FindReplaceState['change']>[0], moveCursor: boolean): void {
+		if (!this.isUpdating) {
+			this.state.change(change, moveCursor);
+		}
 	}
 
 	private update(): void {
 		const { isRevealed, searchString, replaceString } = this.state;
+		this.isUpdating = true;
 		this.findInput.value = searchString;
 		this.replaceInput.value = replaceString;
+		this.isUpdating = false;
 		if (!isRevealed || (this.focusedStop && !this.stops.includes(this.focusedStop))) {
 			this.focusedStop = undefined;
 		}

@@ -86,6 +86,7 @@ export const MOUSE = {
 	doubleClick: (cell: Cell): string => MOUSE.click(cell).repeat(2),
 	shiftClick: (cell: Cell): string => mouse(4)(cell) + mouse(4, 'm')(cell),
 	altClick: (cell: Cell): string => mouse(8)(cell) + mouse(8, 'm')(cell),
+	ctrlClick: (cell: Cell): string => mouse(16)(cell) + mouse(16, 'm')(cell),
 	middleClick: (cell: Cell): string => mouse(1)(cell) + mouse(1, 'm')(cell),
 	rightClick: (cell: Cell): string => mouse(2)(cell) + mouse(2, 'm')(cell),
 	/** Przeciąga z jednego miejsca do drugiego. */

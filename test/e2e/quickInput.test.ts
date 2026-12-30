@@ -78,6 +78,7 @@ describe('paleta poleceń', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('a') + 'a.t', /│ a\.t +│/, 'usunięcie > przełącza na pliki');
 			await app.until('file results');
 			await app.press(KEY.ctrl('z'), />jeden/, 'Ctrl+Z cofa');
+			await app.press('>dwa', /│ >dwa +│/, 'cofnięcie przywróciło też zaznaczenie');
 			await app.press(KEY.ctrl('a') + KEY.paste('>file\nsave'), '>filesave', 'wklejenie nie dodaje wierszy');
 		}));
 });
