@@ -1,7 +1,7 @@
 # Node z .tools ma wersję z scripts/node.txt; wersja systemowa nie jest używana.
 export PATH := $(CURDIR)/.tools/node/bin:$(CURDIR)/node_modules/.bin:$(PATH)
 ARGS ?= .
-VERSION := $(shell sed -n 's/^[[:space:]]"version": "\(.*\)",$$/\1/p' package.json)
+VERSION := $(or $(shell ./scripts/version.sh),$(error Nie udało się ustalić wersji programu))
 IMAGE := term-code:$(VERSION)
 PROTO := prototypes/tui
 V ?= own

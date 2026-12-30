@@ -6,7 +6,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 arch=$(docker version --format '{{.Server.Arch}}')
-version=$(sed -n 's/^[[:space:]]"version": "\(.*\)",$/\1/p' package.json)
+version=$(./scripts/version.sh)
 
 # Najstarsze wspierane systemy mają glibc 2.28: Debian 10 i rodzina RHEL 8. Pozostałe dwa to najnowsze wydania.
 images='

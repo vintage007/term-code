@@ -23,6 +23,8 @@ make package    # paczki dla wszystkich systemów
 | `term-code-<wersja>-darwin-arm64.tar.gz` | Mac z Apple Silicon, macOS 13.5 lub nowszy |
 | `SHA256SUMS` | sumy kontrolne |
 
+Wersja z dopiskiem `rc` i numerem, np. `0.1.0-rc1`, to wydanie próbne przed właściwym `0.1.0`.
+
 Na Linuksie potrzebna jest biblioteka glibc 2.28 lub nowsza, czyli Debian 10, Ubuntu 20.04, RHEL 8 albo nowszy. Procesor serwera pokaże `uname -m`: `x86_64` to x64, a `aarch64` to arm64.
 
 ## Paczka na serwerze
