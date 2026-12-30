@@ -91,12 +91,18 @@ jobs:
           persist-credentials: false
       - run: make secrets
 
-  # A single result for the protection of main. Skipped jobs are fine, because that is how a documentation-only change ends.
+  # A single result for the protection of main. Only a documentation-only change may skip jobs. The condition names the good
+  # results, not the bad ones: a job that never got a machine ends with neither `failure` nor `cancelled`.
   checks-passed:
     if: always()
     needs: [changes, static, test, audit, secrets]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          echo "$NEEDS" | jq --exit-status '
+            (.changes.outputs.code == "false") as $docs_only
+            | all(.[]; .result == "success" or ($docs_only and .result == "skipped"))'
