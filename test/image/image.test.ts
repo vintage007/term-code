@@ -14,7 +14,7 @@ const IMAGE = process.env['TERM_CODE_IMAGE']!;
 const { uid, gid } = os.userInfo();
 const USER = ['--user', `${uid}:${gid}`];
 const docker = (...args: string[]): string => execFileSync('docker', args, { encoding: 'utf8', stdio: 'pipe' });
-/** W CI polecenie `docker` to Podman. Domyślnie dodaje on zapisywalne `/tmp`, więc test nie zauważyłby zapisu poza `/data`. */
+/** Poleceniem `docker` może być Podman. Domyślnie dodaje on zapisywalne `/tmp`, więc test nie zauważyłby zapisu poza `/data`. */
 const READ_ONLY = ['--read-only', ...(docker('version').includes('Podman') ? ['--read-only-tmpfs=false'] : [])];
 
 function start(fixture: Fixture, name: string): App {

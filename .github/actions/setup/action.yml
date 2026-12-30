@@ -1,0 +1,17 @@
+# Wspólne przygotowanie zadań, które potrzebują Node, pakietów i źródeł VS Code. Repozytorium musi być już pobrane.
+name: setup
+description: Node, pakiety i źródła VS Code
+runs:
+  using: composite
+  steps:
+    # Bez .tools/: pobranie Node trwa tyle samo, a jego suma jest sprawdzana tylko przy pobieraniu.
+    # Pakiety z pamięci podręcznej `npm ci` porównuje z sumami z package-lock.json.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+    # `make` 3.81 z macOS uruchamia proste polecenia z PATH systemu, a nie z Makefile.
+    - run: echo "$PWD/.tools/node/bin" >> "$GITHUB_PATH"
+      shell: bash
+    - run: make setup
+      shell: bash

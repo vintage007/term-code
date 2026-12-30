@@ -79,7 +79,7 @@ Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal, Git) to dwa procesy 
 | `lib/vscode` | źródła VS Code przypięte do wydania |
 | `licenses` | licencje dołączanych programów, których nie ma w ich pakietach |
 | `scripts` | instalacja Node, składanie paczek i ich testy |
-| `pipeline` | zadania GitLab CI |
+| `.github` | zadania GitHub Actions |
 
 Paczka to program z `out/`, Node, części natywne jednej platformy i licencje. Paczki dla wszystkich platform powstają z jednego buildu, a obraz Docker z tych samych paczek.
 
@@ -105,7 +105,7 @@ Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z 
 
 ## Rozwój
 
-`make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności. GitLab CI powtarza to dla każdego merge requesta (testy na x64 i arm64) i szuka sekretów w historii Git; dla zmian w samej dokumentacji szuka tylko sekretów.
+`make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności. GitHub Actions powtarza to dla każdego pull requesta (testy na Linuksie x64 i arm64 oraz na macOS) i szuka sekretów w historii Git; dla zmian w samej dokumentacji szuka tylko sekretów. To samo szukanie uruchomisz u siebie przez `make secrets`, jeśli masz Dockera.
 
 | Polecenie | Działanie |
 |---|---|
@@ -117,18 +117,26 @@ Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z 
 
 Node ma wersję i sumy kontrolne z `scripts/node.txt`. Plik wyjaśnia, dlaczego chwilowo jest nowszy niż w VS Code.
 
-CI buduje i sprawdza paczki oraz obraz tylko po utworzeniu tagu, więc po zmianie w nich uruchom te polecenia u siebie albo zrób wydanie próbne. Paczkę dla Maca sprawdza tylko `make test-package` na Macu, bo CI nie ma takiego komputera.
+CI buduje i sprawdza paczki oraz obraz tylko po utworzeniu tagu, więc po zmianie w nich uruchom te polecenia u siebie albo zrób wydanie próbne. Paczkę dla Maca CI sprawdza na macOS 15 i 26.
 
 ### Nowe wydanie
 
-1. Zmień `version` w `package.json` w merge requeście i scal go. Wpisz samą wersję, bez dopisku `rc`.
-2. W GitLabie wybierz „Code”, „Tags”, „New tag”. Jako źródło zostaw `main`, a jako nazwę wpisz:
+1. Zmień `version` w `package.json` w pull requeście i scal go. Wpisz samą wersję, bez dopisku `rc`.
+2. Utwórz tag na aktualnym `main` i wyślij go:
+
+   ```sh
+   git fetch origin
+   git tag v0.1.0-rc1 origin/main
+   git push origin v0.1.0-rc1
+   ```
+
+   Nazwa tagu decyduje o rodzaju wydania:
    - `v0.1.0-rc1`, żeby zrobić wydanie próbne. Następne to `rc2`, `rc3` i tak do `rc99`, już bez zmiany `package.json`;
    - `v0.1.0`, żeby zrobić właściwe wydanie.
 3. CI po kolei powtórzy wszystkie kontrole, zbuduje i sprawdzi paczki, a potem zbuduje z nich obraz i też go sprawdzi. Gdy któryś etap się nie uda, następny nie ruszy.
-4. Paczki z sumami kontrolnymi trafią na stronę „Deploy”, „Releases”, a obraz dla obu architektur do „Deploy”, „Container registry”. Są to te same pliki, które przeszły testy. Dopisek `rc1` mają w nazwie i w `term-code --version`.
+4. Paczki z sumami kontrolnymi trafią na stronę [Releases](https://github.com/vintage007/term-code/releases), a obraz dla obu architektur do rejestru `ghcr.io/vintage007/term-code`. Są to te same pliki, które przeszły testy. Dopisek `rc1` mają w nazwie i w `term-code --version`.
 
-Gdy numer w tagu nie zgadza się z `package.json`, wydanie nie powstanie. Tag w innej postaci, np. `v0.1.0-RC1`, niczego nie uruchomi.
+Gdy numer w tagu nie zgadza się z `package.json`, wydanie nie powstanie. Tag w innej postaci, np. `v0.1.0-RC1`, niczego nie uruchomi. Nie twórz wydania ręcznie na stronie Releases, bo CI nie doda wtedy do niego paczek.
 
 ## Licencja
 

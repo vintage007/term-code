@@ -1,0 +1,102 @@
+# Kontrole każdego pull requesta, gałęzi main i wydania. Polecenia są w Makefile; tu tylko środowisko i kolejność.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Nowe commity przerywają kontrole poprzednich.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Samej dokumentacji wystarcza skan sekretów. Wzorzec wymienia tylko ją, więc nowy rodzaj pliku domyślnie przechodzi
+  # wszystkie kontrole. Tak samo jest z wydaniem i wtedy, gdy nie da się ustalić, co się zmieniło.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          code=true
+          if [ "$GITHUB_REF_TYPE" = branch ] && files=$(git diff --name-only "$BASE...HEAD") && [ -n "$files" ]; then
+            echo "$files"
+            echo "$files" | grep -qvE '^(docs|\.claude)/|\.md$' || code=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  static:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make --keep-going format-check lint types
+
+  # Osobne zadanie, bo testy całego programu mają limity czasu i nie powinny dzielić maszyny z lintem i typami.
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make test
+
+  # Znane podatności w zależnościach.
+  audit:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make audit
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make secrets
+
+  # Jeden wynik do ochrony gałęzi main. Pominięte zadania są w porządku, bo tak kończy się zmiana samej dokumentacji.
+  checks-passed:
+    if: always()
+    needs: [changes, static, test, audit, secrets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

@@ -5,7 +5,7 @@
 - Nie edytuj plików w `lib/vscode` bezpośrednio. Konieczna zmiana to osobna, mała łatka w `patches/` z opisem: co zmienia, dlaczego i kiedy można ją usunąć.
 - Kolejność wyboru: użycie modułu bez zmian, potem konfiguracja (opis produktu w `build.mjs`), potem własna implementacja interfejsu z VS Code, potem podmiana modułu, a łatka na końcu.
 - Podmiana modułu to wpis w `overrides` w `build.mjs`: cały plik VS Code zastępuje nasz, bez zmiany submodułu. Plik ma opisywać, co zastępuje i dlaczego. Build przerywa się, gdy VS Code usunie podmieniany moduł.
-- Aktualizacja to osobny MR z gałęzi `upstream/<tag>`: nowy tag, nałożenie łatek, pełne testy, przegląd zmian w używanych modułach i licencjach.
+- Aktualizacja to osobny PR z gałęzi `upstream/<tag>`: nowy tag, nałożenie łatek, pełne testy, przegląd zmian w używanych modułach i licencjach.
 
 ## Czego używać
 - Bierz tylko moduły potrzebne działającej funkcji. Zanim napiszesz własną logikę edytora, skrótów, motywów, ustawień, wyszukiwania lub protokołu, poszukaj jej w `lib/vscode/src/vs`.

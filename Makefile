@@ -5,8 +5,9 @@ VERSION := $(or $(shell ./scripts/version.sh),$(error Nie udało się ustalić w
 IMAGE := term-code:$(VERSION)
 PROTO := prototypes/tui
 V ?= own
+GITLEAKS := docker.io/zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 
-.PHONY: setup build run check format-check lint types test audit format package test-package image test-image audit-image version prototypes prototype prototypes-bench
+.PHONY: setup build run check format-check lint types test audit secrets format package test-package image test-image audit-image version prototypes prototype prototypes-bench
 
 setup: ## Pobiera submoduł VS Code, Node i zależności
 	git submodule update --init --depth 1
@@ -37,10 +38,13 @@ test: build ## Testy jednostkowe, serwera i całego programu w emulowanym termin
 audit: ## Znane podatności w zależnościach
 	npm audit
 
+secrets: ## Szuka sekretów w całej historii Git; wymaga Dockera
+	docker run --rm --network none --volume "$(CURDIR):/repo:ro" $(GITLEAKS) git --redact --verbose /repo
+
 package: build ## Składa samodzielne paczki dla wszystkich platform do dist/
 	node scripts/package.mjs
 
-test-package: ## Sprawdza paczki z dist/ w czystych systemach; wymaga Dockera
+test-package: ## Sprawdza paczki z dist/ w czystych systemach; na Linuksie wymaga Dockera
 	./scripts/test-package.sh
 
 image: ## Buduje obraz Docker z paczek z dist/; dla obu architektur: PLATFORMS=linux/amd64,linux/arm64

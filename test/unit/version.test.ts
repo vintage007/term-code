@@ -5,8 +5,12 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 const { version: number } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+/** Zmienne są takie jak w GitHub Actions; pusty tag to zwykła gałąź. */
 const run = (tag: string): { status: number | null; stdout: string } =>
-	spawnSync('scripts/version.sh', { encoding: 'utf8', env: { ...process.env, CI_COMMIT_TAG: tag } });
+	spawnSync('scripts/version.sh', {
+		encoding: 'utf8',
+		env: { ...process.env, GITHUB_REF_TYPE: tag ? 'tag' : 'branch', GITHUB_REF_NAME: tag || 'main' },
+	});
 
 describe('wersja programu', () => {
 	for (const [tag, expected] of [

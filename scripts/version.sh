@@ -5,7 +5,8 @@ set -eu
 
 cd "$(dirname "$0")/.."
 number=$(sed -n 's/^[[:space:]]"version": "\(.*\)",$/\1/p' package.json)
-tag=${CI_COMMIT_TAG:-v$number}
+tag=v$number
+if [ "${GITHUB_REF_TYPE:-}" = tag ]; then tag=$GITHUB_REF_NAME; fi
 case ${tag#"v$number"} in
 	'' | -rc[1-9] | -rc[1-9][0-9]) echo "${tag#v}" ;;
 	*) echo "Tag $tag nie pasuje do wersji $number z package.json" >&2; exit 1 ;;

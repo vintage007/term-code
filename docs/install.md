@@ -9,7 +9,7 @@ Do funkcji Gita potrzebny jest program `git`. W obrazie już jest, a przy paczce
 
 ## Skąd wziąć paczki
 
-Są w GitLabie na stronie „Deploy”, „Releases”. Dopóki nie ma tam pierwszego wydania, zbuduj je na swoim komputerze; trafią do katalogu `dist/`:
+Są na stronie [Releases](https://github.com/vintage007/term-code/releases). Dopóki nie ma tam pierwszego wydania, zbuduj je na swoim komputerze; trafią do katalogu `dist/`:
 
 ```sh
 make setup      # raz
@@ -79,8 +79,7 @@ xattr -d com.apple.quarantine term-code-0.1.0-darwin-arm64.tar.gz
 Obraz wydanej wersji pobierzesz z rejestru projektu, a nazwę `term-code:0.1.0` w poleceniach poniżej zamień na pełną:
 
 ```sh
-docker login registry.gitlab.com
-docker pull registry.gitlab.com/vintage-group/term-code:0.1.0
+docker pull ghcr.io/vintage007/term-code:0.1.0
 ```
 
 Możesz też zbudować go sam z paczek w `dist/`:

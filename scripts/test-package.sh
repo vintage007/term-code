@@ -2,6 +2,7 @@
 # Sprawdza gotowe paczki z dist/ w czystych systemach: bez internetu, bez roota i bez niczego doinstalowanego.
 # Z repo pochodzi tylko sterownik testu. Paczkę dla macOS sprawdza tylko na Macu, bo nie ma jej jak uruchomić w kontenerze.
 # Kontenery mają architekturę komputera. Drugą sprawdza CI, bo emulacja na Macu nie zna wywołań, których używa `tar` z Fedory.
+# Na Macu bez Dockera, jak w CI, sprawdza samą paczkę dla macOS.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -39,6 +40,10 @@ for folder in dist node_modules out/test scripts; do
 	set -- "$@" --volume "$PWD/$folder:/repo/$folder:ro"
 done
 
+if [ "$(uname -s)" = Darwin ] && ! command -v docker > /dev/null; then
+	echo "Brak Dockera: paczka dla Linuksa nie jest sprawdzana"
+	images=
+fi
 # Systemy sprawdzamy naraz, bo nie zależą od siebie. Wynik każdego trafia do osobnego pliku, a plik `.failed` oznacza błąd.
 for image in $images; do
 	name="${image%@*} $arch"

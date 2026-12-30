@@ -9,7 +9,7 @@ Edytor kodu działający w całości w terminalu, w wyglądzie i obsłudze możl
 - **Rysowanie:** własna siatka komórek, bez biblioteki TUI. W prototypach Ink i terminal-kit gubiły klawisze przy długich seriach i psuły układ przy złożonych emoji.
 - **Rozszerzenia (etap 2):** Open VSX i pliki `.vsix`. Galerię da się wyłączyć w konfiguracji. Webview nie są obsługiwane.
 - **Dystrybucja:** samodzielna paczka i kontener Docker (`devops.md`).
-- **Hosting:** GitLab, merge requesty.
+- **Hosting:** publiczne repozytorium na GitHubie (`vintage007/term-code`), pull requesty (PR). Repo na GitLabie to archiwum sprzed przeniesienia.
 
 ## Platformy
 - Linux x64 i arm64: systemy oparte na Debianie i Fedorze, glibc 2.28 lub nowszy. To minimum serwera VS Code i Node 24.

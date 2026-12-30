@@ -1,0 +1,47 @@
+# Samodzielne paczki. Powstają raz, a potem te same pliki są sprawdzane na każdej platformie i trafiają do obrazu i wydania.
+name: package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  package-test:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        # Najstarszy i najnowszy macOS, jaki daje GitHub. Systemy Linux wybiera scripts/test-package.sh.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # `build` tylko dla testów; sprawdzane paczki pochodzą z zadania `package`.
+      - run: make build test-package
