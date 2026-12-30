@@ -111,8 +111,8 @@ export interface Fixture {
 	readonly remove: () => void;
 }
 
-export function createFixture(files: Record<string, string | Buffer>, folder = FIXTURES): Fixture {
-	const root = fs.realpathSync(fs.mkdtempSync(path.join(folder, 'tc-e2e-'))),
+export function createFixture(files: Record<string, string | Buffer>): Fixture {
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(FIXTURES, 'tc-e2e-'))),
 		work = path.join(root, 'projekt'),
 		data = path.join(root, 'dane');
 	fs.mkdirSync(work);

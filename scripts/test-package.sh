@@ -5,15 +5,15 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-arch=$(docker version --format '{{.Server.Arch}}')
+arch=$(uname -m)
 version=$(./scripts/version.sh)
 
 # Najstarsze wspierane systemy mają glibc 2.28: Debian 10 i rodzina RHEL 8. Pozostałe dwa to najnowsze wydania.
 images='
-debian:buster-20240612-slim@sha256:bb3dc79fddbca7e8903248ab916bb775c96ec61014b3d02b4f06043b604726dc
-almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
-debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
-fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+docker.io/library/debian:buster-20240612-slim@sha256:bb3dc79fddbca7e8903248ab916bb775c96ec61014b3d02b4f06043b604726dc
+docker.io/library/almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+docker.io/library/debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+docker.io/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
 '
 
 # Rozpakowuje paczkę tak jak użytkownik i uruchamia na niej test. Argumenty: archiwum, katalog na program.
@@ -29,8 +29,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 case $arch in
-	amd64) platform=linux-x64 ;;
-	arm64) platform=linux-arm64 ;;
+	x86_64) platform=linux-x64 ;;
+	aarch64 | arm64) platform=linux-arm64 ;;
 	*) echo "Niewspierana architektura: $arch" >&2; exit 1 ;;
 esac
 # Bez reszty `out/`, żeby test nie mógł przez pomyłkę użyć programu z repo.
