@@ -20,6 +20,10 @@ export interface MouseEvent extends Point, MouseModifiers {
 	/** Które to kliknięcie z rzędu w tym samym miejscu: 2 oznacza podwójne. */
 	readonly clicks: number;
 }
+/** Ruch bez wciśniętego przycisku. Terminal zgłasza go tylko wtedy, gdy program o to poprosi. */
+export interface HoverEvent extends Point {
+	readonly type: 'hover';
+}
 export interface WheelEvent extends Point, MouseModifiers {
 	readonly type: 'wheel';
 	/** Kierunek obrotu kółka: 1 oznacza w prawo i w dół. */
@@ -67,7 +71,12 @@ const WHEEL_DELTAS = [
 ];
 
 /** Zdarzenie z kodu xterm. `column` i `row` są liczone od jedynki. Brak oznacza zdarzenie, którego nie obsługujemy. */
-export function decodeMouse(code: number, column: number, row: number, isRelease: boolean): MouseEvent | WheelEvent | undefined {
+export function decodeMouse(
+	code: number,
+	column: number,
+	row: number,
+	isRelease: boolean,
+): MouseEvent | WheelEvent | HoverEvent | undefined {
 	if (![code, column, row].every(Number.isSafeInteger) || code < 0 || code >= EXTRA_BUTTONS || column < 1 || row < 1) {
 		return undefined;
 	}
@@ -84,8 +93,10 @@ export function decodeMouse(code: number, column: number, row: number, isRelease
 	}
 	const isMotion = (code & MOTION) !== 0;
 	if (index === RELEASE_BUTTON) {
-		// Stary zapis nie mówi, który przycisk puszczono, a ruch bez wciśniętego przycisku nic nie zmienia.
-		return isMotion ? undefined : { type: 'mouse', action: 'release', button: 'left', clicks: 1, ...common };
+		// Stary zapis nie mówi, który przycisk puszczono.
+		return isMotion
+			? { type: 'hover', x: common.x, y: common.y }
+			: { type: 'mouse', action: 'release', button: 'left', clicks: 1, ...common };
 	}
 	const action = isRelease ? 'release' : isMotion ? 'drag' : 'press';
 	return { type: 'mouse', action, button: BUTTONS[index]!, clicks: 1, ...common };

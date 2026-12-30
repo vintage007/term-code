@@ -33,7 +33,26 @@ export function registerContextMenus(): void {
 	});
 	registerEditorMenus();
 	registerSearchMenu();
+	registerSourceControlMenus();
 	registerTerminalMenus();
+}
+
+/** Nazwy i kolejność są z rozszerzenia Git w VS Code. Tam wybieranie do commita jest tylko pod ikoną, a tu też w menu. */
+function registerSourceControlMenus(): void {
+	const { inMergeGroup, inStagedGroup, inChangesGroup } = MenuContext;
+	const actions = [
+		['git.stage', 'Stage Changes', undefined, ContextKeyExpr.or(inMergeGroup, inChangesGroup)],
+		['git.unstage', 'Unstage Changes', undefined, inStagedGroup],
+		['git.clean', 'Discard Changes', undefined, inChangesGroup],
+	] as const;
+	registerMenu(MenuId.SCMResourceContext, {
+		navigation: [
+			['git.openChange', 'Open Changes', undefined, inMergeGroup.negate()],
+			['git.openFile', 'Open File'],
+		],
+		'1_modification': actions,
+	});
+	registerMenu(MenuId.SCMResourceGroupContext, { '1_modification': actions });
 }
 
 function registerEditorMenus(): void {

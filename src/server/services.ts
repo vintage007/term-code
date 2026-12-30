@@ -4,8 +4,15 @@
  */
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { userDirectory } from '../shared/userData.js';
-import { ENVIRONMENT_CHANNEL, RECOVERY_CHANNEL, SEARCH_CHANNEL, TERMINAL_CHANNEL, type RecoveredFile } from '../shared/protocol.js';
+import { trustedFoldersFile, userDirectory } from '../shared/userData.js';
+import {
+	ENVIRONMENT_CHANNEL,
+	GIT_CHANNEL,
+	RECOVERY_CHANNEL,
+	SEARCH_CHANNEL,
+	TERMINAL_CHANNEL,
+	type RecoveredFile,
+} from '../shared/protocol.js';
 import {
 	Emitter,
 	Event,
@@ -35,10 +42,12 @@ import {
 	type ServerParsedArgs,
 } from '../upstream/server.js';
 import { FileSystemChannel, RecoverableFileSystemProvider } from './files.js';
+import { GitChannel } from './gitChannel.js';
 import { FileLogger } from './log.js';
 import { RecoveryStore } from './recovery.js';
 import { SearchChannel } from './searchChannel.js';
 import { TerminalChannel } from './terminal.js';
+import { TrustStore } from './trust.js';
 
 export class SocketServer<TContext = string> extends IPCServer<TContext> {
 	private readonly didConnect: Emitter<ClientConnectionEvent>;
@@ -94,6 +103,7 @@ export async function setupServerServices(
 	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
 	socketServer.registerChannel(SEARCH_CHANNEL, new SearchChannel());
 	socketServer.registerChannel(TERMINAL_CHANNEL, new TerminalChannel(log, productService));
+	socketServer.registerChannel(GIT_CHANNEL, new GitChannel(new TrustStore(trustedFoldersFile(dataDirectory)), log));
 	return { socketServer, instantiationService };
 }
 

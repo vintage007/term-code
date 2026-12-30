@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { encodeMouse, type MouseModes } from '../../src/client/panel/terminalMouse.js';
 import { TerminalSelection } from '../../src/client/panel/terminalSelection.js';
-import { decodeMouse } from '../../src/client/terminal/mouse.js';
+import { decodeMouse, type MouseEvent, type WheelEvent } from '../../src/client/terminal/mouse.js';
+
+const decode = (...args: Parameters<typeof decodeMouse>): MouseEvent | WheelEvent => {
+	const event = decodeMouse(...args);
+	assert.ok(event && event.type !== 'hover');
+	return event;
+};
 
 describe('mysz dla programu w terminalu', () => {
 	const [PRESS, RELEASE, DRAG, WHEEL_UP, WHEEL_LEFT] = [
-		decodeMouse(0, 3, 2, false)!,
-		decodeMouse(2, 3, 2, true)!,
-		decodeMouse(32 + 4, 3, 2, false)!,
-		decodeMouse(64, 3, 2, false)!,
-		decodeMouse(66, 3, 2, false)!,
+		decode(0, 3, 2, false),
+		decode(2, 3, 2, true),
+		decode(32 + 4, 3, 2, false),
+		decode(64, 3, 2, false),
+		decode(66, 3, 2, false),
 	];
 	const cases: [string, MouseModes, (string | undefined)[]][] = [
 		['wyłączona', { tracking: 'none', isSgr: true }, [undefined, undefined, undefined, undefined, undefined]],
@@ -29,7 +35,7 @@ describe('mysz dla programu w terminalu', () => {
 		);
 	}
 	it('stary zapis pomija kolumny, których nie umie podać', () => {
-		const far = decodeMouse(0, 200, 1, false)!;
+		const far = decode(0, 200, 1, false);
 		assert.equal(encodeMouse(far, { tracking: 'any', isSgr: false }), undefined);
 		assert.equal(encodeMouse(far, { tracking: 'any', isSgr: true }), '\x1b[<0;200;1M');
 	});

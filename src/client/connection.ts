@@ -2,11 +2,13 @@ import * as net from 'node:net';
 import { SERVER_START_TIMEOUT_MS } from '../shared/limits.js';
 import {
 	ENVIRONMENT_CHANNEL,
+	GIT_CHANNEL,
 	RECOVERY_CHANNEL,
 	REMOTE_AUTHORITY,
 	SEARCH_CHANNEL,
 	TERMINAL_CHANNEL,
 	type EnvironmentChannelCommands,
+	type GitChannelCommands,
 	type RecoveryChannelCommands,
 	type SearchChannelCommands,
 	type SearchChannelEvents,
@@ -68,6 +70,7 @@ export interface ServerConnection {
 		event: K,
 		args: TerminalChannelEvents[K]['args'],
 	): Event<TerminalChannelEvents[K]['event']>;
+	git<K extends keyof GitChannelCommands>(command: K, args: GitChannelCommands[K]['args']): Promise<GitChannelCommands[K]['result']>;
 	dispose(): void;
 }
 
@@ -146,6 +149,7 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 		onSearchEvent: (event, args) => channel(SEARCH_CHANNEL).listen(event, args),
 		terminal: (command, args) => channel(TERMINAL_CHANNEL).call(command, args),
 		onTerminalEvent: (event, args) => channel(TERMINAL_CHANNEL).listen(event, args),
+		git: (command, args) => channel(GIT_CHANNEL).call(command, args),
 		dispose: () => {
 			files.dispose();
 			connection.dispose();

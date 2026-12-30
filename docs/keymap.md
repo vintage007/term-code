@@ -10,7 +10,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 
 | Klawisz w tabelach | Na klawiaturze Apple |
 |---|---|
-| `F1`, `F2`, `F3`, `F4`, `F6`, `F10` | `Fn` z tym samym klawiszem, np. `Fn+F10` |
+| `F1`, `F2`, `F3`, `F4`, `F6`, `F7`, `F10` | `Fn` z tym samym klawiszem, np. `Fn+F10` |
 | `Home`, `End` | `Fn+←`, `Fn+→` |
 | `PageUp`, `PageDown` | `Fn+↑`, `Fn+↓` albo `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* |
 | `Delete` | `Fn+Backspace` |
@@ -30,7 +30,8 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 | Numer wiersza | zaznacza wiersz, przeciąganie kilka |
 | `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, [dodaj kursor](#kilka-kursorów-naraz); o ile terminal je przekazuje |
 | Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
-| Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny |
+| Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny, a gdy jest schowany, wystarczy na nią [najechać](#więcej-miejsca-na-porównanie) |
+| Lista zmian Gita | kliknięcie pokazuje zmiany w pliku, podwójne do nich przechodzi; `+` wybiera do commita, `-` wycofuje, `↶` odrzuca zmiany |
 | Listy, pola, przyciski, menu na pasku, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy innego menu od razu je otwiera |
 | Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
 | Lista skrótów | podwójne kliknięcie zmienia skrót |
@@ -58,6 +59,7 @@ Opcja dotyczy tylko programów, które obsługują mysz, więc w zwykłej powło
 | Karta | zamknij ją, pozostałe, te po prawej, zapisane albo wszystkie; zapisz; kopiuj ścieżkę; pokaż plik w eksploratorze |
 | Edytor | zaznacz wszystkie wystąpienia słowa („Change All Occurrences”), wytnij, kopiuj, wklej, paleta poleceń |
 | Pole tekstowe | cofnij, ponów, wytnij, kopiuj, wklej, zaznacz wszystko |
+| Zmiana na liście Gita | pokaż zmiany, otwórz plik, wybierz do commita lub wycofaj, odrzuć zmiany |
 | Wynik szukania w projekcie | zamień, usuń z listy, kopiuj ten wiersz, ścieżkę albo wszystkie wyniki; pokaż plik w eksploratorze |
 | Terminal | kopiuj, wklej, zaznacz wszystko, wyczyść, zakończ; na jego karcie „Kill Terminal”, a obok kart „New Terminal” |
 | Lista skrótów | wszystkie działania na skrócie |
@@ -262,6 +264,7 @@ W polu jest ścieżka, a pod nią zawartość katalogu.
 | `Ctrl+Shift+E`\* | przejdź do eksploratora i z powrotem; pokaże też ukryty pasek boczny |
 | `Ctrl+0`\*, `Ctrl+1`\* | przejdź do paska bocznego, do edytora |
 | `Ctrl+Shift+F`\* | pokaż wyszukiwanie w projekcie |
+| `Ctrl+K G`, `Ctrl+Shift+G`\* | pokaż [Git](#git) |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
 | `Ctrl+J` | otwórz terminal lub przejdź do niego; z terminala: ukryj go |
 
@@ -282,6 +285,63 @@ W eksploratorze:
 | `Ctrl+Alt+C`, `Ctrl+Shift+Alt+C`\* | kopiuj pełną ścieżkę, ścieżkę względem otwartego katalogu |
 
 Z palety (`F1`): „Open in Integrated Terminal” otwiera terminal w wybranym katalogu, a „Reveal Active File in Explorer View” zaznacza na liście otwarty plik.
+
+## Git
+
+`Ctrl+K G`, czyli `Ctrl+K`, puść i samo `G`, albo ikona `⎇` po lewej otwiera widok „Source Control”. Działa w katalogu z repozytorium i w jego podkatalogach.
+
+**Za pierwszym razem program zapyta, czy ufasz autorom repozytorium.** Ustawienia zapisane w repozytorium mogą kazać Gitowi uruchamiać programy na tym komputerze, więc bez Twojej zgody program nie uruchamia Gita wcale. Własnemu lub firmowemu repozytorium zwykle możesz zaufać: naciśnij `Enter`. Zgodę program pamięta.
+
+### Jak zrobić commit
+
+1. Otwórz widok: `Ctrl+K G`. Lista „Changes” pokazuje zmienione pliki. Litera na końcu to rodzaj zmiany: `M` zmieniony, `U` nowy, `D` usunięty, `R` o nowej nazwie, `!` konflikt.
+2. Strzałkami wybierz plik i naciśnij `Spację`, żeby [zobaczyć, co się w nim zmieniło](#co-się-zmieniło).
+3. Naciśnij `+`, żeby wybrać plik do commita. Przejdzie do „Staged Changes”, a zaznaczy się następny. Na nagłówku „Changes” `+` wybiera wszystkie pliki naraz.
+4. Naciśnij `Tab` i wpisz opis. `Enter` dodaje w opisie nowy wiersz.
+5. Naciśnij `Tab`, a na przycisku `✓ Commit` klawisz `Enter`.
+
+Gdy niczego nie wybierzesz, program zapyta, czy zatwierdzić wszystkie zmiany.
+
+Na liście zmian:
+
+| Skrót | Działanie |
+|---|---|
+| `Enter` | pokaż zmiany i przejdź do nich; na nagłówku: zwiń lub rozwiń grupę |
+| `Spacja` | to samo, ale zostań na liście |
+| `+` albo `=` | wybierz do commita |
+| `-` | wycofaj z commita; plik na dysku się nie zmienia |
+| `Delete`, `Backspace` | odrzuć zmiany, po potwierdzeniu; nowy plik znika z dysku |
+| `Tab`, `Shift+Tab` | przejdź między opisem, przyciskiem i listą |
+| `Ctrl+Enter`\* w opisie | zrób commit |
+
+- **Odrzuconych zmian nie da się odzyskać.** Plik wraca do wersji wybranej do commita, a gdy jej nie ma, do ostatniego commita.
+- **Commit obejmuje to, co jest na dysku.** O niezapisane pliki program zapyta.
+- **Zmiany zrobione w terminalu**, np. przez `git add`, lista pokaże po kilku sekundach. `F1` i „Git: Refresh” odświeża ją od razu.
+- **Konflikt** (`!`) otwiera się jako zwykły plik. Popraw go, zapisz i naciśnij `+`.
+- Z palety (`F1`) działają też polecenia dla otwartego pliku, np. „Git: Open Changes” i „Git: Stage Changes”.
+
+### Co się zmieniło
+
+Zmiany widać w dwóch kolumnach: po lewej poprzednia wersja, po prawej nowa. Usunięte wiersze mają czerwone tło i znak `-`, a dodane zielone i `+`. Ukośniki `╱╱╱` wypełniają miejsce, w którym druga strona ma dodatkowe wiersze.
+
+| Skrót | Działanie |
+|---|---|
+| `F7`, `Shift+F7` | następna, poprzednia zmiana; także `Alt+F5`, `Shift+Alt+F5` |
+| `Ctrl+B` | schowaj lub pokaż pasek boczny |
+| `Ctrl+F` | szukaj po stronie, na której jest kursor |
+| `Ctrl+W` | zamknij porównanie |
+
+- **Po prawej możesz od razu poprawiać plik** i zapisać go przez `Ctrl+S`. Lewa strona jest tylko do odczytu, tak samo jak obie strony pliku wybranego już do commita.
+- Na drugą stronę przejdziesz kliknięciem albo przez `F1` i „Focus Other Side of Comparison”.
+- `F1` i „Git: Open File” otwiera sam plik w tym samym miejscu.
+
+### Więcej miejsca na porównanie
+
+Naciśnij `Ctrl+B` albo kliknij ikonę `⎇`: pasek boczny się schowa, a obie kolumny się poszerzą. Pasek wróci, gdy:
+
+- naciśniesz `Ctrl+B`,
+- **najedziesz myszą na jedną z ikon po lewej** i zatrzymasz na niej wskaźnik na chwilę. Kursor zostaje w porównaniu, więc możesz dalej pisać,
+- klikniesz ikonę.
 
 ## Terminal
 

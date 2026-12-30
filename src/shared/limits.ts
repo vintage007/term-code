@@ -57,5 +57,21 @@ export const MAX_TERMINAL_SIDE = 1_000;
 /** Tyle przewiniętych wierszy pamięta terminal, jak w VS Code. */
 export const TERMINAL_SCROLLBACK_ROWS = 1_000;
 
+/** Tyle zmienionych plików obejmuje lista Gita, jak domyślne `git.statusLimit` w VS Code. */
+export const MAX_GIT_CHANGES = 10_000;
+
+/** Tyle ścieżek może mieć jedno polecenie: plik o zmienionej nazwie ma dwie. */
+export const MAX_GIT_PATHS = 2 * MAX_GIT_CHANGES;
+
+export const MAX_PATH_LENGTH = 4096;
+
+export const MAX_COMMIT_MESSAGE_LENGTH = 100_000;
+
+/** Po tym czasie przerywamy odczyt z repozytorium, np. na zawieszonym dysku sieciowym. */
+export const GIT_READ_TIMEOUT_MS = 60_000;
+
+/** Commit może uruchamiać testy ustawione w repozytorium, więc na zmiany czekamy dłużej. */
+export const GIT_WRITE_TIMEOUT_MS = 30 * 60_000;
+
 /** Dowiązanie do gniazda musi zmieścić się w `sockaddr_un`; mniejszy limit ma macOS. */
 export const MAX_SOCKET_PATH_BYTES = 103;

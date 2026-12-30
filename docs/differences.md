@@ -13,11 +13,14 @@ Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje k
 | `Ctrl+J` | pokazuje lub ukrywa panel | otwiera terminal, wraca do niego, a z terminala ukrywa panel | jeden skrót, który działa w każdym terminalu, wystarcza do pracy z terminalem i plikami |
 | `Ctrl+Shift+J` poza wyszukiwaniem | brak | kolejny terminal | leży obok `Ctrl+J`; ``Ctrl+Shift+` `` też działa |
 | `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a następne wystąpienie zaznacza `Ctrl+K D` |
-| `Ctrl+K D` | porównuje plik z zapisaną wersją | zaznacza następne wystąpienie | życzenie autora; `Ctrl+D` usuwa wiersz, a porównywania plików jeszcze nie ma |
+| `Ctrl+K D` | porównuje plik z zapisaną wersją | zaznacza następne wystąpienie | życzenie autora; `Ctrl+D` usuwa wiersz, a porównywania z zapisaną wersją jeszcze nie ma |
 | `Ctrl+Shift+W` w terminalu | zamyka okno programu | kończy powłokę i zamyka jej kartę | życzenie autora; `Ctrl+W` w powłoce usuwa słowo |
 | `Ctrl+C` w terminalu z zaznaczonym tekstem | na Linuksie przerywa program, na Windows kopiuje | kopiuje i usuwa zaznaczenie; następny przerywa program | klasyczny terminal nie odróżnia `Ctrl+Shift+C` od `Ctrl+C` |
 | `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
 | `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
+| `Ctrl+K G` | brak | pokazuje „Source Control” | skrót z VS Code, `Ctrl+Shift+G`, też działa, ale klasyczny terminal go nie przekazuje |
+| `+`, `=`, `-`, `Delete` i `Backspace` na liście zmian Gita | brak | wybierają do commita, wycofują i odrzucają zmiany | VS Code ma te działania tylko pod myszą |
+| `F7`, `Shift+F7` w porównaniu | otwierają podgląd zmian dla czytników ekranu | następna i poprzednia zmiana | skrót z VS Code, `Alt+F5`, też działa, ale na klawiaturze Apple wymaga kilku klawiszy naraz |
 | `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | brak | przesuwają kartę | skrót z VS Code, `Ctrl+Shift+PageUp` i `Ctrl+Shift+PageDown`, też działa, ale wymaga brakujących klawiszy, a część terminali go przejmuje |
 | `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
 | `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File, a z niego strzałkami w bok Edit i Selection | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
@@ -57,7 +60,7 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | „Copy Relative Path” na głównym katalogu | niedostępne | VS Code kopiuje wtedy pusty tekst |
 | „Open in Integrated Terminal” | także w palecie | każde polecenie ma działać bez myszy; VS Code ma je tylko w menu |
 | Zamykanie kilku kart naraz | karta znika od razu po odpowiedzi na pytanie o jej zmiany | VS Code zamyka karty dopiero po ostatniej odpowiedzi, a po „Don't Save” i późniejszym „Cancel” odrzuca zmiany w karcie, która zostaje |
-| Mysz: wskazywanie bez klikania | nic nie podświetla i nie pokazuje dymków | każdy ruch myszy obciążałby łącze SSH |
+| Mysz: wskazywanie bez klikania | otwiera tylko schowany pasek boczny, po zatrzymaniu na ikonie; poza tym nic nie podświetla i nie pokazuje dymków | życzenie autora; każdy ruch myszy obciążałby łącze SSH, więc program prosi o nie terminal tylko przy schowanym pasku |
 | Mysz: przeciąganie | zaznacza tekst oraz przenosi pliki w eksploratorze i karty na pasku; nie przenosi tekstu, nie otwiera plików upuszczonych na edytor i nie zmienia rozmiaru paneli | jeszcze niezrobione |
 | Przeciąganie pliku | dokąd trafi, mówi też pasek stanu | terminal nie pokaże nazwy przy wskaźniku, a przy małej liczbie kolorów podświetlenie słabo widać |
 | Pytanie po upuszczeniu pliku | zawsze, bez „Do not ask me again” | nie ma jeszcze ustawień, w których program zapamiętałby odpowiedź |
@@ -89,9 +92,21 @@ Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `C
 | Koniec programu | kończy też powłoki i to, co w nich działa; zadania w tle (`&`) zależą od powłoki, jak przy zamknięciu każdego terminala | serwer kończy się razem z klientem |
 | Szukanie w projekcie | wyniki jako lista plików, bez drzewa katalogów, edytora wyników i szukania tylko w otwartych plikach | jeszcze niezrobione |
 | Strzałki w polach szukania w projekcie | przechodzą do następnego pola i do wyników | pola mają jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS |
-| Podgląd zamiany w projekcie | na liście wyników, bez porównania plików obok siebie | nie ma jeszcze widoku porównania |
+| Podgląd zamiany w projekcie | na liście wyników, bez porównania plików obok siebie | jeszcze niezrobione |
 | Zamiana w plikach, które nie są otwarte | nie można jej cofnąć; program o tym uprzedza | VS Code cofa ją dla wielu plików naraz, a u nas cofanie działa w karcie |
 | Zamiana po zmianie pliku na dysku | pomija miejsca, których treść się zmieniła, i podaje ich liczbę | bezpieczeństwo: na serwerze pliki zmieniają też inni |
+| Zaufanie do katalogu (Workspace Trust) | program pyta dopiero przy otwarciu widoku Gita, a bez zgody nie działa tylko Git | nic innego nie uruchamia dziś programów z otwartego katalogu; zgodę cofa usunięcie wpisu z `~/.term-code/trusted-folders.json` |
+| Git: zakres | zmiany, wybieranie do commita, odrzucanie i commit; bez gałęzi, `pull` i `push`, historii, `stash`, poprawiania ostatniego commita, zakładania repozytorium i kilku repozytoriów naraz | jeszcze niezrobione; te rzeczy zrobisz w terminalu |
+| Git: gałąź | w tytule widoku, a nie na pasku stanu | zmiany gałęzi jeszcze nie ma |
+| Git: odświeżanie listy | co kilka sekund, i tylko gdy ją lub porównanie widać; w dużym repozytorium rzadziej | VS Code śledzi wszystkie katalogi, co na serwerze zajmuje dużo zasobów systemu |
+| Git: hasła | Git nie może zapytać o hasło w terminalu; commit podpisywany kluczem z hasłem udaje się wtedy, gdy hasło pamięta agent | pytanie pojawiłoby się na ekranie zajętym przez program |
+| Git: nazwy plików z ukośnikiem wstecznym | działania na takim pliku są odrzucane | VS Code zamienia ten znak na `/` i zmieniłby inny plik |
+| Git: wycofanie z commita pliku o nowej nazwie | wycofuje też usunięcie starej | w VS Code stara nazwa zostaje na liście jako usunięta |
+| Konflikty Gita | plik otwiera się ze znacznikami, bez edytora scalania | jeszcze niezrobione |
+| Porównanie plików | zawsze obok siebie | życzenie autora; VS Code w wąskim oknie pokazuje zmiany jedna pod drugą |
+| Porównanie: zmiany samych odstępów | widoczne | VS Code je domyślnie pomija i ma do tego przycisk, którego jeszcze nie ma |
+| Porównanie: bardzo różne pliki | po 0,3 s kończy z mniej dokładnym wynikiem | VS Code liczy w osobnym wątku do 5 s; u nas wstrzymałoby to klawiaturę |
+| Zmiany Gita w eksploratorze i przy numerach wierszy | brak | jeszcze niezrobione |
 | Pliki większe niż 50 MB | szukanie w projekcie je pomija | program ich nie otwiera, a długi wiersz musiałby zmieścić się w pamięci |
 | Czas szukania w projekcie | najwyżej 5 minut; potem wyniki są niepełne i program to mówi | katalogiem może być nawet `/` |
 | Szybkie otwieranie | tylko pliki, bez symboli (`@`, `#`) i samego `:` | symbole wymagają rozszerzeń językowych, czyli kolejnego etapu |

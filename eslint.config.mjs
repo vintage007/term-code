@@ -2,7 +2,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const only = (message, ...group) => ({ group, message });
-const VSCODE = only('Moduły VS Code importuj przez src/upstream.', 'vs/*');
+const VSCODE = only('Moduły VS Code importuj przez src/upstream.', 'vs/*', 'vscode-git/*', 'vscode');
 const DISK = {
 	paths: ['node:fs', 'node:fs/promises', 'node:child_process'].map(name => ({
 		name,

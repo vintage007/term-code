@@ -15,6 +15,21 @@ export interface RenderedView {
 	readonly cursor: { readonly x: number; readonly y: number } | undefined;
 }
 
+/** Wyróżnienia porównania plików według klasy CSS z VS Code: całe wiersze, a na nich zmienione fragmenty. */
+const DIFF_LAYERS = [
+	{ className: 'line-insert', color: 'diffEditor.insertedLineBackground' },
+	{ className: 'line-delete', color: 'diffEditor.removedLineBackground' },
+	{ className: 'char-insert', color: 'diffEditor.insertedTextBackground' },
+	{ className: 'char-delete', color: 'diffEditor.removedTextBackground' },
+] as const;
+/** Znak przy numerze zmienionego wiersza. Widać go także w terminalu bez kolorów. */
+const DIFF_SIGNS = [
+	{ className: 'line-insert', sign: '+' },
+	{ className: 'line-delete', sign: '-' },
+] as const;
+/** Wypełnia miejsce, w którym druga strona porównania ma wiersze, a ta nie. */
+const GAP = '╱';
+
 /** Wyróżnienia szukania według klasy CSS z VS Code, od najniższej warstwy. */
 const FIND_LAYERS = [
 	{ className: 'findScope', color: 'editor.findRangeHighlightBackground' },
@@ -29,8 +44,12 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 		{ width, height, contentLeft, contentWidth, lineNumbersWidth } = editor.getOption(EditorOption.layoutInfo);
 	const top = Math.floor(viewModel.viewLayout.getCurrentScrollTop()),
 		left = Math.floor(viewModel.viewLayout.getCurrentScrollLeft());
-	const firstLine = top + 1,
-		lastLine = Math.min(viewModel.getLineCount(), top + height);
+	const {
+		startLineNumber: firstLine,
+		endLineNumber: lastLine,
+		relativeVerticalOffset,
+		bigNumbersDelta,
+	} = viewModel.viewLayout.getLinesViewportData();
 	// Dzięki temu VS Code koloruje najpierw to, co widać.
 	viewModel.setViewport(firstLine, lastLine, firstLine);
 	viewModel.visibleLinesStabilized();
@@ -38,18 +57,26 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 	const states = viewModel.getCursorStates().map(state => state.viewState),
 		primary = states[0]!;
 	const highlightLine = editor.getOption(EditorOption.renderLineHighlight) !== 'none' && states.every(state => state.selection.isEmpty());
-	const paintFindMatches = findMatchPainter(editor, theme, new Range(firstLine, 1, lastLine, viewModel.getLineMaxColumn(lastLine)));
+	const decorations = viewModel.getDecorationsInViewport(new Range(firstLine, 1, lastLine, viewModel.getLineMaxColumn(lastLine))),
+		paintDifferences = decorationPainter(editor, theme, decorations, DIFF_LAYERS),
+		paintFindMatches = decorationPainter(editor, theme, decorations, FIND_LAYERS);
 	const guides = viewModel.getLinesIndentGuides(firstLine, lastLine),
 		activeGuide = viewModel.getActiveIndentGuide(primary.position.lineNumber, firstLine, lastLine);
 	const { indentSize } = viewModel.model.getOptions();
-	const rows: Row[] = [];
-	for (let line = firstLine; line < firstLine + height; line++) {
-		const isCurrent = line === primary.position.lineNumber;
-		const bg = theme.color(isCurrent && highlightLine ? 'editor.lineHighlightBackground' : background, background);
-		if (line > lastLine) {
-			rows.push([{ text: ' '.repeat(width), fg: bg, bg }]);
+	const contentHeight = viewModel.viewLayout.getVerticalOffsetAfterLineNumber(viewModel.getLineCount(), true);
+	const rows = Array.from({ length: height }, (_, y): Row => {
+		const isGap = top + y < contentHeight;
+		return [
+			{ text: (isGap ? GAP : ' ').repeat(width), fg: theme.color('diffEditor.diagonalFill', background), bg: theme.color(background) },
+		];
+	});
+	for (let line = firstLine; line <= lastLine; line++) {
+		const y = relativeVerticalOffset[line - firstLine]! + bigNumbersDelta - top;
+		if (y < 0 || y >= height) {
 			continue;
 		}
+		const isCurrent = line === primary.position.lineNumber;
+		const bg = theme.color(isCurrent && highlightLine ? 'editor.lineHighlightBackground' : background, background);
 		const cells = textCells(viewModel, line, left, contentWidth, bg, theme);
 		const active = activeGuide.startLineNumber <= line && line <= activeGuide.endLineNumber ? activeGuide.indent : -1;
 		for (let level = 0; level < guides[line - firstLine]!; level++) {
@@ -60,6 +87,7 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 			cell.text = INDENT_GUIDE;
 			cell.fg = theme.color(level + 1 === active ? 'editorIndentGuide.activeBackground1' : 'editorIndentGuide.background1');
 		}
+		paintDifferences(cells, line, left);
 		for (const { selection } of states) {
 			if (!selection.isEmpty() && selection.startLineNumber <= line && line <= selection.endLineNumber) {
 				const from = line === selection.startLineNumber ? editor.cellOffset(line, selection.startColumn) : 0;
@@ -83,11 +111,16 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 				extra.selected = true;
 			}
 		}
-		rows.push([gutter(viewModel, line, isCurrent, lineNumbersWidth, contentLeft, bg, theme), ...join(cells)]);
+		const sign = DIFF_SIGNS.find(({ className }) =>
+			decorations.some(
+				({ range, options }) => options.className === className && range.startLineNumber <= line && line <= range.endLineNumber,
+			),
+		)?.sign;
+		rows[y] = [gutter(viewModel, line, isCurrent, lineNumbersWidth, contentLeft, sign, bg, theme), ...join(cells)];
 	}
 
 	const x = editor.cellOffset(primary.position.lineNumber, primary.position.column) - left,
-		y = primary.position.lineNumber - firstLine;
+		y = viewModel.viewLayout.getVerticalOffsetForLineNumber(primary.position.lineNumber) - top;
 	return { rows, cursor: focused && x >= 0 && x < contentWidth && y >= 0 && y < height ? { x: contentLeft + x, y } : undefined };
 }
 
@@ -98,14 +131,20 @@ function paint(cells: Cell[], from: number, to: number, bg: string, isSelected: 
 	}
 }
 
-/** Jak w VS Code, znalezione fragmenty przykrywają zaznaczenie. */
-function findMatchPainter(editor: TerminalCodeEditor, theme: Theme, viewport: Range): (cells: Cell[], line: number, left: number) => void {
-	const decorations = editor.viewModel.getDecorationsInViewport(viewport);
-	const layers = FIND_LAYERS.map(({ className, color }) => ({
-		isCurrent: className === 'currentFindMatch',
-		color,
-		decorations: decorations.filter(({ options }) => options.className === className),
-	})).filter(layer => layer.decorations.length);
+/** Jak w VS Code, znalezione fragmenty przykrywają zaznaczenie, a ono różnice między plikami. */
+function decorationPainter(
+	editor: TerminalCodeEditor,
+	theme: Theme,
+	decorations: ReturnType<ViewModel['getDecorationsInViewport']>,
+	styles: readonly { readonly className: string; readonly color: string }[],
+): (cells: Cell[], line: number, left: number) => void {
+	const layers = styles
+		.map(({ className, color }) => ({
+			isCurrent: className === 'currentFindMatch',
+			color,
+			decorations: decorations.filter(({ options }) => options.className === className),
+		}))
+		.filter(layer => layer.decorations.length);
 	return (cells, line, left) => {
 		for (const { isCurrent, color, decorations: layerDecorations } of layers) {
 			for (const { range, options } of layerDecorations) {
@@ -127,13 +166,14 @@ function gutter(
 	isCurrent: boolean,
 	numberWidth: number,
 	width: number,
+	sign: string | undefined,
 	bg: string,
 	theme: Theme,
 ): Span {
 	const model = viewModel.coordinatesConverter.convertViewPositionToModelPosition(new Position(line, 1));
 	const text = numberWidth && model.column === 1 ? String(model.lineNumber) : '';
 	return {
-		text: text.padStart(numberWidth).padEnd(width),
+		text: `${text.padStart(numberWidth)}${sign ?? ''}`.padEnd(width),
 		fg: theme.color(isCurrent ? 'editorLineNumber.activeForeground' : 'editorLineNumber.foreground'),
 		bg,
 	};

@@ -17,6 +17,7 @@ import {
 	CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE,
 } from '../../upstream/keybindings.js';
 import { QuickPickFocus } from '../../upstream/quickInput.js';
+import { ACCEPT_COMMIT } from '../scm/sourceControlView.js';
 import { SearchContext, SearchStateKey, SearchUIState } from '../../upstream/textSearch.js';
 import { registerContextMenus } from '../menu/contextMenus.js';
 import { registerEditMenu } from '../menu/editMenu.js';
@@ -31,8 +32,11 @@ const { inExplorer, inTerminal } = MenuContext,
 	inList = ContextKeyExpr.has('listFocus'),
 	inTerminalSelection = ContextKeyExpr.and(inTerminal, MenuContext.hasTerminalSelection),
 	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
+	{ inMergeGroup, inStagedGroup, inChangesGroup } = MenuContext,
+	inChangeList = ContextKeyExpr.or(inMergeGroup, inStagedGroup, inChangesGroup),
 	inTextInput = EditorContextKeys.textInputFocus,
 	hasNotification = ContextKeyExpr.has('notificationToastsVisible'),
+	isInComparison = ContextKeyExpr.has('textCompareEditorActive'),
 	inQuickInput = ContextKeyExpr.has('inQuickOpen'),
 	inFilePicker = ContextKeyExpr.and(inQuickInput, ContextKeyExpr.has('inFilesPicker'));
 const digit = (index: number): number => KeyMod.Alt | (KeyCode.Digit0 + index);
@@ -204,6 +208,13 @@ const COMMANDS: readonly Definition[] = [
 	// Jak w VS Code, z eksploratora ten sam skrót wraca do edytora.
 	['workbench.view.explorer', 'View: Show Explorer', w => w.toggleExplorerFocus(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE]],
 	['workbench.view.search', 'View: Show Search', w => w.showSearch()],
+	// Skrót z `Ctrl+K` jest pierwszy, bo działa w każdym terminalu, a listy pokazują pierwszy. Drugi jest z VS Code.
+	[
+		'workbench.view.scm',
+		'View: Show Source Control',
+		w => w.showSourceControl(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyG), KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyG],
+	],
 	['workbench.action.focusSideBar', 'View: Focus into Primary Side Bar', w => w.focusSideBar(), [KeyMod.CtrlCmd | KeyCode.Digit0]],
 	['workbench.action.focusActiveEditorGroup', 'View: Focus Active Editor Group', w => w.focusEditor()],
 	['workbench.action.focusFirstEditorGroup', 'View: Focus First Editor Group', w => w.focusEditor(), [KeyMod.CtrlCmd | KeyCode.Digit1]],
@@ -443,6 +454,46 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Enter],
 		ContextKeyExpr.and(isReplaceActive, inSearchView),
 	],
+
+	['git.refresh', 'Git: Refresh', w => w.git.refresh()],
+	['git.openChange', 'Git: Open Changes', w => w.openChange(), [KeyCode.Enter], inChangeList],
+	['git.openFile', 'Git: Open File', w => w.openChangedFile()],
+	// VS Code ma te działania tylko pod myszą. Plus i minus działają na liście zmian, gdzie nic się nie wpisuje. Plus działa
+	// też bez `Shift`.
+	[
+		'git.stage',
+		'Git: Stage Changes',
+		w => w.changeInGit('stage'),
+		[KeyCode.Equal, KeyMod.Shift | KeyCode.Equal],
+		ContextKeyExpr.or(inMergeGroup, inChangesGroup),
+	],
+	['git.unstage', 'Git: Unstage Changes', w => w.changeInGit('unstage'), [KeyCode.Minus], inStagedGroup],
+	// Klawiatura Apple nie ma osobnego Delete.
+	['git.clean', 'Git: Discard Changes', w => w.changeInGit('discard'), [KeyCode.Delete, KeyCode.Backspace], inChangesGroup],
+	['git.stageAll', 'Git: Stage All Changes', w => w.changeAllInGit('stage')],
+	['git.unstageAll', 'Git: Unstage All Changes', w => w.changeAllInGit('unstage')],
+	['git.cleanAll', 'Git: Discard All Changes', w => w.changeAllInGit('discard')],
+	['git.commit', 'Git: Commit', w => w.commit('smart')],
+	['git.commitStaged', 'Git: Commit Staged', w => w.commit('staged')],
+	['git.commitAll', 'Git: Commit All', w => w.commit('all')],
+	[ACCEPT_COMMIT, undefined, w => w.commit('smart'), [KeyMod.CtrlCmd | KeyCode.Enter], ContextKeyExpr.has('scmRepository')],
+	// `F7` jest pierwszy, bo `Alt+F5` na klawiaturze Apple to cztery klawisze naraz. W VS Code `F7` robi to samo w podglądzie zmian.
+	[
+		'workbench.action.compareEditor.nextChange',
+		'Go to Next Change',
+		w => w.diffEditor?.goToDifference(1),
+		[KeyCode.F7, KeyMod.Alt | KeyCode.F5],
+		isInComparison,
+	],
+	[
+		'workbench.action.compareEditor.previousChange',
+		'Go to Previous Change',
+		w => w.diffEditor?.goToDifference(-1),
+		[KeyMod.Shift | KeyCode.F7, KeyMod.Alt | KeyMod.Shift | KeyCode.F5],
+		isInComparison,
+	],
+	// W VS Code to polecenie nie ma nazwy w palecie, a bez myszy inaczej nie da się przejść na drugą stronę.
+	['workbench.action.compareEditor.focusOtherSide', 'View: Focus Other Side of Comparison', w => w.diffEditor?.focusOtherSide()],
 
 	[
 		'workbench.action.openGlobalKeybindings',

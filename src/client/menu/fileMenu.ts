@@ -24,6 +24,10 @@ export const MenuContext = {
 	hasEditorsToTheRight: ContextKeyExpr.has('activeEditorIsLastInGroup').negate(),
 	isEditorDirty: ContextKeyExpr.has('activeEditorIsDirty'),
 	hasEditorFile: ContextKeyExpr.has('isFileSystemResource'),
+	/** Grupa wybranej zmiany na liście w widoku „Source Control”. Nazwa z VS Code. */
+	inMergeGroup: ContextKeyExpr.equals('scmResourceGroup', 'merge'),
+	inStagedGroup: ContextKeyExpr.equals('scmResourceGroup', 'index'),
+	inChangesGroup: ContextKeyExpr.equals('scmResourceGroup', 'workingTree'),
 	/** Plik z karty leży w otwartym katalogu. */
 	isEditorInFolder: ContextKeyExpr.has('editorIsInFolder'),
 } as const;
