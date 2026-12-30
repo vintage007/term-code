@@ -1,0 +1,17 @@
+# Shared setup for jobs that need Node, packages and the VS Code sources. The repository must already be checked out.
+name: setup
+description: Node, packages and the VS Code sources
+runs:
+  using: composite
+  steps:
+    # Without .tools/: downloading Node takes just as long, and its checksum is verified only on download.
+    # `npm ci` compares cached packages with the checksums in package-lock.json.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+    # `make` 3.81 from macOS runs simple commands with the system PATH, not the one from the Makefile.
+    - run: echo "$PWD/.tools/node/bin" >> "$GITHUB_PATH"
+      shell: bash
+    - run: make setup
+      shell: bash

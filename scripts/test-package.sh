@@ -1,23 +1,24 @@
 #!/bin/sh
-# Sprawdza gotowe paczki z dist/ w czystych systemach: bez internetu, bez roota i bez niczego doinstalowanego.
-# Z repo pochodzi tylko sterownik testu. Paczkę dla macOS sprawdza tylko na Macu, bo nie ma jej jak uruchomić w kontenerze.
-# Kontenery mają architekturę komputera. Drugą sprawdza CI, bo emulacja na Macu nie zna wywołań, których używa `tar` z Fedory.
+# Tests the finished packages from dist/ on clean systems: no internet, no root and nothing extra installed.
+# Only the test driver comes from the repo. The macOS package is tested only on a Mac, because it cannot run in a container.
+# Containers have the computer's architecture. CI covers the other one, because emulation on a Mac lacks system calls that Fedora's `tar` uses.
+# On a Mac without Docker, as in CI, only the macOS package is tested.
 set -eu
 
 cd "$(dirname "$0")/.."
-arch=$(docker version --format '{{.Server.Arch}}')
-version=$(sed -n 's/^[[:space:]]"version": "\(.*\)",$/\1/p' package.json)
+arch=$(uname -m)
+version=$(./scripts/version.sh)
 
-# Najstarsze wspierane systemy mają glibc 2.28: Debian 10 i rodzina RHEL 8. Pozostałe dwa to najnowsze wydania.
+# The oldest supported systems have glibc 2.28: Debian 10 and the RHEL 8 family. The other two are the newest releases.
 images='
-debian:buster-20240612-slim@sha256:bb3dc79fddbca7e8903248ab916bb775c96ec61014b3d02b4f06043b604726dc
-almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
-debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
-fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+docker.io/library/debian:buster-20240612-slim@sha256:bb3dc79fddbca7e8903248ab916bb775c96ec61014b3d02b4f06043b604726dc
+docker.io/library/almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+docker.io/library/debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+docker.io/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
 '
 
-# Rozpakowuje paczkę tak jak użytkownik i uruchamia na niej test. Argumenty: archiwum, katalog na program.
-# shellcheck disable=SC2016 # zmienne rozwija dopiero powłoka w kontenerze
+# Unpacks the package the way a user does and runs the test on it. Arguments: the archive, the folder for the program.
+# shellcheck disable=SC2016 # the shell in the container expands the variables
 run_test='
 	tar -xzf "$1" -C "$2"
 	program=$2/$(basename "$1" .tar.gz)
@@ -29,17 +30,21 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 case $arch in
-	amd64) platform=linux-x64 ;;
-	arm64) platform=linux-arm64 ;;
-	*) echo "Niewspierana architektura: $arch" >&2; exit 1 ;;
+	x86_64) platform=linux-x64 ;;
+	aarch64 | arm64) platform=linux-arm64 ;;
+	*) echo "Unsupported architecture: $arch" >&2; exit 1 ;;
 esac
-# Bez reszty `out/`, żeby test nie mógł przez pomyłkę użyć programu z repo.
+# Without the rest of `out/`, so that the test cannot use the program from the repo by mistake.
 set --
 for folder in dist node_modules out/test scripts; do
 	set -- "$@" --volume "$PWD/$folder:/repo/$folder:ro"
 done
 
-# Systemy sprawdzamy naraz, bo nie zależą od siebie. Wynik każdego trafia do osobnego pliku, a plik `.failed` oznacza błąd.
+if [ "$(uname -s)" = Darwin ] && ! command -v docker > /dev/null; then
+	echo "No Docker: the Linux package is not tested"
+	images=
+fi
+# The systems are tested at once, because they are independent. Each result goes to its own file, and a `.failed` file means an error.
 for image in $images; do
 	name="${image%@*} $arch"
 	log=$work/$(echo "$name" | tr '/: ' '___')
@@ -59,6 +64,6 @@ for log in "$work"/*.log; do
 	cat "$log"
 done
 if cat "$work"/*.failed 2>/dev/null; then
-	echo "Paczka nie działa w systemach wymienionych wyżej" >&2
+	echo "The package does not work on the systems listed above" >&2
 	exit 1
 fi

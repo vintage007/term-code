@@ -1,68 +1,72 @@
-# Node z .tools ma wersję z scripts/node.txt; wersja systemowa nie jest używana.
+# Node in .tools has the version from scripts/node.txt; the system version is not used.
 export PATH := $(CURDIR)/.tools/node/bin:$(CURDIR)/node_modules/.bin:$(PATH)
 ARGS ?= .
-VERSION := $(shell sed -n 's/^[[:space:]]"version": "\(.*\)",$$/\1/p' package.json)
+VERSION := $(or $(shell ./scripts/version.sh),$(error Could not determine the program version))
 IMAGE := term-code:$(VERSION)
 PROTO := prototypes/tui
 V ?= own
+GITLEAKS := docker.io/zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 
-.PHONY: setup build run check format-check lint types test audit format package test-package image test-image audit-image version prototypes prototype prototypes-bench
+.PHONY: setup build run check format-check lint types test audit secrets format package test-package image test-image audit-image version prototypes prototype prototypes-bench
 
-setup: ## Pobiera submoduł VS Code, Node i zależności
+setup: ## Downloads the VS Code submodule, Node and dependencies
 	git submodule update --init --depth 1
 	./scripts/install-node.sh
 	npm ci --no-audit --no-fund
 
-build: ## Buduje program do out/
+build: ## Builds the program into out/
 	node build.mjs
 
-run: build ## Buduje i uruchamia: make run ARGS=ścieżka
+run: build ## Builds and runs: make run ARGS=path
 	@node out/cli.mjs $(ARGS)
 
-check: ## Format, lint, typy i testy, równolegle
+check: ## Formatting, lint, types and tests, in parallel
 	$(MAKE) --no-print-directory -j4 format-check lint types test
 
 format-check:
 	prettier --check --log-level warn 'src/**/*.ts' 'test/**/*.ts' '*.mjs' 'scripts/*.mjs'
 
-lint: ## Analiza statyczna i granice architektury
+lint: ## Static analysis and architecture boundaries
 	eslint .
 
 types:
 	node scripts/typecheck.mjs
 
-test: build ## Testy jednostkowe, serwera i całego programu w emulowanym terminalu
+test: build ## Unit, server and whole-program tests in an emulated terminal
 	node --test --test-force-exit --import ./scripts/flush-test-output.mjs 'out/test/{unit,server,e2e}/**/*.test.mjs'
 
-audit: ## Znane podatności w zależnościach
+audit: ## Known vulnerabilities in dependencies
 	npm audit
 
-package: build ## Składa samodzielne paczki dla wszystkich platform do dist/
+secrets: ## Scans the whole Git history for secrets; requires Docker
+	docker run --rm --network none --volume "$(CURDIR):/repo:ro" $(GITLEAKS) git --redact --verbose /repo
+
+package: build ## Builds standalone packages for all platforms in dist/
 	node scripts/package.mjs
 
-test-package: ## Sprawdza paczki z dist/ w czystych systemach; wymaga Dockera
+test-package: ## Tests the packages from dist/ on clean systems; on Linux requires Docker
 	./scripts/test-package.sh
 
-image: ## Buduje obraz Docker z paczek z dist/; dla obu architektur: PLATFORMS=linux/amd64,linux/arm64
+image: ## Builds the Docker image from the packages in dist/; for both architectures: PLATFORMS=linux/amd64,linux/arm64
 	docker buildx build --load $(if $(PLATFORMS),--platform $(PLATFORMS)) --tag $(IMAGE) .
 
-test-image: ## Sprawdza obraz: działanie, pliki użytkownika, zatrzymanie
+test-image: ## Tests the image: basic features, user files, stopping
 	./scripts/test-image.sh $(IMAGE)
 
-audit-image: ## Znane podatności w obrazie, dla których jest poprawka
+audit-image: ## Known vulnerabilities in the image that have a fix
 	./scripts/audit-image.sh $(IMAGE)
 
 format:
 	prettier --write --log-level warn 'src/**/*.ts' 'test/**/*.ts' '*.mjs' 'scripts/*.mjs'
 
-version: ## Wypisuje wersję programu
+version: ## Prints the program version
 	@echo $(VERSION)
 
-prototypes: ## Buduje prototypy TUI
+prototypes: ## Builds the TUI prototypes
 	cd $(PROTO) && npm ci --silent --no-audit --no-fund && node build.mjs
 
-prototype: ## Uruchamia prototyp: make prototype V=own|ink|tk
+prototype: ## Runs a prototype: make prototype V=own|ink|tk
 	@cd $(PROTO) && node out/$(V).mjs out/projekt/src/textModel.ts out/projekt/src/znaki.ts
 
-prototypes-bench: ## Mierzy prototypy w emulowanym terminalu
+prototypes-bench: ## Measures the prototypes in an emulated terminal
 	cd $(PROTO) && node bench.mjs && node bench-robust.mjs && node bench-long.mjs && node bench-keys.mjs
