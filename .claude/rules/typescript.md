@@ -8,26 +8,26 @@ paths:
   - "tsconfig*.json"
 ---
 
-# TypeScript i architektura
+# TypeScript and architecture
 
-## Architektura
-- `src/cli` uruchamia całość, `src/client` to TUI, `src/server` to serwer, `src/shared` to typy i protokół, `src/upstream` to adaptery do VS Code.
-- `src/client` i `src/server` nie importują się nawzajem. Wspólne rzeczy są w `src/shared`, które nie zależy od żadnego z nich.
-- Klient nie sięga do plików, procesów ani Gita w obszarze roboczym przez `fs` lub `child_process`. Robi to serwer. Inaczej tryb zdalny nie zadziała.
-- Różnice między Linuksem a macOS trzymaj w jednym module. Nie zakładaj `/proc` ani systemu plików rozróżniającego wielkość liter. Ścieżka gniazda Unix ma na macOS limit 103 bajtów.
-- Zależności przekazuj przez konstruktor. Interfejsy usług bierz z VS Code, jeśli istnieją.
+## Architecture
+- `src/cli` starts everything, `src/client` is the TUI, `src/server` is the server, `src/shared` is types and the protocol, `src/upstream` is adapters to VS Code.
+- `src/client` and `src/server` do not import each other. Shared things are in `src/shared`, which depends on neither of them.
+- The client does not reach for files, processes or Git in the workspace through `fs` or `child_process`. The server does that. Otherwise remote mode will not work.
+- Keep differences between Linux and macOS in one module. Do not assume `/proc` or a case-sensitive file system. On macOS the path of a Unix socket is limited to 103 bytes.
+- Pass dependencies through the constructor. Take service interfaces from VS Code if they exist.
 
-## Kod
-- `strict`, moduły ESM, bez `any` i bez `@ts-ignore`. Dane z zewnątrz mają typ `unknown` do czasu walidacji.
-- Zasoby (nasłuchy, procesy, gniazda, timery) zwalniaj przez `IDisposable` i `DisposableStore` z VS Code.
-- Długie operacje przyjmują `CancellationToken` i mają timeout. `AbortSignal` tylko na styku z obcym API.
-- Każdy `Promise` jest oczekiwany albo ma obsługę błędu. Kontekst błędu dodawaj przez `new Error("...", { cause })`.
-- Nie blokuj pętli zdarzeń: bez synchronicznego I/O poza startem, a ciężkie obliczenia w wątku roboczym.
+## Code
+- `strict`, ESM modules, no `any` and no `@ts-ignore`. Data from outside has the type `unknown` until it is validated.
+- Release resources (listeners, processes, sockets, timers) through `IDisposable` and `DisposableStore` from VS Code.
+- Long operations accept a `CancellationToken` and have a timeout. `AbortSignal` only where we meet someone else's API.
+- Every `Promise` is awaited or has error handling. Add error context with `new Error("...", { cause })`.
+- Do not block the event loop: no synchronous I/O outside startup, and heavy computation in a worker thread.
 
-## Testy
-- Testy tabelaryczne, pliki w katalogu tymczasowym, bez stałych opóźnień do synchronizacji i bez dostępu do internetu.
-- Poprawka błędu zaczyna się od testu, który ten błąd odtwarza.
-- Klienta testuj na sztucznym serwerze, a serwer przez protokół. Pełną ścieżkę sprawdza kilka testów end-to-end.
+## Tests
+- Table-driven tests, files in a temporary folder, no fixed delays for synchronization and no internet access.
+- A bug fix starts with a test that reproduces the bug.
+- Test the client on a fake server, and the server through the protocol. A few end-to-end tests check the full path.
 
-## Przed zakończeniem zadania
-Uruchom i doprowadź do sukcesu: `make check` (format, typy, lint, testy), `make build` i `make audit`. Jeśli cel jeszcze nie istnieje, powiedz, czego nie sprawdzono.
+## Before finishing a task
+Run and bring to success: `make check` (formatting, types, lint, tests), `make build` and `make audit`. If a target does not exist yet, say what was not checked.

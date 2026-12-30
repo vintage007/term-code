@@ -1,132 +1,143 @@
 # term-code
 
-Edytor kodu działający w całości w terminalu, w wyglądzie i obsłudze możliwie najbliższy VS Code. Powstaje na kodzie [Code - OSS](https://github.com/microsoft/vscode). Jest przeznaczony na serwery bez interfejsu graficznego i przeglądarki, np. bastion hosty.
+A code editor that runs entirely in the terminal and looks and works as much like VS Code as possible. It is built on the code of [Code - OSS](https://github.com/microsoft/vscode). It is meant for servers without a graphical interface or a browser, such as bastion hosts.
 
-Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
+This project is not a Microsoft product and is not endorsed by Microsoft.
 
-## Stan
+## Status
 
-Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, ustawienia użytkownika i projektu z motywami kolorów i automatycznym zapisem, własne skróty klawiszowe, mysz oraz Git: lista zmian, porównanie obok siebie, commit (także z poprawieniem ostatniego i od razu z wysłaniem), historia z odwracaniem i kopiowaniem commitów, gałęzie, `pull` i `push`.
+The first part of the local version works: the File, Edit and Selection menus, an Explorer that creates, copies, moves, renames and deletes files, tabs, editing with syntax highlighting and VS Code commands, saving with protection against data loss, the Command Palette, quick file opening, find and replace in a file and across the project, a terminal, user and project settings with color themes and auto save, custom keyboard shortcuts, the mouse, and Git: the list of changes, side-by-side comparison, commits (including amending the last one and pushing right away), history with reverting and cherry-picking commits, branches, `pull` and `push`.
 
-## Uruchomienie
+## Running
 
-Na serwerze najwygodniej użyć samodzielnej paczki, która działa po rozpakowaniu: bez roota, internetu i instalowania Node. Jest też obraz Docker. Oba sposoby krok po kroku: [docs/install.md](docs/install.md).
+On a server, the easiest way is the standalone package, which works as soon as you unpack it: no root, no internet and no Node installation. There is also a Docker image. Both ways step by step: [docs/install.md](docs/install.md).
 
-Ze źródeł:
+From source:
 
 ```sh
-make setup                 # raz: submoduł VS Code, Node i zależności
-make run ARGS=~/projekt    # katalog albo plik; bez ARGS bieżący katalog
+make setup                 # once: the VS Code submodule, Node and dependencies
+make run ARGS=~/project    # a folder or a file; without ARGS, the current folder
 ```
 
-Bez `make`, po zbudowaniu: `.tools/node/bin/node out/cli.mjs ~/projekt`.
+Without `make`, after building: `.tools/node/bin/node out/cli.mjs ~/project`.
 
-Wspierane systemy: Linux x64 i arm64 z glibc 2.28 lub nowszym oraz macOS 13.5 lub nowszy na Apple Silicon.
+Supported systems: Linux x64 and arm64 with glibc 2.28 or newer, and macOS 13.5 or newer on Apple Silicon.
 
-## Skróty
+## Shortcuts
 
-Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przekazuje `Cmd`. Najważniejsze są poniżej, pełna lista w [docs/keymap.md](docs/keymap.md), a różnice w [docs/differences.md](docs/differences.md).
+The VS Code shortcuts for Linux apply, also on a Mac, because the terminal does not pass on `Cmd`. The most important ones are below, the full list is in [docs/keymap.md](docs/keymap.md), and the differences are in [docs/differences.md](docs/differences.md).
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `F1` | paleta poleceń |
-| `F10`, `Alt+F` | menu File: wszystkie działania na plikach i katalogach |
-| `F10` i `→`, `Alt+E` | menu Edit: cofanie, schowek, szukanie i komentarze |
-| `F10` i dwa razy `→`, `Alt+S` | menu Selection: zaznaczanie, powielanie i przesuwanie wierszy, kilka kursorów naraz |
-| `Ctrl+O` | otwórz katalog, repozytorium albo plik |
-| `Ctrl+N`, `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik bez nazwy, nowy plik w katalogu, nowy katalog |
-| `F2`, `Delete` w eksploratorze | zmień nazwę, usuń na stałe po potwierdzeniu |
-| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` w eksploratorze | skopiuj, wytnij, wklej do zaznaczonego katalogu |
-| `Ctrl+P` | otwórz plik po nazwie; `nazwa:12` przechodzi do wiersza |
-| `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
-| `Ctrl+Shift+F`, `Ctrl+Shift+H` | szukaj, zamień w projekcie; bez rozszerzonych klawiszy: `F1` i „Find in Files” |
-| `F4`, `Shift+F4` | następne, poprzednie trafienie w projekcie |
-| `Ctrl+K G` | Git: zmienione pliki; `+` wybiera do commita, `-` wycofuje, `Spacja` pokazuje zmiany; [jak zrobić commit](docs/keymap.md#jak-zrobić-commit), [poprawić go lub od razu wysłać](docs/keymap.md#inne-rodzaje-commita), [zmienić gałąź](docs/keymap.md#gałęzie), [pobrać i wysłać zmiany](docs/keymap.md#pobieranie-i-wysyłanie-pull-i-push) |
-| `Ctrl+K H` | historia commitów; `Enter` pokazuje, co zmienił commit, a `Spacja`, [co można z nim zrobić](docs/keymap.md#co-można-zrobić-z-commitem): revert, cherry-pick, reset… |
-| `F7`, `Shift+F7` | następna, poprzednia zmiana w porównaniu |
-| `Tab`, `Spacja` przy szukaniu | przejdź do opcji, włącz lub wyłącz |
-| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
-| `Ctrl+W`, `Ctrl+Q` | zamknij kartę, zakończ |
-| `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | następna karta, poprzednia, karta o numerze |
-| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | przesuń kartę w lewo, w prawo |
-| `Ctrl+K Ctrl+S` | skróty klawiszowe: zmień, dodaj kolejny do tego samego polecenia, przywróć domyślny |
-| `Ctrl+K Ctrl+T` | motyw kolorów |
-| `F1` i „Open User Settings” | [ustawienia](docs/settings.md): wcięcia, automatyczny zapis, ukryte pliki i inne |
-| `F6` | przejdź do następnej części okna: edytor, terminal, pasek boczny |
-| `Ctrl+Shift+E` | przejdź do eksploratora i z powrotem |
-| `Ctrl+B` | pokaż lub ukryj pasek boczny; ukryty otworzy też najechanie na ikonę po lewej |
-| `Ctrl+J`, `Ctrl+Shift+J`, `Ctrl+Shift+W` | terminal: otwórz, wróć do niego lub ukryj; otwórz kolejny; zamknij |
-| `Ctrl+D` | usuń wiersz w pliku |
-| `Ctrl+K D` | zaznacz słowo, a potem kolejne takie same, żeby zmienić je naraz |
-| `Ctrl+Shift+[`, `Ctrl+Shift+]` | strona w górę, strona w dół |
-| `Enter`, `Spacja`, `←`, `→` w eksploratorze | otwórz, podejrzyj, zwiń, rozwiń |
+| `F1` | Command Palette |
+| `F10`, `Alt+F` | File menu: everything you can do with files and folders |
+| `F10` and `→`, `Alt+E` | Edit menu: undo, clipboard, find and comments |
+| `F10` and `→` twice, `Alt+S` | Selection menu: selecting, copying and moving lines, multiple cursors |
+| `Ctrl+O` | open a folder, a repository or a file |
+| `Ctrl+N`, `Ctrl+K N`, `Ctrl+K Shift+N` | new untitled file, new file in a folder, new folder |
+| `F2`, `Delete` in the Explorer | rename, delete permanently after confirmation |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` in the Explorer | copy, cut, paste into the selected folder |
+| `Ctrl+P` | open a file by name; `name:12` goes to that line |
+| `Ctrl+F`, `Ctrl+H` | find, replace; `F3` and `Shift+F3` move between matches |
+| `Ctrl+Shift+F`, `Ctrl+Shift+H` | find, replace in the project; without extended keys: `F1` and "Find in Files" |
+| `F4`, `Shift+F4` | next, previous match in the project |
+| `Ctrl+K G` | Git: changed files; `+` stages, `-` unstages, `Space` shows the changes; [how to make a commit](docs/keymap.md#how-to-make-a-commit), [amend it or push it right away](docs/keymap.md#other-kinds-of-commits), [switch branches](docs/keymap.md#branches), [pull and push changes](docs/keymap.md#pull-and-push) |
+| `Ctrl+K H` | commit history; `Enter` shows what a commit changed, and `Space`, [what you can do with it](docs/keymap.md#what-you-can-do-with-a-commit): revert, cherry-pick, reset… |
+| `F7`, `Shift+F7` | next, previous change in the comparison |
+| `Tab`, `Space` while searching | go to the options, turn one on or off |
+| `Ctrl+S`, `Ctrl+K S` | save, save all |
+| `Ctrl+W`, `Ctrl+Q` | close the tab, quit |
+| `Ctrl+]`, `Ctrl+[`, `Alt+1`…`Alt+9` | next tab, previous tab, tab with that number |
+| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | move the tab left, right |
+| `Ctrl+K Ctrl+S` | keyboard shortcuts: change one, add another to the same command, restore the default |
+| `Ctrl+K Ctrl+T` | color theme |
+| `F1` and "Open User Settings" | [settings](docs/settings.md): indentation, auto save, hidden files and more |
+| `F6` | go to the next part of the window: editor, terminal, side bar |
+| `Ctrl+Shift+E` | go to the Explorer and back |
+| `Ctrl+B` | show or hide the side bar; when hidden, it also opens when you point at an icon on the left |
+| `Ctrl+J`, `Ctrl+Shift+J`, `Ctrl+Shift+W` | terminal: open it, return to it or hide it; open another one; close it |
+| `Ctrl+D` | delete a line in a file |
+| `Ctrl+K D` | select a word, then the next identical ones, to change them all at once |
+| `Ctrl+Shift+[`, `Ctrl+Shift+]` | page up, page down |
+| `Enter`, `Space`, `←`, `→` in the Explorer | open, preview, collapse, expand |
 
-W edytorze działają polecenia VS Code dotyczące kursora, słów, wierszy, wcięć i komentarzy.
+The VS Code commands for the cursor, words, lines, indentation and comments work in the editor.
 
-Mysz działa jak w VS Code: klikanie, zaznaczanie, przeciąganie plików i kart, kółko i menu pod prawym przyciskiem, także w terminalu. W iTerm2 prawy przycisk trzeba raz [włączyć w ustawieniach](docs/keymap.md#menu-pod-prawym-przyciskiem). Szczegóły: [docs/keymap.md](docs/keymap.md#mysz), a osobno [jak zaznaczyć i skopiować tekst](docs/keymap.md#jak-zaznaczyć-i-skopiować-tekst) i [jak przenieść plik, katalog lub kartę](docs/keymap.md#jak-przenieść-plik-katalog-lub-kartę). To samo da się zrobić z klawiatury; wyjątkiem jest fragment tekstu w terminalu, bo tam klawiatura zaznacza tylko całość („Terminal: Select All”).
+The mouse works as in VS Code: clicking, selecting, dragging files and tabs, the wheel and the right-click menu, also in the terminal. In iTerm2 the right button has to be [enabled once in the settings](docs/keymap.md#right-click-menu). Details: [docs/keymap.md](docs/keymap.md#mouse), and separately [how to select and copy text](docs/keymap.md#how-to-select-and-copy-text) and [how to move a file, folder or tab](docs/keymap.md#how-to-move-a-file-folder-or-tab). The keyboard can do all of this too; the one exception is selecting part of the text in the terminal, because there the keyboard only selects everything ("Terminal: Select All").
 
-## Budowa
+## Architecture
 
-Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal, Git) to dwa procesy połączone gniazdem Unix. Rozmawiają protokołem VS Code, dzięki czemu później klient połączy się też z serwerem na innym komputerze.
+The client (the interface) and the server (files, search, terminal, Git) are two processes connected by a Unix socket. They speak the VS Code protocol, so later the client will also be able to connect to a server on another computer.
 
-| Katalog | Zawartość |
+| Folder | Contents |
 |---|---|
-| `src/cli` | uruchamianie programu i serwera |
-| `src/client` | interfejs: terminal, edytor, okno |
-| `src/server` | serwer VS Code ograniczony do potrzebnych usług |
-| `src/shared` | umowa między klientem a serwerem, limity |
-| `src/upstream` | jedyne miejsce, które importuje moduły VS Code |
-| `lib/vscode` | źródła VS Code przypięte do wydania |
-| `licenses` | licencje dołączanych programów, których nie ma w ich pakietach |
-| `scripts` | instalacja Node, składanie paczek i ich testy |
-| `pipeline` | zadania GitLab CI |
+| `src/cli` | starting the program and the server |
+| `src/client` | the interface: terminal, editor, window |
+| `src/server` | the VS Code server limited to the services we need |
+| `src/shared` | the contract between client and server, limits |
+| `src/upstream` | the only place that imports VS Code modules |
+| `lib/vscode` | VS Code sources pinned to a release |
+| `licenses` | licenses of bundled programs whose packages do not include them |
+| `scripts` | installing Node, building the packages and testing them |
+| `.github` | GitHub Actions jobs |
 
-Paczka to program z `out/`, Node, części natywne jednej platformy i licencje. Paczki dla wszystkich platform powstają z jednego buildu, a obraz Docker z tych samych paczek.
+A package is the program from `out/`, Node, the native parts for one platform, and the licenses. The packages for all platforms come from one build, and the Docker image from the same packages.
 
-Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. Pomija pliki z `.gitignore` i katalogi takie jak `node_modules`. W otwartych plikach szuka klient, więc wyniki obejmują też niezapisane zmiany.
+On the server, `ripgrep`, the same one as in VS Code, searches for files and text in the project. It skips files listed in `.gitignore` and folders such as `node_modules`. Open files are searched by the client, so the results also include unsaved changes.
 
-Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z rozszerzenia Git z VS Code, a widok i działania są nasze.
+Git is the `git` program installed on the server. It is run by the command layer of VS Code's Git extension, while the view and the actions are ours.
 
-## Bezpieczeństwo i dane
+## Security and data
 
-- Serwer słucha tylko na gnieździe Unix w prywatnym katalogu i wymaga jednorazowego tokenu. Nie otwiera portów i kończy się razem z klientem.
-- Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka. Zdarzenia myszy dostaje tylko wtedy, gdy sam o nie poprosi, i tylko z obszaru panelu.
-- Treść plików trafia na ekran tylko po zamianie znaków sterujących na widoczne. Komunikaty bibliotek są wyciszone, dopóki program zajmuje ekran.
-- Gita program uruchamia dopiero wtedy, gdy zaufasz repozytorium, bo jego ustawienia mogą wskazywać programy do wykonania. Zgody są w `~/.term-code/trusted-folders.json`. Git nie ma dostępu do Twojego terminala, więc ani on, ani skrypt uruchomiony przy commicie nie zapyta o nic wprost na ekranie.
-- O hasła do serwerów Git i SSH pytają w oknie programu, przez gniazdo Unix w tym samym prywatnym katalogu. Pytać może tylko trwające polecenie Gita, które zna jednorazowy token. Haseł program nie pokazuje, nie zapisuje i nie umieszcza w dzienniku; zapamiętać je może sam Git, jeśli ma ustawiony `credential.helper`.
-- Odrzucenie zmian w Gicie jest trwałe i zawsze wymaga potwierdzenia.
-- Program nie zbiera telemetrii i sam nie łączy się z siecią. Z serwerem Gita łączy się tylko na Twoje polecenie.
-- Usuwanie jest trwałe, bo serwer nie ma kosza, i zawsze wymaga potwierdzenia. Pliki znikają od razu, bez kopii w `/tmp`, a z dowiązania znika tylko ono.
-- Kopiowanie niczego nie zastępuje, a kopia pojawia się dopiero w całości i bez bitów `setuid` i `setgid`. Przeniesienie nie zastępuje niczego bez pytania. Na inny dysk trafia najpierw pełna kopia, a dopiero potem znika źródło, także bez śladu w `/tmp`.
-- Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.
-- Gdy zapis zostanie przerwany albo połączenie SSH się zerwie, niezapisana treść trafia do `~/.term-code/recovery`. Następne uruchomienie poda jej położenie.
-- Ustawienia projektu (`.vscode/settings.json`) mogą pochodzić od kogoś obcego, więc nie wyłączą pytań o zgodę, a wzorce plików mają w nich limit. Szczegóły: [docs/settings.md](docs/settings.md#ustawienia-projektu).
-- Własne ustawienia i skróty (`User/settings.json`, `User/keybindings.json`), dzienniki i kopie są w `~/.term-code` i może je czytać tylko użytkownik. Program nie czyta ustawień zainstalowanego VS Code. Inny katalog ustawia `TERM_CODE_DATA_DIR`.
+- The server listens only on a Unix socket in a private folder and requires a one-time token. It opens no ports and exits together with the client.
+- The shell runs on the server, and its control sequences are handled by an emulator inside the program. They never reach your terminal, so a program in the panel cannot, for example, change your clipboard. It receives mouse events only if it asks for them, and only from the panel area.
+- File content reaches the screen only after control characters are replaced with visible ones. Messages from libraries are silenced while the program occupies the screen.
+- The program runs Git only once you trust the repository, because its settings can point to programs to execute. The approvals are in `~/.term-code/trusted-folders.json`. Git has no access to your terminal, so neither Git nor a script run during a commit can ask for anything directly on the screen.
+- Git and SSH ask for server passwords in the program's window, through a Unix socket in the same private folder. Only a running Git command that knows the one-time token can ask. The program does not display, store or log passwords; Git itself can remember them if `credential.helper` is set.
+- Discarding changes in Git is permanent and always requires confirmation.
+- The program collects no telemetry and never connects to the network on its own. It contacts a Git server only when you tell it to.
+- Deleting is permanent, because the server has no trash, and it always requires confirmation. Files disappear right away, with no copy in `/tmp`, and for a symbolic link only the link is removed.
+- Copying never replaces anything, and a copy appears only once it is complete, without the `setuid` and `setgid` bits. Moving never replaces anything without asking. When moving to another disk, a full copy is made first and only then is the source removed, also without a trace in `/tmp`.
+- Saving keeps the owner, permissions and links. A file changed by someone else is not overwritten without asking.
+- If saving is interrupted or the SSH connection drops, unsaved content goes to `~/.term-code/recovery`. The next start tells you where it is.
+- Project settings (`.vscode/settings.json`) may come from a stranger, so they cannot turn off confirmation questions, and file patterns in them are limited. Details: [docs/settings.md](docs/settings.md#project-settings).
+- Your own settings and shortcuts (`User/settings.json`, `User/keybindings.json`), logs and copies are in `~/.term-code`, readable only by you. The program does not read the settings of an installed VS Code. `TERM_CODE_DATA_DIR` sets a different folder.
 
-## Rozwój
+## Development
 
-`make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności. GitLab CI powtarza to dla każdego merge requesta (testy na x64 i arm64) i szuka sekretów w historii Git; dla zmian w samej dokumentacji szuka tylko sekretów.
+`make check` runs formatting, lint, type checks and tests, and `make audit` checks for known vulnerabilities. GitHub Actions repeats this for every pull request (tests on Linux x64 and arm64 and on macOS) and scans the Git history for secrets; for changes that only touch documentation it only scans for secrets. If you have Docker, `make secrets` runs the same scan on your computer.
 
-| Polecenie | Działanie |
+| Command | Action |
 |---|---|
-| `make package` | składa paczki dla wszystkich platform do `dist/`, z sumami kontrolnymi |
-| `make test-package` | uruchamia je bez internetu i roota w Debianie 10 i 13, AlmaLinux 8 i Fedorze 45, a na Macu także w macOS; wymaga Dockera |
-| `make image` | buduje obraz Docker z paczek |
-| `make test-image` | sprawdza obraz, także z systemem plików tylko do odczytu i po `docker stop` |
-| `make audit-image` | szuka w obrazie podatności, które mają już poprawkę |
+| `make package` | builds the packages for all platforms in `dist/`, with checksums |
+| `make test-package` | runs them without internet or root on Debian 10 and 13, AlmaLinux 8 and Fedora 45, and on a Mac also on macOS; requires Docker |
+| `make image` | builds the Docker image from the packages |
+| `make test-image` | tests the image, also with a read-only file system and after `docker stop` |
+| `make audit-image` | scans the image for vulnerabilities that already have a fix |
 
-Node ma wersję i sumy kontrolne z `scripts/node.txt`. Plik wyjaśnia, dlaczego chwilowo jest nowszy niż w VS Code.
+The Node version and its checksums are in `scripts/node.txt`. The file explains why it is temporarily newer than in VS Code.
 
-CI wykonuje te polecenia dla każdego merge requesta. Paczki można pobrać z zadania `package` przez tydzień. Paczkę dla Maca sprawdza tylko `make test-package` na Macu, bo CI nie ma takiego komputera.
+CI builds and tests the packages and the image only after a tag is created, so after changing them run these commands yourself or make a release candidate. CI tests the Mac package on macOS 15 and 26.
 
-### Nowe wydanie
+### New release
 
-1. Zmień `version` w `package.json` w merge requeście i scal go.
-2. W GitLabie wybierz „Code”, „Tags”, „New tag”. Wpisz `v` i tę samą wersję, np. `v0.1.0`, a jako źródło zostaw `main`.
-3. CI powtórzy wszystkie kontrole. Potem paczki z sumami kontrolnymi trafią na stronę „Deploy”, „Releases”, a obraz dla obu architektur do „Deploy”, „Container registry”. Są to te same pliki, które przeszły testy.
+1. Change `version` in `package.json` in a pull request and merge it. Enter only the version, without the `rc` suffix.
+2. Create a tag on the current `main` and push it:
 
-Gdy tag nie zgadza się z wersją w `package.json`, wydanie nie powstanie.
+   ```sh
+   git fetch origin
+   git tag v0.1.0-rc1 origin/main
+   git push origin v0.1.0-rc1
+   ```
 
-## Licencja
+   The tag name decides the kind of release:
+   - `v0.1.0-rc1` makes a release candidate. The next ones are `rc2`, `rc3` and so on up to `rc99`, with no further change to `package.json`;
+   - `v0.1.0` makes the actual release.
+3. CI repeats all the checks, builds and tests the packages, then builds the image from them and tests that too, one stage after another. If a stage fails, the next one does not start.
+4. The packages with checksums appear on the [Releases](https://github.com/vintage007/term-code/releases) page, and the image for both architectures in the `ghcr.io/vintage007/term-code` registry. These are the same files that passed the tests. They carry the `rc1` suffix in their names and in `term-code --version`.
 
-[MIT](LICENSE), © 2026 Robert Wasilewski. Zawiera kod Code - OSS, © Microsoft Corporation, na licencji MIT. Teksty licencji i informacje o składnikach obcych trafiają przy budowaniu do `out/licenses`.
+If the number in the tag does not match `package.json`, no release is made. A tag in any other form, such as `v0.1.0-RC1`, starts nothing. Do not create a release by hand on the Releases page, because CI will then not add the packages to it.
+
+## License
+
+[MIT](LICENSE), © 2026 Robert Wasilewski. Contains code from Code - OSS, © Microsoft Corporation, under the MIT license. License texts and information about third-party components are written to `out/licenses` during the build.

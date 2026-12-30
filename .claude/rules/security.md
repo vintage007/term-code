@@ -1,49 +1,49 @@
-# Bezpieczeństwo
+# Security
 
-Bezpieczeństwo ma pierwszeństwo przed wygodą i szybkością. Program działa na bastionach, więc jego przejęcie otwiera drogę do innych systemów. Punkty odniesienia: OWASP ASVS, OWASP Top 10, CWE Top 25.
+Security takes precedence over convenience and speed. The program runs on bastions, so taking it over opens the way to other systems. Reference points: OWASP ASVS, OWASP Top 10, CWE Top 25.
 
-## Projektowanie
-- Przy każdej zmianie dotykającej protokołu, plików, procesów, terminala, rozszerzeń lub uprawnień ustal: co jest niezaufane, co może zrobić atakujący i co go zatrzymuje.
-- Domyślnie odmawiaj. Błąd sprawdzenia tokenu, podpisu lub uprawnień przerywa operację.
-- Nie osłabiaj zabezpieczeń, żeby kod lub test zadziałał. Jeśli wymaganie tego żąda, powiedz to wprost i zapytaj.
-- Nie twórz własnych algorytmów ani protokołów kryptograficznych.
+## Design
+- For every change that touches the protocol, files, processes, the terminal, extensions or permissions, establish: what is untrusted, what an attacker can do and what stops them.
+- Deny by default. A failed check of a token, signature or permission aborts the operation.
+- Do not weaken security to make code or a test work. If a requirement demands it, say so plainly and ask.
+- Do not create your own cryptographic algorithms or protocols.
 
-## Klient i serwer
-- W trybie lokalnym serwer słucha tylko na gnieździe Unix, w katalogu `0700` należącym do użytkownika. Bez portów TCP.
-- Token połączenia jest zawsze wymagany. Przekazuj go plikiem `0600`, nie argumentem, bo argumenty widać w `ps`. Zakaz `--without-connection-token`.
-- Serwer działa z uprawnieniami użytkownika, bez roota i bez setuid. Kończy pracę po odłączeniu klienta, chyba że użytkownik wybierze inaczej.
-- Wiadomości protokołu są niezaufane po obu stronach: sprawdź rozmiar i format przed użyciem.
+## Client and server
+- In local mode the server listens only on a Unix socket, in a `0700` folder owned by the user. No TCP ports.
+- The connection token is always required. Pass it in a `0600` file, not as an argument, because arguments are visible in `ps`. `--without-connection-token` is forbidden.
+- The server runs with the user's permissions, without root and without setuid. It exits when the client disconnects, unless the user chooses otherwise.
+- Protocol messages are untrusted on both sides: check size and format before use.
 
 ## Terminal
-- Treść plików, nazwy, wyniki poleceń, dane z Gita i teksty rozszerzeń mogą zawierać sekwencje sterujące. Przed wyświetleniem poza panelem terminala zamień je na widoczne znaki.
-- Panel terminala interpretuje sekwencje we własnym emulatorze. Nie przepuszczaj ich wprost do terminala użytkownika.
-- Schowek przez OSC 52 tylko do zapisu i tylko po poleceniu użytkownika.
+- File content, names, command output, data from Git and texts from extensions may contain control sequences. Before displaying them outside the terminal panel, turn them into visible characters.
+- The terminal panel interprets sequences in its own emulator. Do not pass them straight through to the user's terminal.
+- Clipboard through OSC 52 for writing only, and only at the user's command.
 
-## Pliki, procesy i sieć
-- Nie loguj treści plików, wejścia z klawiatury, tokenów ani zmiennych środowiskowych.
-- Dane programu są w jego własnym katalogu: pliki `0600`, katalogi `0700`. Dotyczy to też kopii niezapisanych plików. Nie czytaj ani nie zmieniaj danych zainstalowanego VS Code.
-- Zapis pliku nie może go uszkodzić przy przerwaniu i zachowuje właściciela oraz uprawnienia. Uwzględnij dowiązania symboliczne.
-- Procesy uruchamiaj z tablicą argumentów, bez sklejania poleceń powłoki.
-- Bez telemetrii. Połączenia wychodzące tylko do skonfigurowanej galerii rozszerzeń albo na polecenie użytkownika. Program działa w pełni bez internetu.
+## Files, processes and network
+- Do not log file content, keyboard input, tokens or environment variables.
+- Program data is in its own folder: files `0600`, folders `0700`. This also applies to copies of unsaved files. Do not read or change the data of an installed VS Code.
+- Saving must not corrupt the file when interrupted, and it keeps the owner and permissions. Take symbolic links into account.
+- Start processes with an array of arguments, without gluing shell commands together.
+- No telemetry. Outgoing connections only to the configured extension gallery or at the user's command. The program works fully without internet.
 
-## Rozszerzenia i obszar roboczy
-- Rozszerzenie to obcy kod z uprawnieniami użytkownika. Instalacja wymaga jego decyzji; pokaż wydawcę i źródło.
-- Galeria tylko przez HTTPS. Sprawdź sumę kontrolną lub podpis, jeśli źródło je udostępnia.
-- Zachowaj mechanizm Workspace Trust: w niezaufanym katalogu nie uruchamiaj zadań, debugowania ani rozszerzeń, które tego nie wspierają.
+## Extensions and workspace
+- An extension is someone else's code with the user's permissions. Installing one requires the user's decision; show the publisher and the source.
+- The gallery only over HTTPS. Check the checksum or signature if the source provides one.
+- Keep the Workspace Trust mechanism: in an untrusted folder do not run tasks, debugging or extensions that do not support it.
 
-## Testy bezpieczeństwa
-Zmiana w obszarze z sekcji „Projektowanie” obejmuje testy ścieżek odmowy:
-- połączenie bez tokenu, z błędnym tokenem i z innej wersji programu;
-- wiadomości ucięte, puste i większe od limitu;
-- sekwencje sterujące w nazwie pliku, treści, gałęzi Gita i komunikacie rozszerzenia;
-- ścieżki z `..`, dowiązania symboliczne i pliki bez prawa odczytu lub zapisu;
-- niezaufany katalog próbujący uruchomić kod.
+## Security tests
+A change in an area from the "Design" section includes tests of the denial paths:
+- a connection without a token, with a wrong token and from a different version of the program;
+- messages that are truncated, empty and larger than the limit;
+- control sequences in a file name, content, a Git branch and an extension message;
+- paths with `..`, symbolic links and files without read or write permission;
+- an untrusted folder trying to run code.
 
-Znaleziona luka dostaje test regresji.
+A vulnerability that is found gets a regression test.
 
-## Analiza statyczna i podatności
-- Po każdej zmianie kodu lub zależności: `make lint` i `make audit`. W CI dodatkowo skan sekretów w całej historii Git i skan obrazu kontenera.
-- Zmiana nie dodaje nowych ostrzeżeń. Zastane zgłoś, nie naprawiaj ich po cichu.
-- Fałszywy alarm wyciszaj punktowo, z powodem w komentarzu. Nie wyłączaj reguł globalnie.
-- Podatność z dostępną poprawką usuń od razu. Jeśli jest w kodzie VS Code, sprawdź nowsze wydanie. Bez poprawki opisz ryzyko i obejście.
-- Jeśli narzędzia brakuje lub nie działa, powiedz, że sprawdzenie zostało pominięte.
+## Static analysis and vulnerabilities
+- After every change to code or dependencies: `make lint` and `make audit`. In CI, additionally a secret scan of the whole Git history and a scan of the container image.
+- A change adds no new warnings. Report existing ones, do not fix them silently.
+- Silence a false alarm at that one spot, with the reason in a comment. Do not turn rules off globally.
+- Remove a vulnerability that has a fix right away. If it is in VS Code code, check a newer release. If there is no fix, describe the risk and a workaround.
+- If a tool is missing or does not work, say that the check was skipped.

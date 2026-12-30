@@ -1,11 +1,11 @@
-# Zależności i wersje
+# Dependencies and versions
 
-- Używaj najnowszych **stabilnych** wersji bibliotek i narzędzi. Bez alpha, beta, RC i nightly.
-- **Wyjątek: to, co dzielimy z VS Code.** Node, TypeScript i wspólne biblioteki (np. `node-pty`, `@xterm/*`, `vscode-textmate`) mają wersję z przypiętego wydania VS Code, nawet jeśli jest to beta. Node według `lib/vscode/.nvmrc`. Nie podbijaj ich osobno.
-- Nie podawaj wersji z pamięci. Sprawdź ją przed dodaniem, np. `npm view <pakiet> version time.modified license`, strona wydań projektu.
-- „Najnowsza” nie znaczy „pływająca”: zapisuj dokładną wersję i zatwierdzaj plik blokady. W CI instaluj wyłącznie z pliku blokady.
-- Nowa zależność musi mieć uzasadnienie. Najpierw to, co jest w VS Code, potem moduły wbudowane w Node, potem obecne zależności. Sprawdź utrzymanie, podatności i zgodność licencji z MIT.
-- Skrypty instalacyjne pakietów są domyślnie wyłączone; zezwalaj tylko na potrzebne, np. moduły natywne.
-- Moduł natywny musi działać na każdej wspieranej platformie i w kontenerze. Sprawdź to przed dodaniem.
-- Aktualizacje rób w osobnych commitach, wersje główne pojedynczo i po lekturze changelogu. Potem pełne testy i `make audit`.
-- Jeśli najnowszej wersji nie da się użyć, powiedz o tym i zapisz powód przy przypiętej wersji.
+- Use the latest **stable** versions of libraries and tools. No alpha, beta, RC or nightly.
+- **Exception: what we share with VS Code.** Node, TypeScript and shared libraries (such as `node-pty`, `@xterm/*`, `vscode-textmate`) have the version from the pinned VS Code release, even if it is a beta. Node follows `lib/vscode/.nvmrc`. Do not bump them separately.
+- Do not give versions from memory. Check before adding, for example `npm view <package> version time.modified license` or the project's releases page.
+- "Latest" does not mean "floating": record the exact version and commit the lock file. In CI, install only from the lock file.
+- A new dependency needs a justification. First what VS Code has, then modules built into Node, then current dependencies. Check maintenance, vulnerabilities and license compatibility with MIT.
+- Package install scripts are disabled by default; allow only the necessary ones, such as native modules.
+- A native module must work on every supported platform and in the container. Check this before adding it.
+- Do updates in separate commits, major versions one at a time and after reading the changelog. Then run the full tests and `make audit`.
+- If the latest version cannot be used, say so and record the reason next to the pinned version.

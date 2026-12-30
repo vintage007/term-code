@@ -4,33 +4,33 @@ paths:
   - "test/client/**"
 ---
 
-# Interfejs terminalowy
+# Terminal interface
 
-## Tylko terminal
-- Nic nie otwiera okna, przeglądarki ani systemowego okna dialogowego. Adres URL pokaż jako tekst do skopiowania. Logowanie wymagające przeglądarki musi mieć wariant z kodem lub tokenem.
-- Gdy rozszerzenie wymaga webview, pokaż jasny komunikat zamiast pustego panelu.
+## Terminal only
+- Nothing opens a window, a browser or a system dialog. Show a URL as text to copy. A login that needs a browser must have a variant with a code or token.
+- When an extension requires a webview, show a clear message instead of an empty panel.
 
-## Zgodność z VS Code
-- Układ jak w VS Code: pasek aktywności, pasek boczny, grupy edytorów z kartami, panel, pasek stanu, paleta poleceń i szybkie otwieranie.
-- Identyfikatory i nazwy poleceń, domyślne skróty, format `settings.json`, `keybindings.json` i motywów pochodzą z VS Code. Nie wymyślaj własnych odpowiedników.
-- Przed budową widoku sprawdź w `lib/vscode`, jak działa oryginał. Świadome odstępstwa zapisuj w `docs/differences.md` z powodem.
+## Consistency with VS Code
+- Layout as in VS Code: activity bar, side bar, editor groups with tabs, panel, status bar, command palette and quick open.
+- Command identifiers and names, default shortcuts, and the formats of `settings.json`, `keybindings.json` and themes come from VS Code. Do not invent your own equivalents.
+- Before building a view, check in `lib/vscode` how the original works. Record deliberate deviations in `docs/differences.md` with the reason.
 
-- Teksty interfejsu są po angielsku, jak w VS Code. Polecenia i skróty rejestruj w rejestrach VS Code (`src/client/workbench/commands.ts`).
+- Interface texts are in English, as in VS Code. Register commands and shortcuts in the VS Code registries (`src/client/workbench/commands.ts`).
 
-## Ograniczenia terminala
-- Zakładaj pracę przez SSH i w `tmux`. Interfejs działa od 80×24 i reaguje na zmianę rozmiaru.
-- Każda funkcja jest dostępna z klawiatury; mysz jest dodatkiem.
-- Terminal nie przekazuje wszystkich skrótów (np. `Ctrl+Shift+P`, `Ctrl+Tab`). Używaj rozszerzonego protokołu klawiatury, gdy jest dostępny, i zawsze zapewnij drogę zastępczą, np. `F1` dla palety.
-- Każda funkcja musi być dostępna na klawiaturze Apple: bez osobnych PageUp, PageDown, Home i End oraz bez `Cmd`, którego terminal nie przekazuje.
-- Kolory degraduj: truecolor, 256, 16. Szanuj `NO_COLOR`. Ikony mają zamiennik bez specjalnej czcionki.
-- Szerokość tekstu licz w komórkach i grafemach, z obsługą znaków szerokich, łączących i emoji.
-- Po wyjściu, błędzie i sygnale przywróć terminal: tryb raw, ekran alternatywny, kursor i mysz.
+## Terminal limits
+- Assume work over SSH and in `tmux`. The interface works from 80×24 and reacts to resizing.
+- Every feature is available from the keyboard; the mouse is an addition.
+- The terminal does not pass on all shortcuts (for example `Ctrl+Shift+P`, `Ctrl+Tab`). Use the extended keyboard protocol when it is available, and always provide an alternative, for example `F1` for the palette.
+- Every feature must be available on an Apple keyboard: without separate PageUp, PageDown, Home and End, and without `Cmd`, which the terminal does not pass on.
+- Degrade colors: truecolor, 256, 16. Respect `NO_COLOR`. Icons have a substitute that needs no special font.
+- Count text width in cells and graphemes, with support for wide characters, combining characters and emoji.
+- After exit, an error or a signal, restore the terminal: raw mode, the alternate screen, the cursor and the mouse.
 
-## Budowa
-- Klient tylko prezentuje i obsługuje wejście. Stan i reguły pochodzą z modeli VS Code lub z serwera.
-- Rysuj tylko zmienione komórki i widoczne linie. Pisanie nie może czekać na serwer.
-- Tekst z zewnątrz przechodzi przez filtr znaków sterujących (`security.md`).
-- Rysowanie to własna siatka komórek. Nie dodawaj biblioteki TUI.
-- Po znaku innym niż prosty, jednokomórkowy ustaw kursor jawnie, bo terminale różnie liczą szerokość emoji. Nie używaj `isEmojiImprecise` z VS Code do liczenia szerokości.
-- Kod klawisza może przyjść w kilku porcjach. Niepełny zatrzymaj, a po upływie limitu najpierw odczytaj czekające dane. Reszta kodu nigdy nie może trafić do dokumentu.
-- Wygląd testuj na wirtualnym terminalu (`@xterm/headless`), porównując zawartość ekranu, także dla 80×24.
+## Structure
+- The client only presents and handles input. State and rules come from VS Code models or from the server.
+- Draw only changed cells and visible lines. Typing must not wait for the server.
+- Text from outside goes through the control character filter (`security.md`).
+- Drawing is our own cell grid. Do not add a TUI library.
+- After a character other than a simple single-cell one, set the cursor explicitly, because terminals count emoji width differently. Do not use `isEmojiImprecise` from VS Code to count width.
+- A key code may arrive in several chunks. Hold an incomplete one, and when the time limit passes, first read the waiting data. The rest of a code must never end up in the document.
+- Test the appearance on a virtual terminal (`@xterm/headless`), comparing the screen content, also for 80×24.

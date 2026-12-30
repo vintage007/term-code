@@ -1,642 +1,642 @@
-# Skróty klawiszowe
+# Keyboard shortcuts
 
-Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przekazuje `Cmd`. Odstępstwa i ich powody opisuje [differences.md](differences.md).
+The VS Code shortcuts for Linux apply, also on a Mac, because the terminal does not pass on `Cmd`. Deviations and their reasons are described in [differences.md](differences.md).
 
-- **Gwiazdka \*** oznacza skrót, który działa tylko w terminalu z rozszerzonymi klawiszami, np. iTerm2, kitty, Ghostty, WezTerm lub foot. W Terminal.app go nie ma, a w `tmux` trzeba [włączyć tę obsługę](differences.md#kiedy-działa-ctrlshift).
-- Każde polecenie z nazwą znajdziesz też w palecie (`F1`). Paleta pokazuje jego skrót.
-- Każdy skrót można zmienić, a do polecenia dodać kolejny: [Własne skróty](#własne-skróty). Tabele poniżej opisują skróty domyślne.
+- **An asterisk \*** marks a shortcut that works only in a terminal with extended keys, such as iTerm2, kitty, Ghostty, WezTerm or foot. Terminal.app does not have them, and in `tmux` you have to [enable this support](differences.md#when-ctrlshift-works).
+- You can also find every named command in the palette (`F1`). The palette shows its shortcut.
+- You can change every shortcut and add another one to a command: [Custom shortcuts](#custom-shortcuts). The tables below describe the default shortcuts.
 
-## Klawiatura Apple
+## Apple keyboard
 
-| Klawisz w tabelach | Na klawiaturze Apple |
+| Key in the tables | On an Apple keyboard |
 |---|---|
-| `F1`, `F2`, `F3`, `F4`, `F6`, `F7`, `F10` | `Fn` z tym samym klawiszem, np. `Fn+F10` |
+| `F1`, `F2`, `F3`, `F4`, `F6`, `F7`, `F10` | `Fn` with the same key, for example `Fn+F10` |
 | `Home`, `End` | `Fn+←`, `Fn+→` |
-| `PageUp`, `PageDown` | `Fn+↑`, `Fn+↓` albo `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* |
+| `PageUp`, `PageDown` | `Fn+↑`, `Fn+↓` or `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* |
 | `Delete` | `Fn+Backspace` |
 | `Alt` | `Option` |
 
-- **`Option` wpisuje znaki**, np. `Option+C` daje „ć”. Żeby działały skróty z `Alt`, ustaw w iTerm2: Settings → Profiles → Keys → Left Option key → `Esc+`. Polskie znaki wpiszesz wtedy prawym `Option`.
-- **`Ctrl` ze strzałkami** domyślnie przechwytuje macOS (Mission Control). Wyłączysz to w Ustawieniach systemowych → Klawiatura → Skróty klawiszowe → Mission Control.
+- **`Option` types characters**, for example `Option+C` gives "ć" on a Polish layout. To make shortcuts with `Alt` work, set in iTerm2: Settings → Profiles → Keys → Left Option key → `Esc+`. You can then type special characters with the right `Option`.
+- **`Ctrl` with arrows** is captured by macOS by default (Mission Control). To turn this off, go to System Settings → Keyboard → Keyboard Shortcuts → Mission Control.
 
-## Mysz
+## Mouse
 
-Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
+It works in every terminal that passes it on, also over SSH and in `tmux`.
 
-| Miejsce | Działanie |
+| Place | Action |
 |---|---|
-| Eksplorator | kliknięcie otwiera plik albo rozwija katalog, podwójne przechodzi do edytora; puste miejsce zaznacza cały katalog; przeciąganie [przenosi](#jak-przenieść-plik-katalog-lub-kartę) |
-| Edytor | kliknięcie ustawia kursor, podwójne zaznacza słowo, potrójne wiersz, poczwórne wszystko; przeciąganie zaznacza, a za krawędzią przewija |
-| Numer wiersza | zaznacza wiersz, przeciąganie kilka |
-| `Shift` i `Alt` z kliknięciem w edytorze | rozciągnij zaznaczenie, [dodaj kursor](#kilka-kursorów-naraz); o ile terminal je przekazuje |
-| Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
-| Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny, a gdy jest schowany, wystarczy na nią [najechać](#więcej-miejsca-na-porównanie) |
-| Lista zmian Gita | kliknięcie pokazuje zmiany w pliku, podwójne do nich przechodzi; `+` wybiera do commita, `-` wycofuje, `↶` odrzuca zmiany |
-| Historia commitów Gita | kliknięcie rozwija commit, a w pliku pokazuje zmiany; `…` w wybranym wierszu otwiera [menu commita](#co-można-zrobić-z-commitem) |
-| Gałąź i `↻` na pasku stanu | kliknięcie [zmienia gałąź](#gałęzie), [pobiera i wysyła commity](#pobieranie-i-wysyłanie-pull-i-push) |
-| Listy, pola, przyciski, menu na pasku, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy innego menu od razu je otwiera |
-| Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
-| Lista skrótów | podwójne kliknięcie zmienia skrót |
-| Terminal | przeciąganie zaznacza, podwójne kliknięcie słowo, potrójne wiersz; `Ctrl+C` kopiuje |
-| Powiadomienie | kliknięcie zamyka |
-| Kółko | przewija to, co pod wskaźnikiem; z `Shift` edytor w bok |
-| Prawy przycisk | [menu](#menu-pod-prawym-przyciskiem) tego, co kliknięto; w iTerm2 trzeba je raz włączyć |
+| Explorer | a click opens a file or expands a folder, a double click goes to the editor; an empty area selects the whole folder; dragging [moves](#how-to-move-a-file-folder-or-tab) |
+| Editor | a click places the cursor, a double click selects a word, a triple click a line, a quadruple click everything; dragging selects, and scrolls past the edge |
+| Line number | selects the line, dragging selects several |
+| `Shift` and `Alt` with a click in the editor | extend the selection, [add a cursor](#multiple-cursors); if the terminal passes them on |
+| Tab | a click shows it, `×` or the middle button closes it; dragging changes its place on the bar |
+| Icons on the left | show a view; the icon of the visible view hides the side bar, and when it is hidden, it is enough to [point at](#more-room-for-the-comparison) the icon |
+| Git list of changes | a click shows the changes in a file, a double click goes to them; `+` stages, `-` unstages, `↶` discards the changes |
+| Git commit history | a click expands a commit, and on a file shows its changes; `…` in the selected line opens the [commit menu](#what-you-can-do-with-a-commit) |
+| Branch and `↻` on the status bar | a click [switches the branch](#branches), [pulls and pushes commits](#pull-and-push) |
+| Lists, fields, buttons, menus on the bar, questions | a click selects; in a selection list and a menu a click outside closes it, and a click on the name of another menu opens that one right away |
+| Project search results | a click shows the match, a double click goes to it |
+| List of shortcuts | a double click changes the shortcut |
+| Terminal | dragging selects, a double click selects a word, a triple click a line; `Ctrl+C` copies |
+| Notification | a click closes it |
+| Wheel | scrolls what is under the pointer; with `Shift`, the editor sideways |
+| Right button | the [menu](#right-click-menu) of what was clicked; in iTerm2 it has to be enabled once |
 
-- **Program w terminalu, który sam obsługuje mysz** (np. `vim` z `mouse=a`, `htop`, `mc`), dostaje kliknięcia i kółko zamiast zaznaczania. `Shift` pozwala mimo to zaznaczać.
+- **A program in the terminal that handles the mouse itself** (such as `vim` with `mouse=a`, `htop`, `mc`) receives clicks and the wheel instead of selecting. `Shift` lets you select anyway.
 
-### Menu pod prawym przyciskiem
+### Right-click menu
 
-Kliknij prawym przyciskiem, a na gładziku dwoma palcami. Pozycję wybierz kliknięciem albo strzałkami i `Enter`. `Escape` i kliknięcie obok zamykają menu.
+Click the right button, or use two fingers on a trackpad. Choose an item with a click or with the arrows and `Enter`. `Escape` or a click outside closes the menu.
 
-**iTerm2 domyślnie otwiera w tym miejscu własne menu.** Żeby prawy przycisk trafiał do programu, wystarczy raz:
+**By default iTerm2 opens its own menu here.** To let the right button reach the program, do this once:
 
-1. Otwórz Settings (`Cmd+,`) → Pointer → General.
-2. Zaznacz „Right click reported to apps, does not open menu” (po polsku: „Kliknięcie prawym przyciskiem jest zgłaszane aplikacjom i nie otwiera menu”).
+1. Open Settings (`Cmd+,`) → Pointer → General.
+2. Check "Right click reported to apps, does not open menu".
 
-Opcja dotyczy tylko programów, które obsługują mysz, więc w zwykłej powłoce menu iTerm2 zostaje. Bez niej działa `Ctrl` z prawym przyciskiem.
+The option only affects programs that handle the mouse, so in an ordinary shell the iTerm2 menu stays. Without it, `Ctrl` with the right button works.
 
-| Miejsce | Co jest w menu |
+| Place | What is in the menu |
 |---|---|
-| Plik lub katalog w eksploratorze | utwórz plik lub katalog, otwórz terminal w tym katalogu, szukaj w nim, pokaż [historię pliku](#historia-jednego-pliku), wytnij, kopiuj, wklej, kopiuj ścieżkę, zmień nazwę, usuń |
-| Karta | zamknij ją, pozostałe, te po prawej, zapisane albo wszystkie; zapisz; kopiuj ścieżkę; pokaż plik w eksploratorze |
-| Edytor | zaznacz wszystkie wystąpienia słowa („Change All Occurrences”), wytnij, kopiuj, wklej, paleta poleceń |
-| Pole tekstowe | cofnij, ponów, wytnij, kopiuj, wklej, zaznacz wszystko |
-| Zmiana na liście Gita | pokaż zmiany, otwórz plik, wybierz do commita lub wycofaj, odrzuć zmiany |
-| Commit w historii | [wszystkie działania na commicie](#co-można-zrobić-z-commitem) |
-| Wynik szukania w projekcie | zamień, usuń z listy, kopiuj ten wiersz, ścieżkę albo wszystkie wyniki; pokaż plik w eksploratorze |
-| Terminal | kopiuj, wklej, zaznacz wszystko, wyczyść, zakończ; na jego karcie „Kill Terminal”, a obok kart „New Terminal” |
-| Lista skrótów | wszystkie działania na skrócie |
-| Pasek obok kart, okno bez kart | nowy plik, otwórz plik |
+| File or folder in the Explorer | create a file or folder, open a terminal in that folder, search in it, show the [file history](#history-of-a-single-file), cut, copy, paste, copy the path, rename, delete |
+| Tab | close it, the others, those to the right, the saved ones or all; save; copy the path; show the file in the Explorer |
+| Editor | select all occurrences of a word ("Change All Occurrences"), cut, copy, paste, Command Palette |
+| Text field | undo, redo, cut, copy, paste, select all |
+| Change on the Git list | show the changes, open the file, stage or unstage, discard the changes |
+| Commit in the history | [everything you can do with a commit](#what-you-can-do-with-a-commit) |
+| Project search result | replace, remove from the list, copy this line, the path or all results; show the file in the Explorer |
+| Terminal | copy, paste, select all, clear, kill; on its tab "Kill Terminal", and next to the tabs "New Terminal" |
+| List of shortcuts | everything you can do with a shortcut |
+| Bar next to the tabs, window without tabs | new file, open file |
 
-- **Menu karty dotyczy klikniętej karty**, nawet gdy widać inną.
-- **Przy zamykaniu kilku kart** program pyta po kolei o niezapisane pliki. `Cancel` przerywa i zostawia pozostałe karty.
-- Każdą pozycję uruchomisz też skrótem, który widać obok niej, albo z palety (`F1`).
+- **The tab menu concerns the clicked tab**, even when another one is visible.
+- **When closing several tabs**, the program asks about unsaved files one by one. `Cancel` stops and leaves the remaining tabs.
+- You can also run every item with the shortcut shown next to it, or from the palette (`F1`).
 
-### Jak zaznaczyć i skopiować tekst
+### How to select and copy text
 
-1. Ustaw wskaźnik na początku tekstu.
-2. Naciśnij lewy przycisk myszy albo gładzik i **nie puszczaj**.
-3. Przesuń wskaźnik na koniec tekstu. Zaznaczenie rośnie razem z nim.
-4. Puść przycisk i naciśnij `Ctrl+C`.
+1. Put the pointer at the start of the text.
+2. Press the left mouse button or the trackpad and **do not release it**.
+3. Move the pointer to the end of the text. The selection grows with it.
+4. Release the button and press `Ctrl+C`.
 
-Tak zaznaczasz w edytorze, w polach tekstowych i w terminalu na dole okna. `Cmd+C` tu nie zadziała, bo terminal nie przekazuje programowi klawisza `Cmd`.
+This is how you select in the editor, in text fields and in the terminal at the bottom of the window. `Cmd+C` does not work here, because the terminal does not pass the `Cmd` key on to the program.
 
-**Tekst, którego program nie zaznacza**, np. nazwy plików w eksploratorze albo pasek stanu, zaznaczy sam terminal:
+**Text that the program does not select**, such as file names in the Explorer or the status bar, can be selected by the terminal itself:
 
-| Terminal | Jak zaznaczyć |
+| Terminal | How to select |
 |---|---|
-| iTerm2 | trzymaj `Option` przez cały czas zaznaczania, a potem naciśnij `Cmd+C` |
-| Terminal.app | wyłącz View → Allow Mouse Reporting, zaznacz, naciśnij `Cmd+C` i włącz tę opcję z powrotem |
-| wiele terminali na Linuksie | trzymaj `Shift` przez cały czas zaznaczania, a potem użyj skrótu kopiowania tego terminala |
+| iTerm2 | hold `Option` the whole time you are selecting, then press `Cmd+C` |
+| Terminal.app | turn off View → Allow Mouse Reporting, select, press `Cmd+C` and turn the option back on |
+| many terminals on Linux | hold `Shift` the whole time you are selecting, then use that terminal's copy shortcut |
 
-**Gdy po `Ctrl+C` nie możesz wkleić tekstu w innej aplikacji**, terminal nie wpuszcza programu do schowka (OSC 52). W samym programie wklejanie działa wtedy nadal.
+**If you cannot paste the text in another application after `Ctrl+C`**, the terminal does not let the program access the clipboard (OSC 52). Pasting inside the program still works.
 
-- iTerm2: zezwól na dostęp do schowka w ustawieniach. Do tego czasu kopiuj przez `Option` i `Cmd+C`, jak wyżej.
-- `tmux`: dopisz do `~/.tmux.conf` wiersz `set -g set-clipboard on`.
+- iTerm2: allow clipboard access in the settings. Until then, copy with `Option` and `Cmd+C`, as above.
+- `tmux`: add the line `set -g set-clipboard on` to `~/.tmux.conf`.
 
-### Jak skopiować plik lub katalog
+### How to copy a file or folder
 
-1. W eksploratorze zaznacz plik albo katalog i naciśnij `Ctrl+C`.
-2. Przejdź na katalog docelowy i naciśnij `Ctrl+V`.
+1. In the Explorer, select a file or folder and press `Ctrl+C`.
+2. Go to the target folder and press `Ctrl+V`.
 
-- **Kopia obok pierwowzoru:** naciśnij `Ctrl+C`, a zaraz potem `Ctrl+V`. Powstanie np. `plan copy.md`, a następna to `plan copy 2.md`. Kopiowanie nigdy niczego nie zastępuje.
-- Wklejać można wiele razy, także po otwarciu innego katalogu przez `Ctrl+O`.
-- Kopiuje się to, co jest na dysku. Niezapisane zmiany (`●` na karcie) najpierw zapisz przez `Ctrl+S`.
-- Myszą: [prawy przycisk](#menu-pod-prawym-przyciskiem) i „Copy”, a na katalogu docelowym „Paste”.
+- **A copy next to the original:** press `Ctrl+C` and right after that `Ctrl+V`. This creates, for example, `plan copy.md`, and the next one is `plan copy 2.md`. Copying never replaces anything.
+- You can paste many times, also after opening another folder with `Ctrl+O`.
+- What gets copied is what is on disk. Save unsaved changes (`●` on the tab) with `Ctrl+S` first.
+- With the mouse: the [right button](#right-click-menu) and "Copy", then "Paste" on the target folder.
 
-### Jak przenieść plik, katalog lub kartę
+### How to move a file, folder or tab
 
-**Plik albo katalog myszą**, w eksploratorze:
+**A file or folder with the mouse**, in the Explorer:
 
-1. Naciśnij lewy przycisk na pliku i **nie puszczaj**.
-2. Przesuń wskaźnik na katalog docelowy. Podświetli się, a pasek stanu na dole napisze, co się stanie, np. `Move 'plan.md' into 'docs'`.
-3. Puść przycisk i potwierdź `Enter`.
+1. Press the left button on the file and **do not release it**.
+2. Move the pointer to the target folder. It lights up, and the status bar at the bottom says what will happen, for example `Move 'plan.md' into 'docs'`.
+3. Release the button and confirm with `Enter`.
 
-- Zwinięty katalog rozwinie się, gdy zatrzymasz nad nim wskaźnik na pół sekundy. Przy górnej i dolnej krawędzi lista sama się przewija.
-- Żeby przenieść do głównego katalogu, upuść na jego nazwę albo na puste miejsce pod listą.
-- `Escape` przed puszczeniem przycisku rezygnuje.
+- A collapsed folder expands when you hold the pointer over it for half a second. At the top and bottom edges the list scrolls by itself.
+- To move something to the root folder, drop it on the folder's name or on the empty area below the list.
+- `Escape` before releasing the button cancels.
 
-**To samo z klawiatury:** zaznacz plik, naciśnij `Ctrl+X`, przejdź na katalog docelowy i naciśnij `Ctrl+V`. Wycięty plik jest przyciemniony, a na dysku nic się nie zmienia aż do wklejenia. `Escape` rezygnuje. Główny katalog zaznaczysz strzałką `↑` z pierwszej pozycji.
+**The same with the keyboard:** select the file, press `Ctrl+X`, go to the target folder and press `Ctrl+V`. A cut file is dimmed, and nothing changes on disk until you paste it. `Escape` cancels. To select the root folder, press `↑` on the first item.
 
-**Gdy w katalogu docelowym jest już taka nazwa**, program zapyta. `Replace` usuwa na stałe to, co tam było. Przy dwóch katalogach `Merge` łączy ich zawartość i zastępuje tylko pliki o tych samych nazwach.
+**If the target folder already has that name**, the program asks. `Replace` permanently deletes what was there. For two folders, `Merge` combines their contents and replaces only files with the same names.
 
-Otwarte pliki zostają na swoich kartach razem z niezapisanymi zmianami. Przeniesienia nie da się cofnąć przez `Ctrl+Z`; przenieś plik z powrotem.
+Open files stay on their tabs together with unsaved changes. A move cannot be undone with `Ctrl+Z`; move the file back instead.
 
-**Karta:** przeciągnij ją na miejsce innej karty; `┃` pokazuje, gdzie stanie. Z klawiatury `Ctrl+K Shift+←` i `Ctrl+K Shift+→` przesuwają aktywną kartę o jedno miejsce.
+**A tab:** drag it to the place of another tab; `┃` shows where it will go. With the keyboard, `Ctrl+K Shift+←` and `Ctrl+K Shift+→` move the active tab by one place.
 
-## Własne skróty
+## Custom shortcuts
 
-`Ctrl+K Ctrl+S` albo `F1` i „Open Keyboard Shortcuts” otwiera listę wszystkich poleceń i skrótów. Zmiana działa od razu.
+`Ctrl+K Ctrl+S` or `F1` and "Open Keyboard Shortcuts" opens the list of all commands and shortcuts. A change takes effect right away.
 
-1. Wpisz nazwę polecenia, np. `delete line`, i przejdź na listę: `Enter` albo `↓`.
-2. Wybierz wiersz i naciśnij:
-   - `Enter`, żeby **zmienić** skrót albo nadać pierwszy,
-   - `Ctrl+K Ctrl+A`, żeby **dodać kolejny** i zostawić dotychczasowe.
-3. Naciśnij nowy skrót, najwyżej dwuczęściowy, np. `Ctrl+K` i `U`. Okno pokaże polecenia, które już go mają. `Enter` zapisuje, `Escape` czyści, a naciśnięty drugi raz rezygnuje.
+1. Type the name of a command, for example `delete line`, and go to the list: `Enter` or `↓`.
+2. Choose a line and press:
+   - `Enter` to **change** the shortcut or assign the first one,
+   - `Ctrl+K Ctrl+A` to **add another** and keep the existing ones.
+3. Press the new shortcut, in at most two parts, for example `Ctrl+K` and `U`. The window shows the commands that already have it. `Enter` saves, `Escape` clears, and pressed a second time cancels.
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+K Ctrl+S` | otwórz listę skrótów |
-| `Spacja` albo prawy przycisk myszy na liście | wszystkie działania, także te bez skrótu, np. „Reset Keybinding” (przywróć domyślne) i „Show Same Keybindings” (kto jeszcze ma ten skrót) |
-| `Enter` na liście | zmień skrót |
-| `Ctrl+K Ctrl+A` | dodaj kolejny skrót do tego samego polecenia |
-| `Delete`, `Backspace` | usuń skrót |
-| `Ctrl+K Ctrl+E` | zmień warunek „when”, czyli miejsce, w którym skrót działa |
-| `Ctrl+C` | kopiuj wpis w formacie `keybindings.json` |
-| `Ctrl+F`, `↑` z pierwszego wiersza | wróć do pola szukania |
-| `Alt+K` w polu albo przycisk `Record` | szukaj po naciśniętym skrócie zamiast po nazwie; `Escape` kończy |
-| `Alt+P` albo przycisk `Sort` | układaj według pierwszeństwa |
+| `Ctrl+K Ctrl+S` | open the list of shortcuts |
+| `Space` or the right mouse button on the list | all actions, also those without a shortcut, such as "Reset Keybinding" (restore the defaults) and "Show Same Keybindings" (what else has this shortcut) |
+| `Enter` on the list | change the shortcut |
+| `Ctrl+K Ctrl+A` | add another shortcut to the same command |
+| `Delete`, `Backspace` | remove the shortcut |
+| `Ctrl+K Ctrl+E` | change the "when" condition, which is where the shortcut works |
+| `Ctrl+C` | copy the entry in the `keybindings.json` format |
+| `Ctrl+F`, `↑` from the first line | go back to the search field |
+| `Alt+K` in the field or the `Record` button | search by a pressed shortcut instead of by name; `Escape` ends it |
+| `Alt+P` or the `Sort` button | sort by precedence |
 
-W polu szukania `@source:user` pokazuje tylko Twoje skróty, a `"ctrl+d"` w cudzysłowie dokładnie ten skrót.
+In the search field, `@source:user` shows only your shortcuts, and `"ctrl+d"` in quotes shows exactly that shortcut.
 
-- **Plik:** skróty są w `~/.term-code/User/keybindings.json`, w formacie VS Code. Otwiera go `F1` i „Open Keyboard Shortcuts (JSON)”. Możesz skopiować tu własny plik z VS Code; skróty z `cmd` zwykle nie zadziałają, bo terminal nie przekazuje tego klawisza.
-- **Okno nagrywania pokazuje to, co przysłał terminal.** Jeśli po `Ctrl+Shift+L` widzisz `ctrl+l`, Twój terminal ich nie rozróżnia. Wybierz inny skrót albo zobacz [kiedy działa `Ctrl+Shift`](differences.md#kiedy-działa-ctrlshift).
-- **W terminalu** pojedynczy skrót działa tylko dla poleceń z listy VS Code, np. palety; pozostałe klawisze dostaje powłoka. Skrót dwuczęściowy działa zawsze.
-- **Samego `Enter` i `Escape`** nie da się nagrać, bo sterują oknem; wpisz je w pliku jako `enter` i `escape`. `Tab` w oknach szukania jest stały.
+- **File:** the shortcuts are in `~/.term-code/User/keybindings.json`, in the VS Code format. `F1` and "Open Keyboard Shortcuts (JSON)" opens it. You can copy your own file from VS Code here; shortcuts with `cmd` usually will not work, because the terminal does not pass that key on.
+- **The recording window shows what the terminal sent.** If you see `ctrl+l` after `Ctrl+Shift+L`, your terminal does not tell them apart. Choose another shortcut or see [when `Ctrl+Shift` works](differences.md#when-ctrlshift-works).
+- **In the terminal**, a single-part shortcut works only for commands from the VS Code list, such as the palette; the shell gets the other keys. A two-part shortcut always works.
+- **`Enter` and `Escape` alone** cannot be recorded, because they control the window; type them in the file as `enter` and `escape`. `Tab` in the search windows is fixed.
 
-## Ustawienia i motyw
+## Settings and theme
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+,`\* | otwórz plik z ustawieniami; zawsze działa `F1` i „Open User Settings (JSON)” |
-| `Ctrl+K Ctrl+T` | wybierz motyw kolorów; strzałki pokazują go od razu, `Enter` wybiera, `Escape` rezygnuje |
+| `Ctrl+,`\* | open the settings file; `F1` and "Open User Settings (JSON)" always works |
+| `Ctrl+K Ctrl+T` | choose a color theme; the arrows show it right away, `Enter` selects it, `Escape` cancels |
 
-Ustawienia projektu otwiera `F1` i „Open Workspace Settings (JSON)”. Wszystkie ustawienia i przykłady: [Ustawienia](settings.md).
+`F1` and "Open Workspace Settings (JSON)" opens the project settings. All settings and examples: [Settings](settings.md).
 
-## Menu File
+## File menu
 
-`F10` albo `Alt+F` otwiera menu z działaniami na plikach i katalogach, razem ze skrótami. Z terminala otworzysz je przez `F1` i „Focus Application Menu”, bo `F10` i `Alt+F` dostaje tam powłoka.
+`F10` or `Alt+F` opens the menu with actions on files and folders, together with their shortcuts. From the terminal, open it with `F1` and "Focus Application Menu", because there the shell gets `F10` and `Alt+F`.
 
-| Klawisz w menu | Działanie |
+| Key in the menu | Action |
 |---|---|
-| `↑`, `↓`, `Enter` | wybierz i uruchom |
-| podkreślona litera, np. `N`, `O`, `S` | uruchom od razu; `F` przechodzi między „Open Folder” i „Close Folder”, a uruchamia `Enter` |
-| `←`, `→` | przejdź do menu obok: [Edit](#menu-edit), [Selection](#menu-selection) |
-| `Escape`, `F10` | zamknij |
+| `↑`, `↓`, `Enter` | choose and run |
+| the underlined letter, such as `N`, `O`, `S` | run right away; `F` moves between "Open Folder" and "Close Folder", and `Enter` runs the item |
+| `←`, `→` | go to the next menu: [Edit](#edit-menu), [Selection](#selection-menu) |
+| `Escape`, `F10` | close |
 
-Te skróty działają też bez otwierania menu:
+These shortcuts also work without opening the menu:
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+O` | otwórz: wybrany katalog lub repozytorium zastąpi bieżący, a plik otworzy się na karcie |
-| `Ctrl+K Ctrl+O` | otwórz katalog; na liście są same katalogi, a brakujący można utworzyć |
-| `Ctrl+N` | nowy plik bez nazwy; nazwę podasz przy zapisie |
-| `Ctrl+K N` | nowy plik w zaznaczonym katalogu albo obok otwartego pliku |
-| `Ctrl+K Shift+N` | nowy katalog w tym samym miejscu |
-| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko; „Auto Save” w menu włącza [automatyczny zapis](settings.md#pliki) |
-| `Ctrl+Shift+S`\* | zapisz pod inną nazwą; bez rozszerzonych klawiszy: `F10`, `A` |
-| `F2` w eksploratorze | zmień nazwę; ścieżka, np. `docs/a.md`, przenosi plik |
-| `Ctrl+C`, `Ctrl+V` w eksploratorze | [skopiuj](#jak-skopiować-plik-lub-katalog) do zaznaczonego katalogu; w menu są w „Edit” |
-| `Ctrl+X`, `Ctrl+V` w eksploratorze | wytnij i [przenieś](#jak-przenieść-plik-katalog-lub-kartę) do zaznaczonego katalogu |
-| `Delete`, `Backspace` w eksploratorze | usuń na stałe, po potwierdzeniu |
-| `Ctrl+W` | zamknij kartę |
-| `Ctrl+K F` | zamknij katalog |
-| `Ctrl+Q` | zakończ |
+| `Ctrl+O` | open: the chosen folder or repository replaces the current one, and a file opens on a tab |
+| `Ctrl+K Ctrl+O` | open a folder; the list contains only folders, and a missing one can be created |
+| `Ctrl+N` | new untitled file; you give it a name when saving |
+| `Ctrl+K N` | new file in the selected folder or next to the open file |
+| `Ctrl+K Shift+N` | new folder in the same place |
+| `Ctrl+S`, `Ctrl+K S` | save, save all; "Auto Save" in the menu turns on [auto save](settings.md#files) |
+| `Ctrl+Shift+S`\* | save under another name; without extended keys: `F10`, `A` |
+| `F2` in the Explorer | rename; a path such as `docs/a.md` moves the file |
+| `Ctrl+C`, `Ctrl+V` in the Explorer | [copy](#how-to-copy-a-file-or-folder) to the selected folder; in the menu they are under "Edit" |
+| `Ctrl+X`, `Ctrl+V` in the Explorer | cut and [move](#how-to-move-a-file-folder-or-tab) to the selected folder |
+| `Delete`, `Backspace` in the Explorer | delete permanently, after confirmation |
+| `Ctrl+W` | close the tab |
+| `Ctrl+K F` | close the folder |
+| `Ctrl+Q` | quit |
 
-- **Nazwa nowego pliku** może zawierać katalogi: `docs/plan.md` utworzy także `docs`. Ukośnik na końcu, np. `docs/`, tworzy sam katalog. `Enter` zatwierdza, `Escape` rezygnuje.
-- **Nowy plik w głównym katalogu:** w eksploratorze naciśnij `↑` na pierwszej pozycji. Zaznaczy się nazwa katalogu i nowy plik powstanie w nim.
-- **„Rename” i „Delete Permanently” z menu** dotyczą pozycji zaznaczonej w eksploratorze, a gdy piszesz w pliku, właśnie tego pliku.
+- **The name of a new file** can contain folders: `docs/plan.md` also creates `docs`. A slash at the end, as in `docs/`, creates just the folder. `Enter` confirms, `Escape` cancels.
+- **A new file in the root folder:** in the Explorer, press `↑` on the first item. The folder name becomes selected and the new file is created in it.
+- **"Rename" and "Delete Permanently" from the menu** apply to the item selected in the Explorer, and when you are typing in a file, to that file.
 
-### Menu Edit
+### Edit menu
 
-Stoi obok „File”. Otwiera je kliknięcie, `Alt+E` albo `F10` i `→`. Klawisze w menu są te same co w „File”.
+It is next to "File". A click, `Alt+E` or `F10` and `→` opens it. The keys in the menu are the same as in "File".
 
-| Pozycja | Skrót | Działanie |
+| Item | Shortcut | Action |
 |---|---|---|
-| Undo, Redo | `Ctrl+Z`, `Ctrl+Y` | cofnij, ponów |
-| Cut, Copy, Paste | `Ctrl+X`, `Ctrl+C`, `Ctrl+V` | wytnij, kopiuj, wklej |
-| Find, Replace | `Ctrl+F`, `Ctrl+H` | [szukaj, zamień w pliku](#szukanie-i-zamiana-w-pliku) |
-| Find in Files, Replace in Files | `Ctrl+Shift+F`\*, `Ctrl+Shift+H`\* | [szukaj, zamień w projekcie](#szukanie-i-zamiana-w-projekcie) |
-| Toggle Line Comment | `Ctrl+/` | zamień wiersz w komentarz i z powrotem |
-| Toggle Block Comment | `Ctrl+Shift+A`\* | to samo z zaznaczonym fragmentem |
+| Undo, Redo | `Ctrl+Z`, `Ctrl+Y` | undo, redo |
+| Cut, Copy, Paste | `Ctrl+X`, `Ctrl+C`, `Ctrl+V` | cut, copy, paste |
+| Find, Replace | `Ctrl+F`, `Ctrl+H` | [find, replace in a file](#find-and-replace-in-a-file) |
+| Find in Files, Replace in Files | `Ctrl+Shift+F`\*, `Ctrl+Shift+H`\* | [find, replace in the project](#find-and-replace-in-the-project) |
+| Toggle Line Comment | `Ctrl+/` | turn a line into a comment and back |
+| Toggle Block Comment | `Ctrl+Shift+A`\* | the same for the selected text |
 
-- **„Cut”, „Copy” i „Paste” dotyczą miejsca, w którym jesteś:** tekstu w edytorze, plików w eksploratorze, zaznaczenia w terminalu. Pozycja jest wyszarzona, gdy nie da się jej tam użyć, np. „Cut” w terminalu.
-- **Menu działa też bez rozszerzonych klawiszy**, więc stąd uruchomisz polecenia oznaczone gwiazdką.
+- **"Cut", "Copy" and "Paste" apply to where you are:** text in the editor, files in the Explorer, the selection in the terminal. An item is grayed out when it cannot be used there, for example "Cut" in the terminal.
+- **The menu also works without extended keys**, so from here you can run the commands marked with an asterisk.
 
-### Menu Selection
+### Selection menu
 
-Stoi obok „Edit”. Otwiera je kliknięcie, `Alt+S` albo `F10` i dwa razy `→`.
+It is next to "Edit". A click, `Alt+S` or `F10` and `→` twice opens it.
 
-| Pozycja | Skrót | Działanie |
+| Item | Shortcut | Action |
 |---|---|---|
-| Select All | `Ctrl+A` | zaznacz wszystko; w terminalu z menu, bo `Ctrl+A` dostaje tam powłoka |
-| Expand Selection, Shrink Selection | `Shift+Alt+→`, `Shift+Alt+←` | rozszerz zaznaczenie: słowo, zawartość nawiasu, nawias, wiersz i dalej; zmniejsz z powrotem |
-| Copy Line Up, Copy Line Down | `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | powiel wiersz; kursor jest potem w górnym albo dolnym |
-| Move Line Up, Move Line Down | `Alt+↑`, `Alt+↓` | przesuń wiersz |
-| Duplicate Selection | brak | powiel zaznaczony tekst, a bez zaznaczenia cały wiersz |
-| Add Cursor Above, Add Cursor Below | `Shift+Alt+↑`, `Shift+Alt+↓` | dodaj kursor wiersz wyżej, niżej |
-| Add Cursors to Line Ends | `Shift+Alt+I` | postaw kursor na końcu każdego zaznaczonego wiersza |
-| Add Next Occurrence | `Ctrl+K D` | zaznacz też następne takie samo słowo |
-| Add Previous Occurrence | brak | zaznacz też poprzednie takie samo słowo |
-| Select All Occurrences | `Ctrl+Shift+L`\* | zaznacz wszystkie takie same słowa |
-| Switch to Ctrl+Click for Multi-Cursor | brak | dodawaj kursor kliknięciem z `Ctrl` zamiast z `Alt`; potem ta pozycja przywraca `Alt` |
-| Column Selection Mode | brak | zaznaczaj prostokąt zamiast całych wierszy; `✓` oznacza, że tryb jest włączony |
+| Select All | `Ctrl+A` | select everything; in the terminal from the menu, because there the shell gets `Ctrl+A` |
+| Expand Selection, Shrink Selection | `Shift+Alt+→`, `Shift+Alt+←` | expand the selection: a word, the content of the brackets, the brackets, the line and so on; shrink it back |
+| Copy Line Up, Copy Line Down | `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | duplicate the line; the cursor is then in the upper or the lower one |
+| Move Line Up, Move Line Down | `Alt+↑`, `Alt+↓` | move the line |
+| Duplicate Selection | none | duplicate the selected text, or the whole line without a selection |
+| Add Cursor Above, Add Cursor Below | `Shift+Alt+↑`, `Shift+Alt+↓` | add a cursor one line above, below |
+| Add Cursors to Line Ends | `Shift+Alt+I` | put a cursor at the end of every selected line |
+| Add Next Occurrence | `Ctrl+K D` | also select the next identical word |
+| Add Previous Occurrence | none | also select the previous identical word |
+| Select All Occurrences | `Ctrl+Shift+L`\* | select all identical words |
+| Switch to Ctrl+Click for Multi-Cursor | none | add a cursor by clicking with `Ctrl` instead of `Alt`; the item then switches back to `Alt` |
+| Column Selection Mode | none | select a rectangle instead of whole lines; `✓` means the mode is on |
 
-- **Polecenia na wierszach i kursorach dotyczą otwartego pliku**, także gdy piszesz w polu szukania.
-- **Dwie ostatnie pozycje** działają na wszystkich kartach do końca programu.
+- **Commands on lines and cursors apply to the open file**, also when you are typing in the search field.
+- **The last two items** apply to all tabs until you quit the program.
 
-### Kilka kursorów naraz
+### Multiple cursors
 
-Piszesz wtedy w kilku miejscach jednocześnie. Pasek stanu pokazuje ich liczbę, np. `3 selections`, a `Escape` zostawia jeden kursor.
+You then type in several places at once. The status bar shows how many, for example `3 selections`, and `Escape` leaves a single cursor.
 
-**Zmiana słowa w kilku miejscach:**
+**Changing a word in several places:**
 
-1. Ustaw kursor na słowie.
-2. Naciśnij `Ctrl+K`, puść i naciśnij samo `D`: zaznaczy to słowo. Każde następne `Ctrl+K D` dodaje kolejne wystąpienie. „Select All Occurrences” zaznacza od razu wszystkie.
-3. Zacznij pisać. Nowy tekst pojawi się wszędzie.
+1. Put the cursor on the word.
+2. Press `Ctrl+K`, release, and press `D` alone: this selects the word. Each further `Ctrl+K D` adds the next occurrence. "Select All Occurrences" selects all of them at once.
+3. Start typing. The new text appears everywhere.
 
-Żeby pominąć ostatnio zaznaczone wystąpienie i przejść do następnego, naciśnij `Ctrl+K Ctrl+D`, czyli nie puszczaj `Ctrl`.
+To skip the most recently selected occurrence and go to the next one, press `Ctrl+K Ctrl+D`, that is, do not release `Ctrl`.
 
-**Kolumna tekstu:** włącz „Column Selection Mode”, przeciągnij myszą albo użyj `Shift` ze strzałkami i zacznij pisać. Na koniec wyłącz ten tryb tą samą pozycją.
+**A column of text:** turn on "Column Selection Mode", drag with the mouse or use `Shift` with the arrows, and start typing. When you are done, turn the mode off with the same item.
 
-**Kliknięciem:** przytrzymaj `Alt` i kliknij kolejne miejsca. W iTerm2 `Option` z kliknięciem zatrzymuje dla siebie sam terminal. Zamiast tego:
+**By clicking:** hold `Alt` and click further places. In iTerm2 the terminal itself keeps `Option` with a click. Instead:
 
-1. W iTerm2 otwórz Settings (`Cmd+,`) → Pointer → General i zaznacz „^-Click reported to apps, does not open menu”.
-2. W programie wybierz „Switch to Ctrl+Click for Multi-Cursor” i klikaj z `Ctrl`.
+1. In iTerm2 open Settings (`Cmd+,`) → Pointer → General and check "^-Click reported to apps, does not open menu".
+2. In the program choose "Switch to Ctrl+Click for Multi-Cursor" and click with `Ctrl`.
 
-### Okno wyboru pliku lub katalogu
+### File and folder picker
 
-W polu jest ścieżka, a pod nią zawartość katalogu.
+The field contains a path, with the contents of the folder below it.
 
-| Klawisz | Działanie |
+| Key | Action |
 |---|---|
-| pisanie | zmienia ścieżkę i podpowiada pasującą nazwę; `~` prowadzi do katalogu domowego |
-| `↓`, `↑` | wybierz pozycję; `..` to katalog nadrzędny |
-| `Enter` na katalogu z listy | wejdź do niego |
-| `Enter`, gdy nic nie jest zaznaczone | otwórz lub zapisz to, co jest w polu |
-| `Escape` | zrezygnuj |
+| typing | changes the path and suggests a matching name; `~` leads to the home folder |
+| `↓`, `↑` | choose an item; `..` is the parent folder |
+| `Enter` on a folder from the list | go into it |
+| `Enter` when nothing is selected | open or save what is in the field |
+| `Escape` | cancel |
 
-Żeby otworzyć inne repozytorium, naciśnij `Ctrl+O` i wpisz początek nazwy: lista zaczyna się od katalogów leżących obok otwartego. Pierwszy `Enter` wchodzi do katalogu, a drugi go otwiera. Żeby otworzyć plik, wybierz go z listy zamiast drugiego `Enter`.
+To open another repository, press `Ctrl+O` and type the start of its name: the list begins with the folders next to the open one. The first `Enter` goes into the folder, and the second opens it. To open a file, choose it from the list instead of pressing `Enter` a second time.
 
-## Eksplorator i edytor
+## Explorer and editor
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `F6`, `Shift+F6` | przejdź do następnej, poprzedniej widocznej części: edytor, terminal, pasek boczny |
-| `Ctrl+Shift+E`\* | przejdź do eksploratora i z powrotem; pokaże też ukryty pasek boczny |
-| `Ctrl+0`\*, `Ctrl+1`\* | przejdź do paska bocznego, do edytora |
-| `Ctrl+Shift+F`\* | pokaż wyszukiwanie w projekcie |
-| `Ctrl+K G`, `Ctrl+Shift+G`\* | pokaż [Git](#git) |
-| `Ctrl+K H` | pokaż [historię commitów](#historia-commitów) |
-| `Ctrl+B` | pokaż lub ukryj pasek boczny |
-| `Ctrl+J` | otwórz terminal lub przejdź do niego; z terminala: ukryj go |
+| `F6`, `Shift+F6` | go to the next, previous visible part: editor, terminal, side bar |
+| `Ctrl+Shift+E`\* | go to the Explorer and back; also shows a hidden side bar |
+| `Ctrl+0`\*, `Ctrl+1`\* | go to the side bar, to the editor |
+| `Ctrl+Shift+F`\* | show project search |
+| `Ctrl+K G`, `Ctrl+Shift+G`\* | show [Git](#git) |
+| `Ctrl+K H` | show the [commit history](#commit-history) |
+| `Ctrl+B` | show or hide the side bar |
+| `Ctrl+J` | open the terminal or go to it; from the terminal: hide it |
 
-W eksploratorze:
+In the Explorer:
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `↑`, `↓`, `Home`, `End`, `PageUp`, `PageDown` | poruszaj się po liście |
-| `Enter` | otwórz plik i przejdź do niego; zwiń lub rozwiń katalog |
-| `Spacja` | to samo, ale zostań na liście |
-| `→`, `←` | rozwiń katalog, zwiń go lub przejdź do nadrzędnego |
-| `Ctrl+K N`, `Ctrl+K Shift+N` | nowy plik, nowy katalog |
-| `F2` | zmień nazwę lub przenieś |
-| `Ctrl+C`, `Ctrl+V` | skopiuj do zaznaczonego katalogu; w tym samym powstaje `nazwa copy` |
-| `Ctrl+X`, `Ctrl+V` | wytnij, przenieś do zaznaczonego katalogu; `Escape` rezygnuje z wycięcia |
-| `Delete`, `Backspace` | usuń na stałe, po potwierdzeniu |
-| `Shift+Alt+F` | szukaj w wybranym katalogu |
-| `Ctrl+Alt+C`, `Ctrl+Shift+Alt+C`\* | kopiuj pełną ścieżkę, ścieżkę względem otwartego katalogu |
+| `↑`, `↓`, `Home`, `End`, `PageUp`, `PageDown` | move through the list |
+| `Enter` | open a file and go to it; collapse or expand a folder |
+| `Space` | the same, but stay on the list |
+| `→`, `←` | expand a folder, collapse it or go to its parent |
+| `Ctrl+K N`, `Ctrl+K Shift+N` | new file, new folder |
+| `F2` | rename or move |
+| `Ctrl+C`, `Ctrl+V` | copy to the selected folder; in the same folder this creates `name copy` |
+| `Ctrl+X`, `Ctrl+V` | cut, move to the selected folder; `Escape` cancels the cut |
+| `Delete`, `Backspace` | delete permanently, after confirmation |
+| `Shift+Alt+F` | search in the selected folder |
+| `Ctrl+Alt+C`, `Ctrl+Shift+Alt+C`\* | copy the full path, the path relative to the open folder |
 
-Z palety (`F1`): „Open in Integrated Terminal” otwiera terminal w wybranym katalogu, a „Reveal Active File in Explorer View” zaznacza na liście otwarty plik.
+From the palette (`F1`): "Open in Integrated Terminal" opens a terminal in the selected folder, and "Reveal Active File in Explorer View" selects the open file on the list.
 
 ## Git
 
-`Ctrl+K G`, czyli `Ctrl+K`, puść i samo `G`, albo ikona `⎇` po lewej otwiera widok „Source Control”. Działa w katalogu z repozytorium i w jego podkatalogach.
+`Ctrl+K G`, that is, `Ctrl+K`, release and `G` alone, or the `⎇` icon on the left opens the "Source Control" view. It works in a folder with a repository and in its subfolders.
 
-**Za pierwszym razem program zapyta, czy ufasz autorom repozytorium.** Ustawienia zapisane w repozytorium mogą kazać Gitowi uruchamiać programy na tym komputerze, więc bez Twojej zgody program nie uruchamia Gita wcale. Własnemu lub firmowemu repozytorium zwykle możesz zaufać: naciśnij `Enter`. Zgodę program pamięta.
+**The first time, the program asks whether you trust the authors of the repository.** Settings stored in a repository can tell Git to run programs on this computer, so without your approval the program does not run Git at all. You can usually trust your own or your company's repository: press `Enter`. The program remembers the approval.
 
-### Jak zrobić commit
+### How to make a commit
 
-1. Otwórz widok: `Ctrl+K G`. Lista „Changes” pokazuje zmienione pliki. Litera na końcu to rodzaj zmiany: `M` zmieniony, `U` nowy, `D` usunięty, `R` o nowej nazwie, `!` konflikt.
-2. Strzałkami wybierz plik i naciśnij `Spację`, żeby [zobaczyć, co się w nim zmieniło](#co-się-zmieniło).
-3. Naciśnij `+`, żeby wybrać plik do commita. Przejdzie do „Staged Changes”, a zaznaczy się następny. Na nagłówku „Changes” `+` wybiera wszystkie pliki naraz.
-4. Naciśnij `Tab` i wpisz opis. `Enter` dodaje w opisie nowy wiersz.
-5. Naciśnij `Tab`, a na przycisku `✓ Commit` klawisz `Enter`.
+1. Open the view: `Ctrl+K G`. The "Changes" list shows the changed files. The letter at the end is the kind of change: `M` modified, `U` new, `D` deleted, `R` renamed, `!` conflict.
+2. Choose a file with the arrows and press `Space` to [see what changed in it](#what-changed).
+3. Press `+` to stage the file for the commit. It moves to "Staged Changes" and the next one is selected. On the "Changes" header, `+` stages all files at once.
+4. Press `Tab` and type a message. `Enter` adds a new line to the message.
+5. Press `Tab`, and on the `✓ Commit` button press `Enter`.
 
-Gdy niczego nie wybierzesz, program zapyta, czy zatwierdzić wszystkie zmiany.
+If you stage nothing, the program asks whether to commit all changes.
 
-Commit możesz też [od razu wysłać, poprawić albo zrobić na nowej gałęzi](#inne-rodzaje-commita).
+You can also [push a commit right away, amend it or make it on a new branch](#other-kinds-of-commits).
 
-Na liście zmian:
+On the list of changes:
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Enter` | pokaż zmiany i przejdź do nich; na nagłówku: zwiń lub rozwiń grupę |
-| `Spacja` | to samo, ale zostań na liście |
-| `+` albo `=` | wybierz do commita |
-| `-` | wycofaj z commita; plik na dysku się nie zmienia |
-| `Delete`, `Backspace` | odrzuć zmiany, po potwierdzeniu; nowy plik znika z dysku |
-| `Tab`, `Shift+Tab` | przejdź między opisem, przyciskiem i listą |
-| `↓` z ostatniego pliku | przejdź do [historii commitów](#historia-commitów) |
-| `Ctrl+Enter`\* w opisie | zrób commit |
+| `Enter` | show the changes and go to them; on a header: collapse or expand the group |
+| `Space` | the same, but stay on the list |
+| `+` or `=` | stage |
+| `-` | unstage; the file on disk does not change |
+| `Delete`, `Backspace` | discard the changes, after confirmation; a new file disappears from the disk |
+| `Tab`, `Shift+Tab` | move between the message, the button and the list |
+| `↓` from the last file | go to the [commit history](#commit-history) |
+| `Ctrl+Enter`\* in the message | make the commit |
 
-- **Odrzuconych zmian nie da się odzyskać.** Plik wraca do wersji wybranej do commita, a gdy jej nie ma, do ostatniego commita.
-- **Commit obejmuje to, co jest na dysku.** O niezapisane pliki program zapyta.
-- **Zmiany zrobione w terminalu**, np. przez `git add`, lista pokaże po kilku sekundach. `F1` i „Git: Refresh” odświeża ją od razu.
-- **Konflikt** (`!`) otwiera się jako zwykły plik. [Jak go rozwiązać](#gdy-jest-konflikt).
-- Z palety (`F1`) działają też polecenia dla otwartego pliku, np. „Git: Open Changes” i „Git: Stage Changes”.
+- **Discarded changes cannot be recovered.** The file goes back to the staged version, or to the last commit if there is none.
+- **A commit includes what is on disk.** The program asks about unsaved files.
+- **Changes made in the terminal**, for example with `git add`, appear on the list after a few seconds. `F1` and "Git: Refresh" refreshes it right away.
+- **A conflict** (`!`) opens as an ordinary file. [How to resolve it](#when-there-is-a-conflict).
+- From the palette (`F1`) there are also commands for the open file, such as "Git: Open Changes" and "Git: Stage Changes".
 
-### Inne rodzaje commita
+### Other kinds of commits
 
-Przycisk `✓ Commit` ma na końcu strzałkę `⌄`. Żeby otworzyć listę, przejdź na przycisk (`Tab`) i naciśnij `→` albo kliknij strzałkę.
+The `✓ Commit` button has an arrow `⌄` at the end. To open the list, go to the button (`Tab`) and press `→`, or click the arrow.
 
-| Pozycja | Co się stanie |
+| Item | What happens |
 |---|---|
-| `Commit & Push` | powstanie commit i od razu trafi na serwer |
-| `Commit (Amend)` | wybrane zmiany dołączą do ostatniego commita, a wpisany opis zastąpi jego opis; puste pole zostawia dotychczasowy |
-| `Create New Branch & Commit` | program zapyta o nazwę, utworzy gałąź i na niej zrobi commit; poprzednia gałąź się nie zmieni |
-| `Commit & Force Push` | powstanie commit, a gałąź na serwerze zostanie zastąpiona Twoją |
-| `Amend & Force Push` | ostatni commit zostanie poprawiony i zastąpi na serwerze poprzednią wersję |
+| `Commit & Push` | the commit is made and goes to the server right away |
+| `Commit (Amend)` | the staged changes are added to the last commit, and the message you typed replaces its message; an empty field keeps the existing one |
+| `Create New Branch & Commit` | the program asks for a name, creates the branch and makes the commit on it; the previous branch does not change |
+| `Commit & Force Push` | the commit is made, and the branch on the server is replaced with yours |
+| `Amend & Force Push` | the last commit is amended and replaces its previous version on the server |
 
-- **Którą opcją poprawić commit?** Jeszcze niewysłany: `Commit (Amend)`. Już wysłany: `Amend & Force Push`, bo na serwerze jest jego poprzednia wersja.
-- **Poprawienie samego opisu:** wpisz nowy i wybierz `Commit (Amend)`. Gdy masz niewybrane zmiany, program zapyta, czy je dołączyć (`Yes`), czy zmienić tylko opis (`Change Message Only`).
-- **`Force Push` zmienia historię na serwerze.** Program za każdym razem pyta o zgodę i podaje gałąź, którą zastąpi. Na gałęzi, na której pracują też inni, użyj zwykłego `Commit & Push`.
-- **„Can't force push”:** ktoś wysłał na tę gałąź commity, których nie masz. Program ich nie skasuje. Commit został u Ciebie; najpierw [pobierz zmiany](#pobieranie-i-wysyłanie-pull-i-push).
-- **Wyszarzona pozycja** nie ma teraz zastosowania, np. nie ma zmian albo repozytorium nie ma serwera. W trakcie scalania nie da się poprawić commita ani utworzyć gałęzi.
-- `Commit (Amend)` jest też w palecie (`F1`), a pozostałe tylko na tej liście.
+- **Which option amends a commit?** Not pushed yet: `Commit (Amend)`. Already pushed: `Amend & Force Push`, because the server has its previous version.
+- **Changing only the message:** type a new one and choose `Commit (Amend)`. If you have unstaged changes, the program asks whether to include them (`Yes`) or change only the message (`Change Message Only`).
+- **`Force Push` changes the history on the server.** The program asks for approval every time and names the branch it will replace. On a branch that others also work on, use the ordinary `Commit & Push`.
+- **"Can't force push":** someone pushed commits to this branch that you do not have. The program will not delete them. Your commit stayed on your side; [pull the changes](#pull-and-push) first.
+- **A grayed-out item** does not apply right now, for example there are no changes or the repository has no server. During a merge you cannot amend a commit or create a branch.
+- `Commit (Amend)` is also in the palette (`F1`), the others only on this list.
 
-### Co się zmieniło
+### What changed
 
-Zmiany widać w dwóch kolumnach: po lewej poprzednia wersja, po prawej nowa. Usunięte wiersze mają czerwone tło i znak `-`, a dodane zielone i `+`. Ukośniki `╱╱╱` wypełniają miejsce, w którym druga strona ma dodatkowe wiersze.
+The changes are shown in two columns: the previous version on the left, the new one on the right. Deleted lines have a red background and a `-` sign, added ones a green background and `+`. The slashes `╱╱╱` fill the space where the other side has extra lines.
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `F7`, `Shift+F7` | następna, poprzednia zmiana; także `Alt+F5`, `Shift+Alt+F5` |
-| `Ctrl+B` | schowaj lub pokaż pasek boczny |
-| `Ctrl+F` | szukaj po stronie, na której jest kursor |
-| `Ctrl+W` | zamknij porównanie |
+| `F7`, `Shift+F7` | next, previous change; also `Alt+F5`, `Shift+Alt+F5` |
+| `Ctrl+B` | hide or show the side bar |
+| `Ctrl+F` | search the side with the cursor |
+| `Ctrl+W` | close the comparison |
 
-- **Po prawej możesz od razu poprawiać plik** i zapisać go przez `Ctrl+S`. Lewa strona jest tylko do odczytu, tak samo jak obie strony pliku wybranego już do commita.
-- Na drugą stronę przejdziesz kliknięciem albo przez `F1` i „Focus Other Side of Comparison”.
-- `F1` i „Git: Open File” otwiera sam plik w tym samym miejscu.
+- **On the right you can edit the file right away** and save it with `Ctrl+S`. The left side is read-only, as are both sides of a file that is already staged.
+- To go to the other side, click it or use `F1` and "Focus Other Side of Comparison".
+- `F1` and "Git: Open File" opens the file itself at the same place.
 
-### Historia commitów
+### Commit history
 
-Naciśnij `Ctrl+K H`, czyli `Ctrl+K`, puść i samo `H`. Pod listą zmian jest sekcja „Graph” z commitami od najnowszego. Kreski po lewej pokazują gałęzie i miejsca, w których się łączą, `◉` to miejsce, w którym teraz jesteś, a kolorowe etykiety to gałęzie i tagi.
+Press `Ctrl+K H`, that is, `Ctrl+K`, release and `H` alone. Below the list of changes there is the "Graph" section with commits, newest first. The lines on the left show the branches and the places where they join, `◉` is where you are now, and the colored labels are branches and tags.
 
-**Żeby zobaczyć, co zmienił commit:**
+**To see what a commit changed:**
 
-1. Strzałkami wybierz commit i naciśnij `Enter`. Pod nim pojawią się identyfikator, autor, data, opis i lista plików.
-2. Strzałką w dół przejdź na plik i naciśnij `Spację`. Po prawej zobaczysz [zmiany w dwóch kolumnach](#co-się-zmieniło).
+1. Choose a commit with the arrows and press `Enter`. Below it you will see its identifier, author, date, message and the list of files.
+2. Go down to a file with the arrow and press `Space`. On the right you will see [the changes in two columns](#what-changed).
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Enter` | commit: rozwiń lub zwiń; plik: pokaż zmiany i przejdź do nich |
-| `Spacja` | commit: pokaż, [co można z nim zrobić](#co-można-zrobić-z-commitem); plik: pokaż zmiany i zostań na liście |
-| `→`, `←` | rozwiń; zwiń lub wróć do commita |
-| `Home`, `End` | najnowszy, najstarszy wczytany commit; starsze wczytują się same |
+| `Enter` | commit: expand or collapse; file: show the changes and go to them |
+| `Space` | commit: show [what you can do with it](#what-you-can-do-with-a-commit); file: show the changes and stay on the list |
+| `→`, `←` | expand; collapse or go back to the commit |
+| `Home`, `End` | the newest, the oldest loaded commit; older ones load by themselves |
 
-**Commity z innej gałęzi:** wybierz nagłówek „Graph” (`Home`) i naciśnij `Spację` albo kliknij napis „Auto” obok niego. „Auto” to bieżąca gałąź razem z jej odpowiednikiem na serwerze, a „All” wszystkie gałęzie i tagi. Możesz też wybrać jedną gałąź z listy. `Enter` na nagłówku zwija całą sekcję.
+**Commits from another branch:** select the "Graph" header (`Home`) and press `Space`, or click "Auto" next to it. "Auto" is the current branch together with its counterpart on the server, and "All" is all branches and tags. You can also choose a single branch from the list. `Enter` on the header collapses the whole section.
 
-### Co można zrobić z commitem
+### What you can do with a commit
 
-Wybierz commit w historii i naciśnij `Spację`. Myszą: prawy przycisk albo `…` w wybranym wierszu.
+Select a commit in the history and press `Space`. With the mouse: the right button or `…` in the selected line.
 
-| Pozycja | Co się stanie |
+| Item | What happens |
 |---|---|
-| `Checkout (Detached)` | pliki wrócą do stanu z tego commita; żeby wrócić, [przełącz się na gałąź](#gałęzie) |
-| `Create Branch...` | powstanie gałąź, która zaczyna się w tym commicie |
-| `Create Tag...` | powstanie tag; opis można pominąć klawiszem `Enter` |
-| `Cherry Pick` | zmiany z tego commita zostaną powtórzone na bieżącej gałęzi jako nowy commit |
-| `Revert Commit` | powstanie nowy commit, który odwraca zmiany z tego; historia zostaje bez zmian |
-| `Undo Last Commit` | tylko najnowszy: commit zniknie, jego zmiany zostaną w plikach, a opis wróci do pola |
-| `Reset to Commit...` | gałąź wróci do tego commita, a nowsze z niej znikną; program zapyta, co z ich zmianami |
-| `Compare with Remote`, `Compare with...` | nad historią pojawi się lista plików, którymi ten commit różni się od gałęzi na serwerze albo od wybranej gałęzi lub tagu; `Delete` lub `Backspace` ją zamyka |
-| `Copy Commit ID`, `Copy Commit Message` | identyfikator albo opis trafi do schowka |
+| `Checkout (Detached)` | the files go back to their state from this commit; to return, [switch to a branch](#branches) |
+| `Create Branch...` | creates a branch that starts at this commit |
+| `Create Tag...` | creates a tag; you can skip the message with `Enter` |
+| `Cherry Pick` | the changes from this commit are repeated on the current branch as a new commit |
+| `Revert Commit` | creates a new commit that reverses the changes from this one; the history stays as it is |
+| `Undo Last Commit` | only the newest one: the commit disappears, its changes stay in the files, and its message returns to the field |
+| `Reset to Commit...` | the branch goes back to this commit and the newer ones disappear from it; the program asks what to do with their changes |
+| `Compare with Remote`, `Compare with...` | a list appears above the history with the files that differ between this commit and the branch on the server, or the branch or tag you choose; `Delete` or `Backspace` closes it |
+| `Copy Commit ID`, `Copy Commit Message` | the identifier or the message goes to the clipboard |
 
-- **Jak skopiować commit z innej gałęzi (cherry-pick):** przełącz się na gałąź, do której ma trafić, w historii wybierz „All” albo tamtą gałąź, zaznacz commit, naciśnij `Spację` i wybierz „Cherry Pick”.
-- **`Revert` czy `Reset`?** Gdy commit jest już na serwerze, użyj „Revert Commit”. „Undo Last Commit” i „Reset to Commit...” zmieniają historię, więc nadają się do commitów, których jeszcze nie wysłano. Wysłane wrócą przy następnym pobraniu.
-- **Pytanie przy resecie:** `Keep Changes` zostawia zmiany z nowszych commitów w plikach, wybrane do commita. `Discard Changes` je usuwa. Twoich niezatwierdzonych zmian program w żadnym przypadku nie nadpisze.
-- **Commit, który łączy gałęzie (merge):** przy `Revert` i `Cherry Pick` program zapyta o zgodę, bo obejmują wtedy wszystko, co wniosło scalenie.
-- **Konflikt** rozwiązujesz [tak samo jak przy pobieraniu](#gdy-jest-konflikt).
-- Z palety (`F1`) działają też „Git: Revert Commit...”, „Git: Cherry Pick...”, „Git: Reset to Commit...”, „Git: Undo Last Commit” i „Git: Create Tag...”. Gdy w historii nie jest wybrany żaden commit, trzy pierwsze pytają o jego identyfikator.
+- **How to copy a commit from another branch (cherry-pick):** switch to the branch where it should go, choose "All" or that other branch in the history, select the commit, press `Space` and choose "Cherry Pick".
+- **`Revert` or `Reset`?** If the commit is already on the server, use "Revert Commit". "Undo Last Commit" and "Reset to Commit..." change the history, so they are for commits that have not been pushed yet. Pushed ones come back with the next pull.
+- **The question on a reset:** `Keep Changes` leaves the changes from the newer commits in the files, staged. `Discard Changes` removes them. In neither case does the program overwrite your uncommitted changes.
+- **A commit that joins branches (merge):** for `Revert` and `Cherry Pick` the program asks for approval, because they then cover everything the merge brought in.
+- **A conflict** is resolved [the same way as when pulling](#when-there-is-a-conflict).
+- From the palette (`F1`) there are also "Git: Revert Commit...", "Git: Cherry Pick...", "Git: Reset to Commit...", "Git: Undo Last Commit" and "Git: Create Tag...". If no commit is selected in the history, the first three ask for its identifier.
 
-### Historia jednego pliku
+### History of a single file
 
-Pod drzewem plików w eksploratorze jest zwinięta sekcja „Timeline”. Pokazuje commity, które zmieniły otwarty plik, także sprzed zmiany jego nazwy.
+Below the file tree in the Explorer there is a collapsed "Timeline" section. It shows the commits that changed the open file, also from before it was renamed.
 
-1. Otwórz plik, naciśnij `F1`, wpisz `timeline` i naciśnij `Enter`. Dla pliku, który nie jest otwarty: prawy przycisk w eksploratorze i „Open Timeline”.
-2. Strzałkami wybierz commit i naciśnij `Spację`, żeby zobaczyć, co zmienił w tym pliku. `Enter` przechodzi do zmian.
+1. Open a file, press `F1`, type `timeline` and press `Enter`. For a file that is not open: the right button in the Explorer and "Open Timeline".
+2. Choose a commit with the arrows and press `Space` to see what it changed in this file. `Enter` goes to the changes.
 
-Do sekcji prowadzi też strzałka w dół z ostatniego pliku w drzewie. `Enter` na nagłówku ją zwija i rozwija.
+The down arrow from the last file in the tree also leads to this section. `Enter` on the header collapses and expands it.
 
-### Gałęzie
+### Branches
 
-Bieżącą gałąź widać na dole okna, na pasku stanu, przy znaku `⎇`. Żeby ją zmienić:
+The current branch is shown at the bottom of the window, on the status bar, next to the `⎇` sign. To switch it:
 
-1. Naciśnij `F1`, wpisz `checkout` i naciśnij `Enter`. Myszą wystarczy kliknąć nazwę gałęzi na dole.
-2. Wpisz początek nazwy albo wybierz gałąź strzałkami. Na liście są gałęzie z tego komputera, z serwera („remote branches”) i tagi, od ostatnio zmienionych.
-3. Naciśnij `Enter`. Otwarte pliki pokażą treść z tej gałęzi.
+1. Press `F1`, type `checkout` and press `Enter`. With the mouse, just click the branch name at the bottom.
+2. Type the start of the name or choose a branch with the arrows. The list has the branches from this computer, those from the server ("remote branches") and tags, most recently changed first.
+3. Press `Enter`. Open files show their content from that branch.
 
-Żeby **utworzyć nową gałąź**, na tej samej liście wpisz jej nazwę i wybierz „+ Create new branch...”. Powstaje w bieżącym miejscu. „+ Create new branch from...” pyta najpierw, od której gałęzi zacząć.
+To **create a new branch**, type its name on the same list and choose "+ Create new branch...". It starts at the current place. "+ Create new branch from..." first asks which branch to start from.
 
-Żeby **usunąć gałąź**, naciśnij `F1` i wybierz „Git: Delete Branch...”. Gdy zniknęłyby z nią commity, których nie ma nigdzie indziej, program zapyta.
+To **delete a branch**, press `F1` and choose "Git: Delete Branch...". If commits that exist nowhere else would disappear with it, the program asks.
 
-**Masz niezatwierdzone zmiany w plikach, które różnią się na drugiej gałęzi?** Program zapyta, co z nimi zrobić:
+**Do you have uncommitted changes in files that differ on the other branch?** The program asks what to do with them:
 
-| Przycisk | Co się stanie |
+| Button | What happens |
 |---|---|
-| `Stash & Checkout` | zmiany zostaną schowane na później; przywraca je `F1` i „Git: Pop Latest Stash” |
-| `Migrate` | zmiany przejdą na drugą gałąź |
-| `Force Checkout` | zmiany znikną **na stałe**; program zapyta jeszcze raz |
-| `Cancel` | nic się nie zmieni |
+| `Stash & Checkout` | the changes are put away for later; `F1` and "Git: Pop Latest Stash" brings them back |
+| `Migrate` | the changes move to the other branch |
+| `Force Checkout` | the changes disappear **permanently**; the program asks once more |
+| `Cancel` | nothing changes |
 
-### Pobieranie i wysyłanie (pull i push)
+### Pull and push
 
-Obok gałęzi na pasku stanu widać połączenie z serwerem, np. GitLabem:
+Next to the branch on the status bar you can see the connection to the server, for example GitLab:
 
-| Znak | Znaczenie |
+| Sign | Meaning |
 |---|---|
-| `↻` | tu i na serwerze jest to samo |
-| `↻ 1↓ 2↑` | 1 commit czeka do pobrania, 2 do wysłania |
-| `⇡ Publish` | gałęzi nie ma jeszcze na serwerze |
+| `↻` | here and on the server everything is the same |
+| `↻ 1↓ 2↑` | 1 commit is waiting to be pulled, 2 to be pushed |
+| `⇡ Publish` | the branch is not on the server yet |
 
-Najprościej jest **pobrać i wysłać naraz**: kliknij ten znak albo naciśnij `F1`, wpisz `git sync` i naciśnij `Enter`. Po commicie to samo robi przycisk nad listą zmian: „↻ Sync Changes”, a dla nowej gałęzi „⇡ Publish Branch”.
+The easiest way is to **pull and push at once**: click this sign, or press `F1`, type `git sync` and press `Enter`. After a commit, the button above the list of changes does the same: "↻ Sync Changes", or "⇡ Publish Branch" for a new branch.
 
-Osobno działają, też z palety (`F1`):
+Separately, also from the palette (`F1`), there are:
 
-| Polecenie | Działanie |
+| Command | Action |
 |---|---|
-| „Git: Fetch” | sprawdź, co nowego na serwerze; pliki się nie zmieniają |
-| „Git: Pull” | pobierz commity |
-| „Git: Pull (Rebase)” | pobierz commity, a swoje umieść za nimi |
-| „Git: Push” | wyślij swoje commity |
-| „Git: Publish Branch...” | wyślij nową gałąź |
+| "Git: Fetch" | check what is new on the server; the files do not change |
+| "Git: Pull" | pull commits |
+| "Git: Pull (Rebase)" | pull commits and put yours after them |
+| "Git: Push" | push your commits |
+| "Git: Publish Branch..." | push a new branch |
 
-- **Liczba do pobrania pochodzi z ostatniego sprawdzenia.** Program sam nie łączy się z serwerem, więc najpierw użyj „Git: Fetch”.
-- **Pobieranie i wysyłanie trwa w tle.** Na dole widać wtedy „Syncing...”, a Ty możesz dalej pisać.
-- **„have new commits”**: commity są i u Ciebie, i na serwerze. `Merge` łączy je dodatkowym commitem, a `Rebase` umieszcza Twoje za tymi z serwera.
+- **The number to pull comes from the last check.** The program does not contact the server on its own, so use "Git: Fetch" first.
+- **Pulling and pushing run in the background.** You then see "Syncing..." at the bottom, and you can keep typing.
+- **"have new commits"**: there are commits both on your side and on the server. `Merge` joins them with an extra commit, and `Rebase` puts yours after those from the server.
 
-### Hasło, token i klucz SSH
+### Password, token and SSH key
 
-Gdy serwer o coś zapyta, u góry okna pojawi się pole. Wpisz odpowiedź i naciśnij `Enter`. `Escape` przerywa pobieranie lub wysyłanie.
+When the server asks for something, a field appears at the top of the window. Type the answer and press `Enter`. `Escape` stops the pull or push.
 
-- **Hasła i tokenu nie widać**: zamiast znaków są kropki. Nie da się ich też skopiować.
-- **GitLab i GitHub** zwykle nie przyjmują hasła do konta. W pole hasła wklej token dostępu.
-- **Program niczego nie zapamiętuje.** Żeby nie wpisywać hasła za każdym razem, użyj `ssh-agent` albo ustawienia Gita `credential.helper`. Na Macu Git zwykle sam zapisuje hasło w pęku kluczy.
-- **Pierwsze połączenie przez SSH** wymaga zgody: porównaj odcisk („fingerprint”) z podanym przez administratora serwera, strzałką wybierz „yes” i naciśnij `Enter`. Sam `Enter` oznacza „no”.
+- **The password and token are not visible**: there are dots instead of characters. They cannot be copied either.
+- **GitLab and GitHub** usually do not accept the account password. Paste an access token into the password field.
+- **The program remembers nothing.** To avoid typing the password every time, use `ssh-agent` or the Git setting `credential.helper`. On a Mac, Git usually saves the password in the keychain by itself.
+- **The first connection over SSH** requires approval: compare the fingerprint with the one given by the server's administrator, choose "yes" with the arrow and press `Enter`. `Enter` alone means "no".
 
-### Gdy jest konflikt
+### When there is a conflict
 
-Ten sam fragment zmieniono w dwóch miejscach, np. u Ciebie i na serwerze. Program powie „There are merge conflicts”, a przy gałęzi pojawi się „(Merging)”, „(Rebasing)”, „(Cherry-picking)” albo „(Reverting)”.
+The same part was changed in two places, for example on your side and on the server. The program says "There are merge conflicts", and "(Merging)", "(Rebasing)", "(Cherry-picking)" or "(Reverting)" appears next to the branch.
 
-1. Otwórz widok Gita: `Ctrl+K G`. Pliki z konfliktem są w grupie „Merge Changes” i mają `!`.
-2. Otwórz plik przez `Enter`. Twoja wersja i ta druga są między znakami `<<<<<<<`, `=======` i `>>>>>>>`. Zostaw właściwą treść, a te znaki usuń.
-3. Zapisz plik (`Ctrl+S`), wróć na listę i naciśnij `+`.
-4. Gdy wszystkie pliki są gotowe:
-   - przy „(Merging)” wpisz opis i zrób commit,
-   - w pozostałych przypadkach naciśnij przycisk „✓ Continue”. Opis jest już gotowy. Przy „(Rebasing)” następny commit też może mieć konflikt.
+1. Open the Git view: `Ctrl+K G`. Files with a conflict are in the "Merge Changes" group and have `!`.
+2. Open a file with `Enter`. Your version and the other one are between the markers `<<<<<<<`, `=======` and `>>>>>>>`. Keep the right content and delete the markers.
+3. Save the file (`Ctrl+S`), go back to the list and press `+`.
+4. When all files are ready:
+   - with "(Merging)", type a message and make the commit,
+   - in the other cases, press the "✓ Continue" button. The message is already there. With "(Rebasing)" the next commit may have a conflict too.
 
-Żeby zrezygnować i wrócić do poprzedniego stanu, naciśnij `F1`, wpisz `git abort` i naciśnij `Enter`. Paleta pokazuje tylko to polecenie, które przerywa trwające działanie, np. „Git: Abort Merge”.
+To give up and go back to the previous state, press `F1`, type `git abort` and press `Enter`. The palette shows only the command that stops the operation in progress, for example "Git: Abort Merge".
 
-### Więcej miejsca na porównanie
+### More room for the comparison
 
-Naciśnij `Ctrl+B` albo kliknij ikonę `⎇`: pasek boczny się schowa, a obie kolumny się poszerzą. Pasek wróci, gdy:
+Press `Ctrl+B` or click the `⎇` icon: the side bar hides and both columns get wider. The bar comes back when:
 
-- naciśniesz `Ctrl+B`,
-- **najedziesz myszą na jedną z ikon po lewej** i zatrzymasz na niej wskaźnik na chwilę. Kursor zostaje w porównaniu, więc możesz dalej pisać,
-- klikniesz ikonę.
+- you press `Ctrl+B`,
+- **you point the mouse at one of the icons on the left** and keep the pointer there for a moment. The cursor stays in the comparison, so you can keep typing,
+- you click an icon.
 
 ## Terminal
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+J`, ``Ctrl+` ``\* | otwórz terminal lub wróć do niego, np. po otwarciu pliku; z terminala: ukryj go, powłoka działa dalej |
-| `Ctrl+Shift+J`\*, ``Ctrl+Shift+` ``\* | kolejny terminal; bez rozszerzonych klawiszy: `F1` i „Create New Terminal” |
-| `Ctrl+Shift+W`\* | zakończ powłokę razem z działającym programem i zamknij jej kartę; po ostatniej znika panel. Bez rozszerzonych klawiszy: `exit` albo `F1` i „Kill the Active Terminal Instance” |
-| `Ctrl+]`, `Ctrl+[`\* | następny, poprzedni terminal |
-| `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* albo `Shift+PageUp`, `Shift+PageDown` | przewiń o stronę |
-| `Ctrl+Shift+↑`, `Ctrl+Shift+↓` | przewiń o wiersz |
-| `Shift+Home`, `Shift+End` | początek, koniec przewiniętej treści |
-| `Ctrl+C`, `Ctrl+Shift+C`\* | kopiuj zaznaczony tekst; bez zaznaczenia `Ctrl+C` przerywa program |
-| `Escape` | usuń zaznaczenie |
-| `Ctrl+Shift+V`\* | wklej tekst skopiowany w programie; tekst z komputera wkleja skrót terminala |
+| `Ctrl+J`, ``Ctrl+` ``\* | open the terminal or return to it, for example after opening a file; from the terminal: hide it, the shell keeps running |
+| `Ctrl+Shift+J`\*, ``Ctrl+Shift+` ``\* | another terminal; without extended keys: `F1` and "Create New Terminal" |
+| `Ctrl+Shift+W`\* | end the shell together with the running program and close its tab; after the last one the panel disappears. Without extended keys: `exit` or `F1` and "Kill the Active Terminal Instance" |
+| `Ctrl+]`, `Ctrl+[`\* | next, previous terminal |
+| `Ctrl+Shift+[`\*, `Ctrl+Shift+]`\* or `Shift+PageUp`, `Shift+PageDown` | scroll by a page |
+| `Ctrl+Shift+↑`, `Ctrl+Shift+↓` | scroll by a line |
+| `Shift+Home`, `Shift+End` | the start, the end of the scrolled content |
+| `Ctrl+C`, `Ctrl+Shift+C`\* | copy the selected text; without a selection `Ctrl+C` interrupts the program |
+| `Escape` | clear the selection |
+| `Ctrl+Shift+V`\* | paste text copied in the program; the terminal's own shortcut pastes text from your computer |
 
-Z palety (`F1`): „Toggle Maximized Panel” powiększa panel na całą wysokość, „Terminal: Clear” czyści treść, a „Terminal: Select All” zaznacza całą.
+From the palette (`F1`): "Toggle Maximized Panel" enlarges the panel to the full height, "Terminal: Clear" clears the content, and "Terminal: Select All" selects all of it.
 
-Pozostałe klawisze trafiają do powłoki, np. `Ctrl+C`, `Ctrl+D` (koniec wejścia), `Ctrl+W` (usuń słowo) czy `Ctrl+R`. Wyjątki są te same co w VS Code, m.in. `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` i `Ctrl+Q`. Skrót zaczęty od `Ctrl+K` trafia do programu w całości.
+The other keys go to the shell, such as `Ctrl+C`, `Ctrl+D` (end of input), `Ctrl+W` (delete a word) or `Ctrl+R`. The exceptions are the same as in VS Code, including `F1`, `F6`, `Ctrl+P`, `Ctrl+E`, `Ctrl+J`, `Ctrl+K` and `Ctrl+Q`. A shortcut that starts with `Ctrl+K` goes to the program as a whole.
 
-## Pliki i karty
+## Files and tabs
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+P`, `Ctrl+E` | otwórz plik po nazwie |
-| `Ctrl+N`, `Ctrl+O` | nowy plik, otwórz plik lub katalog ([menu File](#menu-file)) |
-| `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
-| `Ctrl+W` | zamknij kartę pliku; nie działa z terminala |
-| `Ctrl+K W` | zamknij wszystkie karty; o niezapisane pliki program zapyta |
-| `Ctrl+K U` | zamknij karty bez niezapisanych zmian |
-| `Ctrl+K P` | kopiuj pełną ścieżkę otwartego pliku |
-| `Ctrl+]`, `Ctrl+PageDown` | następna karta |
-| `Ctrl+[`\*, `Ctrl+PageUp` | poprzednia karta |
-| `Alt+1`…`Alt+9` | karta o tym numerze |
-| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | przesuń kartę w lewo, w prawo; także `Ctrl+Shift+PageUp`, `Ctrl+Shift+PageDown` |
-| `Ctrl+Q` | zakończ |
+| `Ctrl+P`, `Ctrl+E` | open a file by name |
+| `Ctrl+N`, `Ctrl+O` | new file, open a file or folder ([File menu](#file-menu)) |
+| `Ctrl+S`, `Ctrl+K S` | save, save all |
+| `Ctrl+W` | close the file's tab; does not work from the terminal |
+| `Ctrl+K W` | close all tabs; the program asks about unsaved files |
+| `Ctrl+K U` | close tabs without unsaved changes |
+| `Ctrl+K P` | copy the full path of the open file |
+| `Ctrl+]`, `Ctrl+PageDown` | next tab |
+| `Ctrl+[`\*, `Ctrl+PageUp` | previous tab |
+| `Alt+1`…`Alt+9` | the tab with that number |
+| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | move the tab left, right; also `Ctrl+Shift+PageUp`, `Ctrl+Shift+PageDown` |
+| `Ctrl+Q` | quit |
 
-Z palety (`F1`): „Close Other Editors in Group” zostawia tylko aktywną kartę, a „Close Editors to the Right in Group” zamyka karty na prawo od niej.
+From the palette (`F1`): "Close Other Editors in Group" leaves only the active tab, and "Close Editors to the Right in Group" closes the tabs to its right.
 
-## Paleta poleceń i lista plików
+## Command Palette and file list
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `F1`, `Ctrl+Shift+P`\* | paleta poleceń |
-| `Ctrl+P` | lista plików; ponowne naciśnięcie wybiera następny |
-| `↑`, `↓`, `PageUp`, `PageDown`, `Ctrl+Home`, `Ctrl+End` | wybierz pozycję |
-| `Enter` | wykonaj polecenie albo otwórz plik |
-| `Escape` | zamknij listę |
+| `F1`, `Ctrl+Shift+P`\* | Command Palette |
+| `Ctrl+P` | file list; pressing it again selects the next one |
+| `↑`, `↓`, `PageUp`, `PageDown`, `Ctrl+Home`, `Ctrl+End` | choose an item |
+| `Enter` | run the command or open the file |
+| `Escape` | close the list |
 
-Na liście plików `nazwa:12` otwiera plik w wierszu 12, a `nazwa:12:5` także w kolumnie 5. Pełna ścieżka otwiera plik spoza katalogu. Znak `>` na początku zmienia listę w paletę.
+On the file list, `name:12` opens the file at line 12, and `name:12:5` also at column 5. A full path opens a file from outside the folder. The `>` character at the start turns the list into the palette.
 
-## Szukanie i zamiana w pliku
+## Find and replace in a file
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+F` | szukaj; pole zaczyna od słowa pod kursorem lub zaznaczenia |
-| `Ctrl+H` | zamień; przy zaznaczeniu w jednym wierszu kursor staje od razu w polu „Replace” |
-| `Enter`, `F3` | następne trafienie; `F3` działa też po zamknięciu okna |
-| `Shift+F3`, `Shift+Enter`\* | poprzednie trafienie |
-| `Ctrl+F3` | następne wystąpienie słowa pod kursorem |
-| `Alt+Enter` | zaznacz wszystkie trafienia |
-| `Enter` w polu „Replace” | zamień bieżące trafienie |
-| `Ctrl+Alt+Enter`\* | zamień wszystkie |
-| `Tab`, `Shift+Tab` | przejdź między polami i przyciskami |
-| `Spacja`, `Enter` na przycisku | włącz lub wyłącz opcję, zamień wszystkie (`All`) |
-| `Escape` | zamknij okno |
+| `Ctrl+F` | find; the field starts with the word under the cursor or the selection |
+| `Ctrl+H` | replace; with a selection within one line the cursor goes straight to the "Replace" field |
+| `Enter`, `F3` | next match; `F3` also works after the window is closed |
+| `Shift+F3`, `Shift+Enter`\* | previous match |
+| `Ctrl+F3` | next occurrence of the word under the cursor |
+| `Alt+Enter` | select all matches |
+| `Enter` in the "Replace" field | replace the current match |
+| `Ctrl+Alt+Enter`\* | replace all |
+| `Tab`, `Shift+Tab` | move between fields and buttons |
+| `Space`, `Enter` on a button | turn an option on or off, replace all (`All`) |
+| `Escape` | close the window |
 
-| Przycisk | Skrót | Opcja |
+| Button | Shortcut | Option |
 |---|---|---|
-| `Aa` | `Alt+C` | rozróżniaj wielkość liter |
-| `ab` | `Alt+W` | tylko całe słowa |
-| `.*` | `Alt+R` | wyrażenie regularne |
-| `≡` | `Alt+L` | tylko w zaznaczonym fragmencie |
-| `AB` | `Alt+P` | zachowaj wielkość liter przy zamianie |
+| `Aa` | `Alt+C` | match case |
+| `ab` | `Alt+W` | whole words only |
+| `.*` | `Alt+R` | regular expression |
+| `≡` | `Alt+L` | only in the selected text |
+| `AB` | `Alt+P` | preserve case when replacing |
 
-## Szukanie i zamiana w projekcie
+## Find and replace in the project
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+Shift+F`\* | szukaj; zaczyna od zaznaczenia w edytorze |
-| `Ctrl+Shift+H`\* | zamień |
-| `F4`, `Shift+F4` | otwórz następne, poprzednie trafienie |
-| `Tab`, `Shift+Tab` | przejdź między polami, przyciskami i wynikami |
-| `Ctrl+Shift+J`\* w tym widoku albo przycisk `…` | pokaż lub ukryj pola „files to include” i „files to exclude” |
-| `Escape` | przerwij długie szukanie; w polu „Replace” schowaj to pole |
+| `Ctrl+Shift+F`\* | find; starts with the selection in the editor |
+| `Ctrl+Shift+H`\* | replace |
+| `F4`, `Shift+F4` | open the next, previous match |
+| `Tab`, `Shift+Tab` | move between fields, buttons and results |
+| `Ctrl+Shift+J`\* in this view or the `…` button | show or hide the "files to include" and "files to exclude" fields |
+| `Escape` | stop a long search; in the "Replace" field, hide that field |
 
-Bez rozszerzonych klawiszy wyszukiwanie otworzysz z palety: `F1` i „Find in Files” albo „Replace in Files”.
+Without extended keys, open search from the palette: `F1` and "Find in Files" or "Replace in Files".
 
-W polach:
+In the fields:
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Enter` | szukaj od razu, bez czekania na koniec pisania |
-| `↓`, `↑` | następne pole lub wyniki, poprzednie pole |
-| `Alt+C`, `Alt+W`, `Alt+R` | wielkość liter, całe słowa, wyrażenie regularne |
-| `Alt+P` | zachowaj wielkość liter przy zamianie |
-| `Ctrl+Alt+Enter`\* albo przycisk `All` | zamień wszystkie, po potwierdzeniu |
+| `Enter` | search right away, without waiting for you to stop typing |
+| `↓`, `↑` | the next field or the results, the previous field |
+| `Alt+C`, `Alt+W`, `Alt+R` | match case, whole words, regular expression |
+| `Alt+P` | preserve case when replacing |
+| `Ctrl+Alt+Enter`\* or the `All` button | replace all, after confirmation |
 
-Przycisk `⊘` przy „files to exclude” wyłączony przeszukuje także pliki z `.gitignore` i katalogi takie jak `node_modules`.
+When the `⊘` button next to "files to exclude" is off, files listed in `.gitignore` and folders such as `node_modules` are searched too.
 
-Na liście wyników:
+On the list of results:
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `↑`, `↓`, `Home`, `End`, `PageUp`, `PageDown` | poruszaj się po liście; `↑` z pierwszego wiersza wraca do pól |
-| `Enter` | otwórz trafienie i przejdź do niego |
-| `Spacja` | pokaż trafienie, ale zostań na liście; zwiń lub rozwiń plik |
-| `→`, `←` | rozwiń plik, zwiń go lub przejdź do niego z trafienia |
-| `Delete`, `Backspace` | usuń trafienie lub plik z listy; zamiana je pominie |
-| `Ctrl+C` | kopiuj trafienie, a na pliku wszystkie jego trafienia; całą listę kopiuje „Search: Copy All” z palety |
-| `Ctrl+Alt+C` na pliku | kopiuj jego ścieżkę |
-| `Ctrl+Shift+1`\* albo „Search: Replace” z palety | zamień trafienie, a na pliku wszystkie jego trafienia |
+| `↑`, `↓`, `Home`, `End`, `PageUp`, `PageDown` | move through the list; `↑` from the first line goes back to the fields |
+| `Enter` | open the match and go to it |
+| `Space` | show the match but stay on the list; collapse or expand a file |
+| `→`, `←` | expand a file, collapse it or go to it from a match |
+| `Delete`, `Backspace` | remove the match or file from the list; replacing will skip it |
+| `Ctrl+C` | copy the match, or on a file all its matches; "Search: Copy All" from the palette copies the whole list |
+| `Ctrl+Alt+C` on a file | copy its path |
+| `Ctrl+Shift+1`\* or "Search: Replace" from the palette | replace the match, or on a file all its matches |
 
-## Edycja
+## Editing
 
-Skróty kursora, zaznaczania, usuwania i schowka działają też w polach tekstowych, np. w palecie.
+The shortcuts for the cursor, selecting, deleting and the clipboard also work in text fields, such as the palette.
 
-| Skrót | Działanie |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+←`, `Ctrl+→` | przejdź o słowo |
-| `Home`, `End` | początek, koniec wiersza |
-| `Ctrl+Home`, `Ctrl+End` | początek, koniec pliku |
-| `Ctrl+↑`, `Ctrl+↓` | przewiń bez ruszania kursora |
-| `Shift` z powyższymi i ze strzałkami | zaznacz (nie dotyczy przewijania) |
-| `Ctrl+A` | zaznacz wszystko |
-| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | kopiuj, wytnij, wklej; bez zaznaczenia w pliku dotyczy całego wiersza |
-| `Ctrl+Z` | cofnij; wraca też zaznaczenie, a widok przewija się do miejsca zmiany |
-| `Ctrl+Y`, `Ctrl+Shift+Z`\* | ponów |
-| `Ctrl+Backspace`\*, `Ctrl+Delete` | usuń słowo przed kursorem, za kursorem |
-| `Alt+↑`, `Alt+↓` | przesuń wiersz |
-| `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | powiel wiersz |
-| `Shift+Alt+→`, `Shift+Alt+←` | rozszerz, zmniejsz zaznaczenie |
-| `Shift+Alt+↑`, `Shift+Alt+↓` | dodaj [kursor](#kilka-kursorów-naraz) wyżej, niżej |
-| `Shift+Alt+I` | kursor na końcu każdego zaznaczonego wiersza |
-| `Ctrl+K D` | zaznacz słowo, a potem [kolejne takie same](#kilka-kursorów-naraz) |
-| `Ctrl+K Ctrl+D` | pomiń ostatnio zaznaczone słowo i zaznacz następne |
-| `Ctrl+Shift+L`\* | zaznacz wszystkie takie same słowa |
-| `Ctrl+D`, `Ctrl+Shift+K`\* | usuń wiersz z kursorem albo wszystkie zaznaczone; `Ctrl+D` działa tylko w pliku, nie w polach tekstowych |
-| `Ctrl+Enter`\*, `Ctrl+Shift+Enter`\* | nowy wiersz poniżej, powyżej |
-| `Tab`, `Shift+Tab` | zwiększ, zmniejsz wcięcie zaznaczonych wierszy |
-| `Ctrl+/` | dodaj lub usuń komentarz wiersza |
-| `Ctrl+Shift+A`\* | komentarz blokowy |
-| `Ctrl+K Ctrl+C`, `Ctrl+K Ctrl+U` | dodaj komentarz, usuń komentarz |
-| `Ctrl+K Ctrl+X` | usuń spacje z końców wierszy |
+| `Ctrl+←`, `Ctrl+→` | move by a word |
+| `Home`, `End` | the start, the end of the line |
+| `Ctrl+Home`, `Ctrl+End` | the start, the end of the file |
+| `Ctrl+↑`, `Ctrl+↓` | scroll without moving the cursor |
+| `Shift` with the above and with the arrows | select (does not apply to scrolling) |
+| `Ctrl+A` | select all |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | copy, cut, paste; without a selection in a file, applies to the whole line |
+| `Ctrl+Z` | undo; the selection also returns, and the view scrolls to the place of the change |
+| `Ctrl+Y`, `Ctrl+Shift+Z`\* | redo |
+| `Ctrl+Backspace`\*, `Ctrl+Delete` | delete the word before the cursor, after the cursor |
+| `Alt+↑`, `Alt+↓` | move the line |
+| `Ctrl+Shift+Alt+↑`, `Ctrl+Shift+Alt+↓` | duplicate the line |
+| `Shift+Alt+→`, `Shift+Alt+←` | expand, shrink the selection |
+| `Shift+Alt+↑`, `Shift+Alt+↓` | add a [cursor](#multiple-cursors) above, below |
+| `Shift+Alt+I` | a cursor at the end of every selected line |
+| `Ctrl+K D` | select the word, then [the next identical ones](#multiple-cursors) |
+| `Ctrl+K Ctrl+D` | skip the most recently selected word and select the next one |
+| `Ctrl+Shift+L`\* | select all identical words |
+| `Ctrl+D`, `Ctrl+Shift+K`\* | delete the line with the cursor or all selected lines; `Ctrl+D` works only in a file, not in text fields |
+| `Ctrl+Enter`\*, `Ctrl+Shift+Enter`\* | new line below, above |
+| `Tab`, `Shift+Tab` | increase, decrease the indentation of the selected lines |
+| `Ctrl+/` | add or remove a line comment |
+| `Ctrl+Shift+A`\* | block comment |
+| `Ctrl+K Ctrl+C`, `Ctrl+K Ctrl+U` | add a comment, remove a comment |
+| `Ctrl+K Ctrl+X` | remove spaces from the ends of lines |

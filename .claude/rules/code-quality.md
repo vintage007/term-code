@@ -1,24 +1,24 @@
-# Jakość kodu
+# Code quality
 
-Nadrzędne kryterium: kod ma być łatwy w utrzymaniu i rozbudowie. Przy wyborze między sprytnym a czytelnym rozwiązaniem wybierz czytelne.
+The overriding criterion: code must be easy to maintain and extend. Between a clever and a readable solution, choose the readable one.
 
 ## Clean code
-- Nazwy mówią o intencji. Funkcja robi jedną rzecz na jednym poziomie abstrakcji; wczesny `return` zamiast zagnieżdżeń.
-- Komentarz wyjaśnia „dlaczego”, nie „co”. Nie zostawiaj martwego ani zakomentowanego kodu.
-- Bez magicznych liczb i napisów: limity, timeouty i identyfikatory protokołu mają nazwane stałe w jednym miejscu.
-- Błędów nie wolno po cichu ignorować. Świadome pominięcie wymaga komentarza z powodem.
+- Names express intent. A function does one thing at one level of abstraction; return early instead of nesting.
+- A comment explains "why", not "what". Leave no dead or commented-out code.
+- No magic numbers or strings: limits, timeouts and protocol identifiers are named constants in one place.
+- Errors must not be ignored silently. A deliberate omission needs a comment with the reason.
 
 ## DRY
-- Przed napisaniem nowej funkcji poszukaj istniejącej w repo i w `lib/vscode`. Użyj jej, zamiast pisać drugą.
-- Każda wiedza (reguła, stała, format danych) ma jedno źródło prawdy.
-- Nie łącz kodu, który tylko wygląda podobnie, ale zmienia się z różnych powodów. Abstrakcję wydzielaj przy realnym powtórzeniu, zwykle trzecim.
+- Before writing a new function, look for an existing one in the repo and in `lib/vscode`. Use it instead of writing a second one.
+- Every piece of knowledge (a rule, a constant, a data format) has a single source of truth.
+- Do not merge code that only looks similar but changes for different reasons. Extract an abstraction when there is real repetition, usually the third time.
 
-## Skalowanie i utrzymanie
-- Moduły mają jedną odpowiedzialność i małe publiczne API. Zależności przekazuj jawnie, bez globalnego stanu.
-- Nie buduj na zapas: żadnych warstw, opcji ani interfejsów bez obecnego użycia.
-- Kolejki, bufory, cache i liczba procesów potomnych muszą mieć górny limit.
-- Formaty plików VS Code (ustawienia, skróty, motywy) zachowuj bez zmian. Własny format na dysku lub w protokole ma numer wersji, a jego zmiana wymaga świadomej decyzji o zgodności wstecz.
+## Scaling and maintenance
+- Modules have one responsibility and a small public API. Pass dependencies explicitly, without global state.
+- Do not build ahead: no layers, options or interfaces without a current use.
+- Queues, buffers, caches and the number of child processes must have an upper limit.
+- Keep VS Code file formats (settings, shortcuts, themes) unchanged. Our own format on disk or in the protocol has a version number, and changing it requires a deliberate decision about backward compatibility.
 
-## Zakres zmian
-- Zmieniaj tylko to, czego wymaga zadanie. Zauważone przy okazji problemy zgłoś, zamiast po cichu refaktoryzować.
-- Zmiana zachowania obejmuje testy oraz aktualizację `README.md`, jeśli dotyczy flag, skrótów, architektury lub bezpieczeństwa.
+## Scope of changes
+- Change only what the task requires. Report problems you notice along the way instead of refactoring silently.
+- A change in behavior includes tests and an update of `README.md` if it concerns flags, shortcuts, architecture or security.
