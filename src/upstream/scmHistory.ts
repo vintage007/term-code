@@ -1,6 +1,7 @@
 /**
- * Układ grafu commitów z widoku „Source Control Graph”: tory, ich kolory i kolejność etykiet. Moduł importuje też funkcje,
- * które rysują w DOM, ale przy wczytywaniu go nie używa. Rysowanie w terminalu jest w `client/scm/commitGraph.ts`.
+ * The layout of the commit graph from the "Source Control Graph" view: the lanes, their colors and the order of labels. The module also
+ * imports functions that draw in the DOM, but does not use the DOM while loading. Drawing in the terminal is in
+ * `client/scm/commitGraph.ts`.
  */
 export {
 	getHistoryItemIndex,

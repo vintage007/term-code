@@ -13,10 +13,10 @@ import * as messages from './messages.js';
 import { changeRow, COLLAPSED, EXPANDED, rowBackground } from './renderer.js';
 
 const BACKGROUND = 'sideBar.background';
-/** W repozytorium z wieloma gałęziami tory zajęłyby cały pasek. */
+/** In a repository with many branches the lanes would take up the whole bar. */
 const MAX_GRAPH_SHARE = 1 / 3,
 	MAX_LABEL_SHARE = 1 / 3;
-/** Autora widać, gdy zostaje na niego tyle miejsca. */
+/** The author is visible when this much space is left for it. */
 const MIN_AUTHOR_WIDTH = 6;
 const MENU = '…';
 
@@ -24,17 +24,17 @@ export interface HistoryRowState {
 	readonly isFocused: boolean;
 	readonly hasListFocus: boolean;
 	readonly isExpanded: boolean;
-	/** Trwa wczytywanie starszych commitów. */
+	/** Older commits are being loaded. */
 	readonly isLoading: boolean;
-	/** Nazwa wybranej historii i to, co ją zmienia. */
+	/** The name of the chosen history and what changes it. */
 	readonly scope: { readonly label: string; readonly target: MouseTarget };
-	/** Znak, który otwiera menu commita bez prawego przycisku myszy. */
+	/** The sign that opens the commit menu without the right mouse button. */
 	readonly menuTarget: MouseTarget;
-	/** Zamyka porównanie. */
+	/** Closes the comparison. */
 	readonly closeTarget: MouseTarget;
 }
 
-/** Tyle komórek zostaje na opis obok torów. */
+/** How many cells are left for the message next to the lanes. */
 export const detailWidth = (width: number, { passing }: GraphNode): number =>
 	width - Math.min(passing.length, maxGraphWidth(width)) - DETAIL_INDENT.length - 1;
 const DETAIL_INDENT = '  ';
@@ -49,7 +49,7 @@ export function historyRow(theme: Theme, width: number, row: HistoryRow, state: 
 		span(' '),
 		...cells.slice(0, maxGraphWidth(width) - 1).map(({ text, color }) => span(text, { fg: theme.color(color, BACKGROUND) })),
 	];
-	/** Lewa część ustępuje miejsca prawej. */
+	/** The left part gives way to the right one. */
 	const line = (left: (available: number) => Row, right: Row = []): Row => {
 		const available = Math.max(0, width - rowWidth(right));
 		return [...fit(left(available), available, bg), ...right].map(part => ({ ...part, selected: part.selected ?? state.isFocused }));
@@ -100,12 +100,12 @@ export function historyRow(theme: Theme, width: number, row: HistoryRow, state: 
 	}
 }
 
-/** Gdy tory się nie mieszczą, commit staje na ostatnim widocznym. */
+/** When the lanes do not fit, the commit goes on the last visible one. */
 function clip(cells: readonly GraphCell[], circle: number, width: number): readonly GraphCell[] {
 	return cells.length <= width || circle < width ? cells : [...cells.slice(0, width - 1), cells[circle]!];
 }
 
-/** Pierwsza nazwa, a liczba zastępuje pozostałe. Wszystkie widać po rozwinięciu commita. */
+/** The first name, and a number stands for the others. All of them are visible after the commit is expanded. */
 function labelSpans(
 	theme: Theme,
 	[first, ...others]: readonly GraphLabel[],

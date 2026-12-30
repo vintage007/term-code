@@ -21,50 +21,50 @@ import type { Row, Span } from '../terminal/screen.js';
 import { breadcrumbs } from '../workbench/views.js';
 import { decorate, findDifferences, findGaps, type Difference, type Gap } from './differences.js';
 
-/** Tyle po zmianie treści VS Code porównuje strony ponownie. */
+/** How long after a content change VS Code compares the sides again. */
 const UPDATE_DELAY_MS = 200;
 const SEPARATOR = '│',
 	LABEL_ROWS = 1;
 /**
- * Każda strona ma pół okna, więc numery wierszy zajmują mniej miejsca niż w zwykłym edytorze. Wiersze się nie zawijają,
- * bo te same muszą stać obok siebie.
+ * Each side has half the window, so line numbers take less space than in an ordinary editor. Lines do not wrap, because matching ones must
+ * be next to each other.
  */
 const SIDE_OPTIONS: IEditorOptions = { lineNumbersMinChars: 3, wordWrap: 'off' };
 
 type Side = 'original' | 'modified';
 
-/** Wersja pliku, której nie da się zmienić, np. z ostatniego commita. */
+/** A version of the file that cannot be changed, e.g. from the last commit. */
 export interface ReadOnlyVersion {
-	/** Rozróżnia wersje tego samego pliku. Rozszerzenie w ścieżce wyznacza kolorowanie. */
+	/** Tells versions of the same file apart. The extension in the path decides the highlighting. */
 	readonly uri: URI;
 	readonly text: string;
 }
 
 export interface DiffSource {
-	/** Nazwa na karcie, np. `a.txt (Index)`. */
+	/** The name on the tab, e.g. `a.txt (Index)`. */
 	readonly name: string;
-	/** Dwa porównania o tym samym kluczu to ta sama karta. */
+	/** Two comparisons with the same key are the same tab. */
 	readonly key: string;
-	/** Plik, którego dotyczy porównanie. Mógł zostać usunięty. */
+	/** The file that the comparison concerns. It may have been deleted. */
 	readonly resource: URI;
 	readonly original: ReadOnlyVersion;
-	/** Otwarty plik można w porównaniu zmieniać i zapisywać. */
+	/** An open file can be changed and saved in the comparison. */
 	readonly modified: TextDocument | ReadOnlyVersion;
-	/** Opis nad każdą ze stron. */
+	/** The description above each side. */
 	readonly labels: Readonly<Record<Side, readonly string[]>>;
-	/** Wczytuje ponownie strony tylko do odczytu. */
+	/** Reloads the read-only sides. */
 	readonly reload: () => Promise<Partial<Record<Side, string>>>;
 }
 
 /**
- * Dwie wersje pliku obok siebie: po lewej poprzednia, po prawej nowa. Odpowiada `diffEditorWidget.ts` z VS Code, z tym
- * samym algorytmem i wyróżnieniami. Obie strony to zwykłe edytory, więc działają w nich szukanie, zaznaczanie i kopiowanie.
+ * Two versions of a file side by side: the previous one on the left, the new one on the right. Corresponds to `diffEditorWidget.ts` from VS
+ * Code, with the same algorithm and highlights. Both sides are ordinary editors, so finding, selecting and copying work in them.
  */
 export class DiffEditor extends Disposable {
 	readonly name: string;
 	readonly key: string;
 	readonly resource: URI;
-	/** Otwarty plik po prawej stronie. Należy też do innych kart, więc zwalnia go okno programu. */
+	/** The open file on the right side. It also belongs to other tabs, so the program window releases it. */
 	readonly document: TextDocument | undefined;
 
 	private readonly didChange = this._register(new Emitter<void>());
@@ -76,7 +76,7 @@ export class DiffEditor extends Disposable {
 	private differences: readonly Difference[] = [];
 	private updateTimer: NodeJS.Timeout | undefined;
 	private isScrolling = false;
-	/** Pierwsza różnica ma być widoczna, a rozmiar okna znamy dopiero przy rysowaniu. */
+	/** The first difference should be visible, and we learn the window size only when drawing. */
 	private isFirstRender = true;
 
 	private constructor(
@@ -124,7 +124,7 @@ export class DiffEditor extends Disposable {
 				onMousePress: () => this.focusSide(side),
 			}),
 		);
-		// Zwalnianie idzie w kolejności rejestracji: edytor musi odłączyć się od modelu, zanim model zniknie.
+		// Disposal follows the order of registration: the editor must detach from the model before the model goes away.
 		if (readOnly) {
 			this._register(model);
 			this._register(modelOptions.follow(model));
@@ -138,11 +138,11 @@ export class DiffEditor extends Disposable {
 	get isDirty(): boolean {
 		return this.document?.isDirty ?? false;
 	}
-	/** Strona, do której trafiają klawisze. */
+	/** The side that receives the keys. */
 	get activeEditor(): TerminalCodeEditor {
 		return this.editors[this.side];
 	}
-	/** Zaznaczenie w nowej wersji pliku. */
+	/** The selection in the new version of the file. */
 	get modifiedSelection(): Selection {
 		return this.editors.modified.getSelection();
 	}
@@ -163,7 +163,7 @@ export class DiffEditor extends Disposable {
 		this.activeEditor.scroll(lines, columns);
 	}
 
-	/** Przechodzi do następnej albo poprzedniej różnicy, licząc od kursora. Za ostatnią jest pierwsza. */
+	/** Goes to the next or previous difference, counting from the cursor. After the last one comes the first. */
 	goToDifference(delta: 1 | -1): void {
 		const { differences, side } = this,
 			line = this.activeEditor.getPosition().lineNumber;
@@ -176,7 +176,7 @@ export class DiffEditor extends Disposable {
 		this.services.host.showStatus(differences.length ? `Change ${index + 1} of ${differences.length}` : 'There are no changes');
 	}
 
-	/** Pobiera strony tylko do odczytu, bo zmienił się commit albo wybrane do niego zmiany. */
+	/** Fetches the read-only sides, because the commit or the changes staged for it have changed. */
 	async reload(): Promise<void> {
 		const texts = await this.source.reload();
 		if (this._store.isDisposed) {
@@ -198,7 +198,7 @@ export class DiffEditor extends Disposable {
 		viewLayout.setScrollPosition(position, ScrollType.Immediate);
 	}
 
-	//#region Porównywanie
+	//#region Comparing
 	private compareSoon(): void {
 		clearTimeout(this.updateTimer);
 		this.updateTimer = setTimeout(() => this.compare(), UPDATE_DELAY_MS);
@@ -235,13 +235,13 @@ export class DiffEditor extends Disposable {
 		}
 		for (const side of ['original', 'modified'] as const) {
 			const { model } = this.editors[side];
-			// Różnica bez wierszy po tej stronie zaczyna się w miejscu, które może być już za końcem pliku.
+			// A difference without lines on this side starts at a place that may already be past the end of the file.
 			this.editors[side].setPosition(new Position(Math.min(difference[side].startLineNumber, model.getLineCount()), 1));
 		}
-		// Na końcu strona, która ma więcej wierszy, bo jej położenie obejmuje też puste miejsce po drugiej.
+		// The side with more lines goes last, because its position also covers the empty space on the other one.
 		const longer = difference.original.length > difference.modified.length ? 'original' : 'modified',
 			{ startLineNumber, endLineNumberExclusive } = difference[longer];
-		// Początki wierszy, bo do ich końców długi wiersz przewinąłby się w bok.
+		// The starts of lines, because a long line would scroll sideways to reach their ends.
 		this.editors[longer].revealRangeInCenter(new Range(startLineNumber, 1, endLineNumberExclusive - 1, 1));
 	}
 
@@ -254,7 +254,7 @@ export class DiffEditor extends Disposable {
 					return;
 				}
 				this.isScrolling = true;
-				// Krótsze wiersze po drugiej stronie nie mogą zatrzymać przewijania w bok.
+				// Shorter lines on the other side must not stop sideways scrolling.
 				target.setMaxLineWidth(Math.max(target.getScrollWidth(), source.getScrollWidth()));
 				target.setScrollPosition({ scrollTop, scrollLeft }, ScrollType.Immediate);
 				this.isScrolling = false;
@@ -268,7 +268,7 @@ export class DiffEditor extends Disposable {
 			leftWidth = Math.floor((width - 1) / 2),
 			rightWidth = width - 1 - leftWidth,
 			{ original, modified } = this.editors;
-		// Okno szukania ma całą szerokość, bo na połowie by się nie zmieściło.
+		// The find window has the full width, because it would not fit in half.
 		const searched = [this.activeEditor, original, modified].find(editor => editor.header?.height),
 			find = searched?.header?.render(width, hasFocus),
 			contentY = LABEL_ROWS + (find?.rows.length ?? 0);

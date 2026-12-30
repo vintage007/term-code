@@ -5,7 +5,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import type { GitChannelCommands } from '../../src/shared/protocol.js';
 import { branch, GitServer, remoteBranch, tag, type Workspace } from './gitHarness.js';
 
-describe('gałęzie i inne serwery', () => {
+describe('branches and other servers', () => {
 	let server: GitServer, work: Workspace;
 	before(async () => {
 		server = await GitServer.start();
@@ -15,8 +15,8 @@ describe('gałęzie i inne serwery', () => {
 		work = await server.create();
 	});
 
-	describe('miejsce w historii', () => {
-		it('podaje gałąź, połączoną z nią gałąź zdalną i różnicę między nimi', async () => {
+	describe('place in the history', () => {
+		it('gives the branch, the remote branch connected to it and the difference between them', async () => {
 			assert.deepEqual((await work.head()).remotes, []);
 			assert.equal((await work.head()).upstream, undefined);
 			const remote = work.addRemote();
@@ -37,7 +37,7 @@ describe('gałęzie i inne serwery', () => {
 			);
 		});
 
-		it('bez gałęzi podaje commit i tag', async () => {
+		it('without a branch gives the commit and tag', async () => {
 			work.repository.git('tag', 'v1');
 			work.repository.git('checkout', '-q', '--detach');
 			const { branch: name, tag: tagName, commit } = await work.head();
@@ -46,7 +46,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.equal((await work.head()).tag, undefined);
 		});
 
-		it('nie pokazuje hasła zapisanego w adresie', async () => {
+		it('does not show a password stored in an address', async () => {
 			work.repository.git('remote', 'add', 'origin', 'https://ja:tajne@serwer.example/x.git');
 			work.repository.git('remote', 'add', 'ssh', 'ssh://git@serwer.example:2222/x.git');
 			assert.deepEqual(
@@ -55,14 +55,14 @@ describe('gałęzie i inne serwery', () => {
 			);
 		});
 
-		it('w repozytorium bez commitów zna nazwę gałęzi', async () => {
+		it('in a repository without commits knows the branch name', async () => {
 			work.repository.git('checkout', '-q', '--orphan', 'pusta');
 			const { branch: name, commit, upstream } = await work.head();
 			assert.deepEqual([name, commit, upstream], ['pusta', undefined, undefined]);
 		});
 	});
 
-	it('podaje gałęzie i tagi od ostatnio zmienionych, z ostatnim commitem', async () => {
+	it('gives branches and tags, most recently changed first, with the last commit', async () => {
 		work.addRemote();
 		work.repository.git('remote', 'set-head', 'origin', 'main');
 		work.repository.git('tag', '-a', 'v1', '-m', 'opis taga');
@@ -88,8 +88,8 @@ describe('gałęzie i inne serwery', () => {
 		});
 	});
 
-	describe('przełączanie', () => {
-		it('na gałąź, także o nazwie takiej jak katalog albo tag', async () => {
+	describe('switching', () => {
+		it('to a branch, also one named like a folder or a tag', async () => {
 			work.commit('docs/x.txt', 'x\n');
 			work.repository.git('branch', 'docs');
 			work.repository.git('tag', 'docs', 'HEAD~1');
@@ -99,7 +99,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.deepEqual([(await work.head()).branch, (await work.head()).tag], [undefined, 'docs']);
 		});
 
-		it('z gałęzi zdalnej tworzy połączoną z nią lokalną, a istniejącej używa', async () => {
+		it('from a remote branch creates a local one connected to it, and uses an existing one', async () => {
 			const remote = work.addRemote();
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n', 'wspolna');
 			work.repository.git('fetch', '-q');
@@ -111,7 +111,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.equal(work.current(), 'moja');
 		});
 
-		it('tworzy gałąź tutaj, w innym miejscu i w repozytorium bez commitów', async () => {
+		it('creates a branch here, at another place and in a repository without commits', async () => {
 			work.commit('n.txt', 'n\n');
 			await work.createBranch('stad');
 			assert.deepEqual([work.current(), work.subjects()[0]], ['stad', 'n.txt']);
@@ -120,7 +120,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.deepEqual([work.current(), work.subjects()], ['z-taga', ['Początek']]);
 			work.addRemote();
 			await work.createBranch('ze-zdalnej', remoteBranch('origin/z-taga'));
-			assert.equal((await work.head()).upstream, undefined, 'nowa gałąź nie jest połączona, więc `push` nie zmieni cudzej');
+			assert.equal((await work.head()).upstream, undefined, "a new branch is not connected, so `push` does not change someone else's");
 			await assert.rejects(work.createBranch('main'), /a branch named 'main' already exists/i);
 			await assert.rejects(work.createBranch('zła nazwa'), /not a valid branch name/);
 			work.repository.git('checkout', '-q', '--orphan', 'pusta');
@@ -129,7 +129,7 @@ describe('gałęzie i inne serwery', () => {
 		});
 	});
 
-	describe('przełączanie, które nadpisałoby zmiany', () => {
+	describe('a switch that would overwrite changes', () => {
 		beforeEach(() => {
 			work.repository.git('checkout', '-q', '-b', 'inna');
 			work.commit('a.txt', 'JEDEN\ndwa\ntrzy\n');
@@ -142,14 +142,14 @@ describe('gałęzie i inne serwery', () => {
 		});
 		const DIRTY = [' M a.txt', 'M  b.txt', '?? obok.txt'];
 
-		it('bez decyzji użytkownika niczego nie zmienia', async () => {
+		it("without the user's decision changes nothing", async () => {
 			assert.equal(await work.checkout(branch('inna')), 'blocked');
 			assert.equal(await work.createBranch('jeszcze', branch('inna')), 'blocked');
 			assert.equal(work.current(), 'main');
 			assert.deepEqual(work.repository.status(), DIRTY);
 		});
 
-		it('chowa zmiany, a potem je przywraca', async () => {
+		it('stashes changes and then restores them', async () => {
 			assert.equal(await work.checkout(branch('inna'), 'stash'), 'done');
 			assert.deepEqual([work.current(), work.repository.status()], ['inna', []]);
 			await work.checkout(branch('main'));
@@ -158,26 +158,26 @@ describe('gałęzie i inne serwery', () => {
 			await assert.rejects(work.run('popStash', {}), /There are no stashes in the repository/);
 		});
 
-		it('przenosi zmiany na drugą gałąź', async () => {
+		it('moves changes to the other branch', async () => {
 			assert.equal(await work.checkout(branch('inna'), 'migrate'), 'done');
 			assert.equal(work.current(), 'inna');
 			assert.equal(work.repository.read('a.txt'), 'JEDEN\ndwa\nTRZY\n');
 			assert.equal(work.repository.git('stash', 'list'), '');
 		});
 
-		it('przeniesione zmiany mogą być w konflikcie, a schowana kopia wtedy zostaje', async () => {
+		it('moved changes may conflict, and then the stashed copy stays', async () => {
 			work.repository.write('a.txt', 'moje\n');
 			await assert.rejects(work.checkout(branch('inna'), 'migrate'), /merge conflicts while applying the stash/);
 			assert.match(work.repository.read('a.txt'), /<<<<<<</);
 			assert.notEqual(work.repository.git('stash', 'list'), '');
 		});
 
-		it('odrzuca zmiany, ale nie rusza plików, które nie przeszkadzają', async () => {
+		it('discards changes but does not touch files that are not in the way', async () => {
 			assert.equal(await work.checkout(branch('inna'), 'discard'), 'done');
 			assert.deepEqual([work.current(), work.repository.status()], ['inna', ['?? obok.txt']]);
 		});
 
-		it('przeszkadzać może też plik, którego Git nie śledzi', async () => {
+		it('a file that Git does not track may be in the way too', async () => {
 			work.repository.git('checkout', '-q', '-f', 'main');
 			work.repository.write('nowy.txt', 'mój\n');
 			assert.equal(await work.checkout(branch('inna')), 'blocked');
@@ -185,13 +185,13 @@ describe('gałęzie i inne serwery', () => {
 			assert.equal(work.repository.read('nowy.txt'), 'z gałęzi\n');
 		});
 
-		it('gdy przełączyć się nie da, schowane zmiany wracają na miejsce', async () => {
+		it('when switching is not possible, the stashed changes go back in place', async () => {
 			await assert.rejects(work.checkout(branch('nie-ma'), 'stash'));
 			assert.deepEqual(work.repository.status(), DIRTY);
 			assert.equal(work.repository.git('stash', 'list'), '');
 		});
 
-		it('gdy nie ma czego schować, nie sięga po zmiany schowane wcześniej', async () => {
+		it('when there is nothing to stash, does not reach for changes stashed earlier', async () => {
 			work.repository.git('stash', 'push', '-q', '-u');
 			await assert.rejects(work.checkout(branch('inna'), 'migrate'), /no changes to stash/);
 			assert.deepEqual([work.current(), work.repository.status()], ['main', []]);
@@ -199,7 +199,7 @@ describe('gałęzie i inne serwery', () => {
 		});
 	});
 
-	it('usuwa gałąź, a gdy zniknęłyby jej commity, wymaga potwierdzenia', async () => {
+	it('deletes a branch, and requires confirmation when its commits would disappear', async () => {
 		work.repository.git('branch', 'zbedna');
 		assert.equal(await work.run('deleteBranch', { name: 'zbedna', force: false }), 'done');
 		await work.createBranch('praca');
@@ -211,13 +211,13 @@ describe('gałęzie i inne serwery', () => {
 		await assert.rejects(work.run('deleteBranch', { name: 'main', force: true }), /Git: .*main/);
 	});
 
-	describe('pobieranie', () => {
+	describe('pulling', () => {
 		let remote: string;
 		beforeEach(() => {
 			remote = work.addRemote();
 		});
 
-		it('`fetch` niczego nie zmienia w plikach', async () => {
+		it('`fetch` changes nothing in the files', async () => {
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 			await work.run('fetch', { remote: undefined, all: false });
 			assert.deepEqual((await work.head()).upstream, { remote: 'origin', name: 'main', ahead: 0, behind: 1 });
@@ -229,14 +229,14 @@ describe('gałęzie i inne serwery', () => {
 			await work.run('fetch', { remote: undefined, all: true });
 		});
 
-		it('`pull` dodaje commity z serwera', async () => {
+		it('`pull` adds commits from the server', async () => {
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 			assert.equal(await work.pull(), 'done');
 			assert.equal(work.repository.read('z.txt'), 'z\n');
-			assert.equal(await work.pull(), 'done', 'nic nowego to nie błąd');
+			assert.equal(await work.pull(), 'done', 'nothing new is not an error');
 		});
 
-		it('gdy commity są po obu stronach, pyta, jak je połączyć', async () => {
+		it('when there are commits on both sides, asks how to join them', async () => {
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 			work.commit('n.txt', 'n\n');
 			assert.equal(await work.pull(), 'diverged');
@@ -248,7 +248,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.deepEqual(work.subjects(), ['n.txt', 'zdalny z.txt', 'Początek']);
 		});
 
-		it('ustawienie Gita zastępuje to pytanie', async () => {
+		it('a Git setting replaces this question', async () => {
 			work.repository.git('config', 'pull.rebase', 'true');
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 			work.commit('n.txt', 'n\n');
@@ -256,7 +256,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.deepEqual(work.subjects(), ['n.txt', 'zdalny z.txt', 'Początek']);
 		});
 
-		it('ostrzega, gdy na serwerze są te same zmiany w innych commitach', async () => {
+		it('warns when the server has the same changes in different commits', async () => {
 			work.commit('n.txt', 'n\n');
 			work.repository.git('push', '-q');
 			work.repository.git('commit', '-q', '--amend', '-m', 'inny opis');
@@ -264,14 +264,14 @@ describe('gałęzie i inne serwery', () => {
 			assert.equal(await work.pull('merge', true), 'done');
 		});
 
-		it('nie nadpisuje niezatwierdzonych zmian', async () => {
+		it('does not overwrite uncommitted changes', async () => {
 			work.pushFromElsewhere(remote, 'a.txt', 'z serwera\n');
 			work.repository.write('a.txt', 'moje\n');
 			await assert.rejects(work.pull(), /local changes to the following files would be overwritten by merge: a\.txt/);
 			assert.equal(work.repository.read('a.txt'), 'moje\n');
 		});
 
-		it('konflikt przy scalaniu można rozwiązać albo z niego zrezygnować', async () => {
+		it('a merge conflict can be resolved or the merge aborted', async () => {
 			work.pushFromElsewhere(remote, 'a.txt', 'z serwera\n');
 			work.commit('a.txt', 'moje\n');
 			await work.pull();
@@ -282,7 +282,7 @@ describe('gałęzie i inne serwery', () => {
 			await assert.rejects(work.run('abort', {}), /nothing to abort/);
 		});
 
-		it('rebase wstrzymany przez konflikt można dokończyć albo przerwać', async () => {
+		it('a rebase held up by a conflict can be finished or aborted', async () => {
 			work.pushFromElsewhere(remote, 'a.txt', 'z serwera\n');
 			work.commit('a.txt', 'moje\n', 'mój pierwszy');
 			work.commit('a.txt', 'moje znowu\n', 'mój drugi');
@@ -295,7 +295,7 @@ describe('gałęzie i inne serwery', () => {
 			await assert.rejects(work.pull('rebase'), /There are merge conflicts/);
 			work.repository.write('a.txt', 'razem\n');
 			await work.run('stage', { paths: ['a.txt'] });
-			await assert.rejects(work.run('continueOperation', {}), /There are merge conflicts/, 'drugi commit też jest w konflikcie');
+			await assert.rejects(work.run('continueOperation', {}), /There are merge conflicts/, 'the second commit conflicts too');
 			work.repository.write('a.txt', 'razem znowu\n');
 			await work.run('stage', { paths: ['a.txt'] });
 			await work.run('continueOperation', {});
@@ -304,13 +304,13 @@ describe('gałęzie i inne serwery', () => {
 		});
 	});
 
-	describe('wysyłanie', () => {
+	describe('pushing', () => {
 		let remote: string;
 		beforeEach(() => {
 			remote = work.addRemote();
 		});
 
-		it('wysyła bieżącą gałąź tam, skąd się ją pobiera', async () => {
+		it('pushes the current branch to where it is pulled from', async () => {
 			work.repository.git('branch', '-m', 'inna-nazwa');
 			work.repository.git('tag', 'inna-nazwa');
 			work.commit('n.txt', 'n\n');
@@ -319,7 +319,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.equal(work.repository.git('-C', remote, 'log', '-1', '--format=%s', 'main').trim(), 'n.txt');
 		});
 
-		it('publikuje nową gałąź i łączy ją z serwerem', async () => {
+		it('publishes a new branch and connects it to the server', async () => {
 			await work.createBranch('praca');
 			await assert.rejects(work.run('push', {}), /The branch "praca" has no remote branch/);
 			await assert.rejects(work.pull(), /The branch "praca" has no remote branch/);
@@ -327,7 +327,7 @@ describe('gałęzie i inne serwery', () => {
 			assert.deepEqual((await work.head()).upstream, { remote: 'origin', name: 'praca', ahead: 0, behind: 0 });
 		});
 
-		it('mówi, że najpierw trzeba pobrać zmiany, a odmowę serwera pokazuje jego słowami', async () => {
+		it('says that changes must be pulled first, and shows a refusal by the server in its words', async () => {
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 			work.commit('n.txt', 'n\n');
 			await assert.rejects(work.run('push', {}), /Try running "Pull" first/);
@@ -336,7 +336,7 @@ describe('gałęzie i inne serwery', () => {
 			await assert.rejects(work.run('push', {}), /Git: .*Gałąź main jest chroniona/);
 		});
 
-		describe('zastępowanie gałęzi na serwerze', () => {
+		describe('replacing a branch on the server', () => {
 			const onRemote = (): string[] => work.repository.git('-C', remote, 'log', '--format=%s', 'main').trim().split('\n');
 			const amend = (): string => work.repository.git('commit', '-q', '--amend', '-m', 'poprawiony');
 			beforeEach(() => {
@@ -344,7 +344,7 @@ describe('gałęzie i inne serwery', () => {
 				work.repository.git('push', '-q');
 			});
 
-			it('wysyła poprawiony commit, ale tylko za zgodą', async () => {
+			it('pushes an amended commit, but only with approval', async () => {
 				amend();
 				await assert.rejects(work.run('push', {}), /Try running "Pull" first/);
 				assert.deepEqual(onRemote(), ['z błędem', 'Początek']);
@@ -352,7 +352,7 @@ describe('gałęzie i inne serwery', () => {
 				assert.deepEqual(onRemote(), ['poprawiony', 'Początek']);
 			});
 
-			it('nie kasuje cudzych commitów, także tych, które pobrał już `fetch`', async () => {
+			it("does not delete other people's commits, including those already downloaded by `fetch`", async () => {
 				work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 				amend();
 				await assert.rejects(work.run('push', { overwriteBranch: 'main' }), /Try running "Pull" first/);
@@ -361,28 +361,28 @@ describe('gałęzie i inne serwery', () => {
 				assert.deepEqual(onRemote(), ['zdalny z.txt', 'z błędem', 'Początek']);
 			});
 
-			it('zgoda dotyczy tylko gałęzi, o którą program pytał', async () => {
+			it('the approval concerns only the branch that the program asked about', async () => {
 				amend();
 				await assert.rejects(work.run('push', { overwriteBranch: 'inna' }), /current branch has changed/);
 				assert.deepEqual(onRemote(), ['z błędem', 'Początek']);
 			});
 		});
 
-		it('łączy się tylko z serwerem z ustawień repozytorium', async () => {
+		it('connects only to a server from the repository settings', async () => {
 			for (const name of [remote, '../inne', 'nie-ma']) {
 				await assert.rejects(work.run('publish', { remote: name }), /does not exist/);
 				await assert.rejects(work.run('fetch', { remote: name, all: false }), /does not exist/);
 			}
 		});
 
-		it('bez wybranej gałęzi mówi, że trzeba ją wybrać', async () => {
+		it('without a chosen branch says that one must be chosen', async () => {
 			work.repository.git('checkout', '-q', '--detach');
 			await assert.rejects(work.run('push', {}), /check out a branch/);
 			await assert.rejects(work.pull(), /check out a branch/);
 		});
 	});
 
-	it('niezaufanego repozytorium nie dotyka', async () => {
+	it('does not touch an untrusted repository', async () => {
 		fs.rmSync(`${server.root}/data/trusted-folders.json`);
 		assert.deepEqual(await work.run('head', {}), { kind: 'untrusted', root: work.folder });
 		const refused = [
@@ -403,28 +403,28 @@ describe('gałęzie i inne serwery', () => {
 		}
 	});
 
-	describe('odrzuca niepoprawne polecenia', () => {
+	describe('rejects invalid commands', () => {
 		const ref = (type: unknown, name: unknown): object => ({ ref: { type, name }, localChanges: 'keep' });
 		const cases: [string, keyof GitChannelCommands, object][] = [
-			['opcja w miejscu gałęzi', 'checkout', ref('branch', '--detach')],
-			['opcja w miejscu gałęzi zdalnej', 'checkout', ref('remoteBranch', '-f')],
-			['opcja w miejscu nowej gałęzi', 'checkout', { newBranch: '-D', localChanges: 'keep' }],
-			['pusta nazwa', 'checkout', ref('branch', '')],
-			['za długa nazwa', 'checkout', ref('branch', 'x'.repeat(1_001))],
-			['znak zerowy', 'checkout', ref('branch', 'a\0b')],
-			['nieznany rodzaj', 'checkout', ref('commit', 'main')],
-			['`null` zamiast gałęzi', 'checkout', { ref: null, localChanges: 'keep' }],
-			['brak gałęzi', 'checkout', { localChanges: 'keep' }],
-			['nieznana decyzja o zmianach', 'checkout', { ref: branch('main'), localChanges: 'drop' }],
-			['opcja w miejscu usuwanej gałęzi', 'deleteBranch', { name: '-r' }],
-			['opcja w miejscu serwera', 'fetch', { remote: '--upload-pack=touch x' }],
-			['opcja w miejscu serwera przy publikowaniu', 'publish', { remote: '--force' }],
-			['opcja w miejscu zastępowanej gałęzi', 'push', { overwriteBranch: '--force' }],
-			['`null` w miejscu zastępowanej gałęzi', 'push', { overwriteBranch: null }],
-			['nieznany sposób łączenia', 'pull', { mode: '--force' }],
-			['odpowiedź z końcem wiersza', 'answer', { id: 1, answer: 'a\nb' }],
-			['za długa odpowiedź', 'answer', { id: 1, answer: 'x'.repeat(10_001) }],
-			['odpowiedź bez numeru', 'answer', { answer: 'x' }],
+			['option in place of a branch', 'checkout', ref('branch', '--detach')],
+			['option in place of a remote branch', 'checkout', ref('remoteBranch', '-f')],
+			['option in place of a new branch', 'checkout', { newBranch: '-D', localChanges: 'keep' }],
+			['empty name', 'checkout', ref('branch', '')],
+			['name too long', 'checkout', ref('branch', 'x'.repeat(1_001))],
+			['null character', 'checkout', ref('branch', 'a\0b')],
+			['unknown kind', 'checkout', ref('commit', 'main')],
+			['`null` instead of a branch', 'checkout', { ref: null, localChanges: 'keep' }],
+			['no branch', 'checkout', { localChanges: 'keep' }],
+			['unknown decision about changes', 'checkout', { ref: branch('main'), localChanges: 'drop' }],
+			['option in place of the branch to delete', 'deleteBranch', { name: '-r' }],
+			['option in place of a server', 'fetch', { remote: '--upload-pack=touch x' }],
+			['option in place of a server when publishing', 'publish', { remote: '--force' }],
+			['option in place of the branch to replace', 'push', { overwriteBranch: '--force' }],
+			['`null` in place of the branch to replace', 'push', { overwriteBranch: null }],
+			['unknown way of joining', 'pull', { mode: '--force' }],
+			['answer with a line ending', 'answer', { id: 1, answer: 'a\nb' }],
+			['answer too long', 'answer', { id: 1, answer: 'x'.repeat(10_001) }],
+			['answer without a number', 'answer', { answer: 'x' }],
 		];
 		for (const [name, command, args] of cases) {
 			it(name, () => assert.rejects(work.run(command, args as never)));

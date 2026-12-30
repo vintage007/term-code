@@ -6,7 +6,7 @@ import type { CellRange } from './terminalSelection.js';
 
 const BACKGROUND = 'terminal.background',
 	FOREGROUND = 'terminal.foreground';
-/** Nazwy z motywów VS Code w kolejności palety terminala. */
+/** Names from VS Code themes in the order of the terminal palette. */
 const ANSI_COLORS = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
 const CUBE_START = 16,
 	GRAY_START = 232;
@@ -37,7 +37,7 @@ function cellSpan(theme: Theme, cell: BufferCell): Span {
 		bg = theme.color(BACKGROUND);
 	if (cell.isFgPalette()) {
 		const index = cell.getFgColor();
-		// Jak w VS Code: pogrubiony tekst w podstawowym kolorze jest jaśniejszy.
+		// As in VS Code: bold text in a basic color is brighter.
 		fg = paletteColor(theme, isBold && index < BRIGHT ? index + BRIGHT : index);
 	} else if (cell.isFgRGB()) {
 		fg = rgbColor(cell.getFgColor());
@@ -61,14 +61,14 @@ function cellSpan(theme: Theme, cell: BufferCell): Span {
 	};
 }
 
-/** Emulator i nasza siatka mogą inaczej liczyć szerokość emoji. Wygrywa emulator, bo według niego pisze program. */
+/** The emulator and our grid may count the width of emoji differently. The emulator wins, because the program writes according to it. */
 function fitCell(chars: string, width: number): string {
 	const text = sanitize(chars) || ' ',
 		own = cellWidth(text);
 	return own === width ? text : own < width ? text + ' '.repeat(width - own) : '□'.padEnd(width);
 }
 
-/** Widoczna część bufora, dokładnie tyle wierszy i komórek, ile ma emulator. */
+/** The visible part of the buffer, exactly as many lines and cells as the emulator has. */
 export function renderTerminal(theme: Theme, emulator: Emulator, selection: CellRange | undefined): Row[] {
 	const { active } = emulator.buffer,
 		selected = { bg: theme.color('terminal.selectionBackground', BACKGROUND), selected: true };
@@ -88,7 +88,7 @@ export function renderTerminal(theme: Theme, emulator: Emulator, selection: Cell
 	});
 }
 
-/** Kursor programu, o ile go nie ukrył, a widok nie jest przewinięty. */
+/** The program's cursor, unless the program hid it or the view is scrolled. */
 export function terminalCursor({ buffer: { active }, modes, cols }: Emulator): { x: number; y: number } | undefined {
 	return modes.showCursor && active.viewportY === active.baseY ? { x: Math.min(active.cursorX, cols - 1), y: active.cursorY } : undefined;
 }

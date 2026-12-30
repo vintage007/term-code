@@ -1,4 +1,4 @@
-// Buduje klienta i serwer jako dwa samodzielne pliki oraz kopiuje dane (motywy, gramatyki, licencje).
+// Builds the client and the server as two self-contained files and copies the data (themes, grammars, licenses).
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,14 +22,14 @@ const product = {
 	dataFolderName: '.term-code',
 	serverDataFolderName: '.term-code',
 	version,
-	// Serwer VS Code odrzuca klienta z innym `commit`, więc obie strony muszą pochodzić z tego samego buildu.
+	// The VS Code server rejects a client with a different `commit`, so both sides must come from the same build.
 	commit: process.env.TERM_CODE_COMMIT ?? git('rev-parse', 'HEAD'),
 	quality: 'stable',
 	licenseName: 'MIT',
 	vscodeVersion: upstreamVersion,
 };
 
-/** Moduły VS Code zastąpione własnymi. Każdy wpis opisuje `.claude/rules/upstream.md`. */
+/** VS Code modules replaced with our own. Every entry follows `.claude/rules/upstream.md`. */
 const overrides = {
 	'base/browser/window.ts': 'src/upstream/overrides/window.ts',
 	'base/node/ripgrep.ts': 'src/upstream/overrides/ripgrep.ts',
@@ -53,7 +53,7 @@ const overridePlugin = {
 		b.onStart(() => {
 			for (const target of Object.keys(overrides)) {
 				if (!existsSync(path.join(vs, target))) {
-					return { errors: [{ text: `VS Code nie ma już modułu ${target}; popraw podmiany w build.mjs` }] };
+					return { errors: [{ text: `VS Code no longer has the module ${target}; fix the overrides in build.mjs` }] };
 				}
 			}
 			return undefined;
@@ -61,7 +61,7 @@ const overridePlugin = {
 	},
 };
 
-/** Moduły VS Code czytają te zmienne przy wczytywaniu, dlatego ustawia je początek pliku, a nie import. */
+/** VS Code modules read these variables while loading, so the start of the file sets them, not an import. */
 const banner = [
 	'import { createRequire as __createRequire } from "node:module";',
 	'const require = __createRequire(import.meta.url);',
@@ -82,24 +82,27 @@ const common = {
 		vs,
 		'vscode-git': path.join(vscode, 'extensions/git/src'),
 		vscode: path.join(root, 'src/upstream/overrides/vscodeApi.ts'),
-		// Potrzebują ich tylko funkcje Gita, których nie używamy.
+		// Only Git features that we do not use need them.
 		...Object.fromEntries(
 			['which', 'file-type', 'byline'].map(name => [name, path.join(root, 'src/upstream/overrides/unusedGitPackages.ts')]),
 		),
 	},
 	tsconfig: path.join(root, 'tsconfig.json'),
 	plugins: [overridePlugin],
-	// `node-pty` ma część natywną, więc jest kopiowany obok programu. Drugi moduł działa tylko w Windows.
+	// `node-pty` has a native part, so it is copied next to the program. The other module works only on Windows.
 	external: ['node-pty', '@vscode/windows-process-tree'],
 	inject: [path.join(root, 'src/upstream/overrides/domGlobals.ts')],
 	outExtension: { '.js': '.mjs' },
 	banner: { js: banner },
 };
 
-/** Copilota nie dołączamy, a drugie służy tylko testom VS Code. */
+/** We do not include Copilot, and the other one only serves VS Code tests. */
 const EXTENSIONS_WITHOUT_DEFAULTS = new Set(['copilot', 'copilot-chat', 'vscode-api-tests']);
 
-/** Zbiera opisy języków i gramatyk oraz domyślne ustawienia języków z wbudowanych rozszerzeń. To dane; kod rozszerzeń nie jest dołączany. */
+/**
+ * Collects the language and grammar descriptions and the default language settings from the built-in extensions. This is data; extension
+ * code is not included.
+ */
 function copyLanguages(target) {
 	const languages = [],
 		grammars = [],
@@ -108,7 +111,7 @@ function copyLanguages(target) {
 		const { contributes = {}, name } = readJson(path.join(vscode, manifest));
 		if (!EXTENSIONS_WITHOUT_DEFAULTS.has(name)) {
 			for (const [language, values] of Object.entries(contributes.configurationDefaults ?? {})) {
-				// Kilka rozszerzeń opisuje ten sam język, np. Markdown.
+				// Several extensions describe the same language, e.g. Markdown.
 				defaults[language] = { ...defaults[language], ...values };
 			}
 		}
@@ -156,7 +159,7 @@ function copyLanguages(target) {
 	writeFileSync(path.join(target, 'languages.json'), JSON.stringify({ languages, grammars, defaults }));
 }
 
-/** Motywy to dane wbudowanego rozszerzenia. Nazwy na liście są w jego osobnym pliku. */
+/** Themes are data of a built-in extension. The names on the list are in a separate file of that extension. */
 function copyThemes(target) {
 	const source = path.join(vscode, 'extensions/theme-defaults'),
 		names = readJson(path.join(source, 'package.nls.json'));
@@ -176,7 +179,7 @@ function copyAssets() {
 	copyLanguages(path.join(assets, 'extensions'));
 	copyThemes(path.join(assets, 'themes'));
 	cpSync(path.join(root, 'node_modules/vscode-oniguruma/release/onig.wasm'), path.join(assets, 'onig.wasm'));
-	// Uruchamia je sam Git, więc muszą być osobnymi plikami z prawem wykonywania.
+	// Git itself runs them, so they must be separate files with execute permission.
 	for (const script of ['askpass.sh', 'ssh.sh']) {
 		cpSync(path.join(root, 'src/server', script), path.join(out, script));
 	}
@@ -188,13 +191,13 @@ function copyAssets() {
 		cpSync(path.join(vscode, file), path.join(out, 'licenses/vscode', file));
 	}
 	for (const dependency of Object.keys(pkg.dependencies)) {
-		// Licencje, których nie ma w pakietach, są w katalogu `licenses`.
+		// Licenses missing from the packages are in the `licenses` folder.
 		if (existsSync(path.join(root, 'licenses', dependency))) {
 			continue;
 		}
 		const license = globSync(`node_modules/${dependency}/{LICENSE,LICENSE.txt,LICENSE.md,LICENCE}`, { cwd: root })[0];
 		if (!license) {
-			throw new Error(`Brak pliku licencji w pakiecie ${dependency}`);
+			throw new Error(`Missing license file in the package ${dependency}`);
 		}
 		cpSync(path.join(root, license), path.join(out, 'licenses', dependency, 'LICENSE'));
 	}

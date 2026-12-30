@@ -3,18 +3,18 @@ import { RowList } from '../workbench/rowList.js';
 import type { GraphCell, GraphNode } from './commitGraph.js';
 import { shortId } from './messages.js';
 
-/** Dwa commity, których pliki można porównać. */
+/** Two commits whose files can be compared. */
 export interface CommitRange {
-	/** Bez niego wszystkie pliki są nowe, bo `modified` to pierwszy commit. */
+	/** Without it all files are new, because `modified` is the first commit. */
 	readonly original: string | undefined;
 	readonly modified: string;
-	/** Dopisek do nazwy na karcie, np. skrócony identyfikator. */
+	/** An addition to the name on the tab, e.g. an abbreviated identifier. */
 	readonly label: string;
-	/** Opis nad każdą ze stron porównania. */
+	/** The description above each side of the comparison. */
 	readonly sideLabels: readonly [original: string, modified: string];
 }
 
-/** Zmiany, które wniósł commit. Scalający porównujemy z gałęzią, do której scalano, jak w VS Code. */
+/** The changes that a commit brought in. We compare a merge commit with the branch it was merged into, as in VS Code. */
 export const rangeOf = ({ id, parents: [parent] }: GitCommit): CommitRange => ({
 	original: parent,
 	modified: id,
@@ -22,7 +22,7 @@ export const rangeOf = ({ id, parents: [parent] }: GitCommit): CommitRange => ({
 	sideLabels: [parent === undefined ? '' : shortId(parent), shortId(id)],
 });
 
-/** Commit na liście. Klasa, bo po niej polecenie z menu poznaje, czego dotyczy. */
+/** A commit on the list. A class, because a menu command recognizes by it what it concerns. */
 export class CommitRow {
 	readonly kind = 'commit';
 	constructor(
@@ -33,7 +33,7 @@ export class CommitRow {
 		return this.node.commit;
 	}
 }
-/** Opis commita, stan wczytywania albo błąd. Nie da się go wybrać. */
+/** A commit message, a loading state or an error. It cannot be selected. */
 interface NoteRow {
 	readonly kind: 'note';
 	readonly text: string;
@@ -42,19 +42,19 @@ interface NoteRow {
 }
 export type HistoryRow =
 	| { readonly kind: 'header' }
-	/** Porównanie, o które poprosił użytkownik. */
+	/** A comparison that the user asked for. */
 	| { readonly kind: 'comparison'; readonly range: CommitRange }
 	| CommitRow
 	| NoteRow
 	| { readonly kind: 'change'; readonly range: CommitRange; readonly change: GitFileChange; readonly passing: readonly GraphCell[] }
-	/** Wczytuje starsze commity. */
+	/** Loads older commits. */
 	| { readonly kind: 'more' };
 
-/** Pliki zmienione między commitami albo powód, dla którego ich nie ma. */
+/** The files changed between commits, or the reason why there are none. */
 export type RangeChanges = GitChannelCommands['compare']['result'] | { readonly error: string };
 
 const keyOfRange = ({ original = '', modified }: CommitRange): string => `${original}..${modified}`;
-/** Ta sama zmiana ma też jedną kartę z porównaniem. */
+/** The same change also has one tab with the comparison. */
 export const keyOfChange = (range: CommitRange, { path }: GitFileChange): string => `${keyOfRange(range)}:${path}`;
 function keyOf(row: HistoryRow): string {
 	switch (row.kind) {
@@ -71,7 +71,7 @@ function keyOf(row: HistoryRow): string {
 const isParent = ({ kind }: HistoryRow): boolean => kind === 'commit' || kind === 'comparison' || kind === 'header';
 
 export interface HistoryListTexts {
-	/** Opis pod rozwiniętym commitem, już podzielony na wiersze. */
+	/** The message below an expanded commit, already divided into lines. */
 	details(node: GraphNode): readonly string[];
 	readonly loading: string;
 	readonly noChanges: string;
@@ -79,13 +79,13 @@ export interface HistoryListTexts {
 }
 export interface HistoryListContent {
 	readonly nodes: readonly GraphNode[];
-	/** Zamiast commitów, np. gdy jeszcze żadnego nie ma. */
+	/** Instead of commits, e.g. when there are none yet. */
 	readonly note: { readonly text: string; readonly isError: boolean } | undefined;
 	readonly hasMore: boolean;
 }
 const NOTHING: readonly GraphCell[] = [];
 
-/** Sekcja „Graph”: nagłówek, commity i pliki w rozwiniętych commitach, z wybranym wierszem. */
+/** The "Graph" section: the header, the commits and the files in expanded commits, with a selected line. */
 export class HistoryList {
 	private content: HistoryListContent | undefined;
 	private readonly list = new RowList<HistoryRow>([{ kind: 'header' }], {
@@ -94,24 +94,24 @@ export class HistoryList {
 		isDefault: ({ kind }) => kind === 'commit',
 	});
 	private compared: CommitRange | undefined;
-	/** Rozwinięte commity i porównania. Bez wartości pliki dopiero się wczytują. */
+	/** Expanded commits and comparisons. Without a value the files are still loading. */
 	private readonly expanded = new Map<string, RangeChanges | undefined>();
 	private isOpen = true;
 
 	constructor(private readonly texts: HistoryListTexts) {}
 
-	/** Widoczne wiersze od góry do dołu. */
+	/** The visible lines from top to bottom. */
 	get rows(): readonly HistoryRow[] {
 		return this.list.rows;
 	}
-	/** Dopóki nic nie wybrano, jest to pierwszy commit. */
+	/** Until something is selected, it is the first commit. */
 	get focused(): HistoryRow {
 		return this.list.focused;
 	}
 	get focusedIndex(): number {
 		return this.list.focusedIndex;
 	}
-	/** Sekcja jest rozwinięta. */
+	/** The section is expanded. */
 	get isExpanded(): boolean {
 		return this.isOpen;
 	}
@@ -119,7 +119,7 @@ export class HistoryList {
 	update(content: HistoryListContent | undefined): void {
 		this.content = content;
 		const { focused, focusedIndex } = this;
-		// Zmiany w commitach są stałe, ale po tych, które zniknęły z historii, nie ma czego pamiętać.
+		// Changes in commits are fixed, but there is no point in remembering those that disappeared from the history.
 		const known = new Set([...(content?.nodes.map(({ commit }) => commit.id) ?? []), ...(this.compared ? [this.comparisonKey!] : [])]);
 		for (const key of this.expanded.keys()) {
 			if (!known.has(key)) {
@@ -128,11 +128,11 @@ export class HistoryList {
 		}
 		this.refresh();
 		if (focused.kind === 'more') {
-			// W tym miejscu jest teraz pierwszy z dopiero co wczytanych commitów.
+			// The first of the just loaded commits is now at this place.
 			this.focus(this.list.nearest(focusedIndex, 1));
 		}
 	}
-	/** Układa wiersze od nowa, np. po zmianie szerokości. */
+	/** Lays out the lines anew, e.g. after a width change. */
 	refresh(): void {
 		this.list.replace(this.buildRows());
 	}
@@ -140,17 +140,17 @@ export class HistoryList {
 	focus(row: HistoryRow | undefined): void {
 		this.list.focus(row);
 	}
-	/** Usuwa commity, bo wczytuje się inna historia. Wybrany będzie znowu pierwszy. */
+	/** Removes the commits, because a different history is loading. The first one will be selected again. */
 	clear(): void {
 		this.content = undefined;
 		this.refresh();
 		this.list.forgetFocus();
 	}
-	/** Zwraca `false`, gdy w tę stronę nie ma już żadnego wiersza. */
+	/** Returns `false` when there is no further line in this direction. */
 	move(delta: number): boolean {
 		return this.list.move(delta);
 	}
-	/** Przechodzi do pierwszego wiersza pod wybranym, który do niego należy. */
+	/** Goes to the first line below the selected one that belongs to it. */
 	focusFirstChild(): void {
 		const child = this.list.nearest(this.focusedIndex + 1, 1);
 		if (child?.kind === 'change' || this.focused.kind === 'header') {
@@ -178,18 +178,18 @@ export class HistoryList {
 		this.expanded.delete(keyOf(row));
 		this.refresh();
 	}
-	/** Ostatni wiersz, który należy do podanego. */
+	/** The last line that belongs to the given one. */
 	lastChildIndex(row: HistoryRow): number {
 		const start = this.rows.findIndex(candidate => keyOf(candidate) === keyOf(row)),
 			end = this.rows.findIndex((candidate, i) => i > start && (isParent(candidate) || candidate.kind === 'more'));
 		return (end < 0 ? this.rows.length : end) - 1;
 	}
-	/** Rozwija commit albo porównanie. Pliki poda `setChanges`. */
+	/** Expands a commit or a comparison. `setChanges` will provide the files. */
 	expand(row: HistoryRow): void {
 		this.expanded.set(keyOf(row), undefined);
 		this.refresh();
 	}
-	/** Wynik jest nieważny, gdy użytkownik zdążył zwinąć wiersz. */
+	/** The result is void when the user has already collapsed the line. */
 	setChanges(row: HistoryRow, changes: RangeChanges): void {
 		if (this.expanded.has(keyOf(row))) {
 			this.expanded.set(keyOf(row), changes);
@@ -200,7 +200,7 @@ export class HistoryList {
 	private get comparisonKey(): string | undefined {
 		return this.compared && keyOf({ kind: 'comparison', range: this.compared });
 	}
-	/** Pokazuje porównanie nad commitami, już rozwinięte. Bez wartości je zamyka. */
+	/** Shows a comparison above the commits, already expanded. Without a value closes it. */
 	setComparison(range: CommitRange | undefined): void {
 		if (this.comparisonKey !== undefined) {
 			this.expanded.delete(this.comparisonKey);

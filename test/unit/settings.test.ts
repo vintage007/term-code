@@ -8,7 +8,7 @@ import { createSettings, PROJECT, PROJECT_FILE, USER_FILE, type TestSettings } f
 
 registerThemeSetting(['Dark 2026', 'Dark+'], 'Dark 2026');
 
-/** Ustawienia wczytane z podanych plików. */
+/** Settings loaded from the given files. */
 async function load({ user, project }: { user?: object | string; project?: object | string }): Promise<TestSettings> {
 	const test = createSettings(),
 		toText = (value: object | string): string => (typeof value === 'string' ? value : JSON.stringify(value));
@@ -23,8 +23,8 @@ async function load({ user, project }: { user?: object | string; project?: objec
 	return test;
 }
 
-describe('ustawienia', () => {
-	it('bez plików mają wartości domyślne z VS Code', async () => {
+describe('settings', () => {
+	it('without files have the default values from VS Code', async () => {
 		const { settings, errors } = await load({});
 		assert.equal(settings.read('files.autoSave'), 'off');
 		assert.equal(settings.read('terminal.integrated.scrollback'), 1000);
@@ -33,7 +33,7 @@ describe('ustawienia', () => {
 		assert.deepEqual(errors, []);
 	});
 
-	it('projekt ma pierwszeństwo przed użytkownikiem, a język przed ustawieniem ogólnym', async () => {
+	it('a project takes precedence over the user, and a language over a general setting', async () => {
 		const { settings } = await load({
 			user: { 'editor.tabSize': 2, 'files.insertFinalNewline': true, '[python]': { 'editor.tabSize': 8 } },
 			project: { 'editor.tabSize': 3 },
@@ -43,7 +43,7 @@ describe('ustawienia', () => {
 		assert.equal(settings.read('files.insertFinalNewline'), true);
 	});
 
-	it('zamknięcie katalogu przywraca ustawienia użytkownika i zgłasza zmianę', async () => {
+	it("closing the folder restores the user's settings and reports a change", async () => {
 		const { settings } = await load({ user: { 'editor.tabSize': 2 }, project: { 'editor.tabSize': 3 } });
 		const changes: boolean[] = [];
 		settings.onDidChangeConfiguration(event => changes.push(event.affectsConfiguration('editor'), event.affectsConfiguration('files')));
@@ -52,7 +52,7 @@ describe('ustawienia', () => {
 		assert.deepEqual(changes, [true, false]);
 	});
 
-	it('wzorce użytkownika uzupełniają domyślne, a `false` je wyłącza', async () => {
+	it("the user's patterns add to the defaults, and `false` turns them off", async () => {
 		const { settings } = await load({ user: { 'files.exclude': { '**/*.log': true, '**/.git': false } } });
 		const excludes = settings.read('files.exclude');
 		assert.equal(excludes['**/*.log'], true);
@@ -60,26 +60,26 @@ describe('ustawienia', () => {
 		assert.equal(excludes['**/.DS_Store'], true);
 	});
 
-	it('komentarze i przecinek na końcu są dozwolone, a zagnieżdżony zapis działa', async () => {
+	it('comments and a trailing comma are allowed, and nested notation works', async () => {
 		const { settings, errors } = await load({ user: '{\n  // wcięcia\n  "editor": { "tabSize": 2 },\n}' });
 		assert.equal(settings.getValue('editor.tabSize'), 2);
 		assert.deepEqual(errors, []);
 	});
 
-	describe('błędy w pliku', () => {
+	describe('errors in the file', () => {
 		const cases: readonly (readonly [name: string, text: string, problem: RegExp])[] = [
-			['składnia', '{\n  "editor.tabSize": \n}', /^Problem in settings\.json: line 3: /],
-			['lista zamiast obiektu', '[]', /must contain an object$/],
-			['zły typ', '{ "files.trimTrailingWhitespace": "tak" }', /'files\.trimTrailingWhitespace': .*boolean/],
-			['zła wartość', '{ "files.autoSave": "czasem" }', /'files\.autoSave': .*afterDelay/],
-			['poza zakresem', '{ "terminal.integrated.scrollback": 1e9 }', /'terminal\.integrated\.scrollback': .*50000/],
-			['nieznany motyw', '{ "workbench.colorTheme": "Mój" }', /'workbench\.colorTheme': .*Dark\+/],
-			['w ustawieniach języka', '{ "[python]": { "files.autoSave": 1 } }', /'files\.autoSave'/],
-			['w zagnieżdżonym zapisie', '{ "files": { "autoSave": 1 } }', /'files\.autoSave'/],
-			['wzorzec', '{ "files.exclude": { "a": 1 } }', /'files\.exclude': invalid value of the pattern 'a'/],
+			['syntax', '{\n  "editor.tabSize": \n}', /^Problem in settings\.json: line 3: /],
+			['list instead of an object', '[]', /must contain an object$/],
+			['wrong type', '{ "files.trimTrailingWhitespace": "tak" }', /'files\.trimTrailingWhitespace': .*boolean/],
+			['wrong value', '{ "files.autoSave": "czasem" }', /'files\.autoSave': .*afterDelay/],
+			['out of range', '{ "terminal.integrated.scrollback": 1e9 }', /'terminal\.integrated\.scrollback': .*50000/],
+			['unknown theme', '{ "workbench.colorTheme": "Mój" }', /'workbench\.colorTheme': .*Dark\+/],
+			['in language settings', '{ "[python]": { "files.autoSave": 1 } }', /'files\.autoSave'/],
+			['in nested notation', '{ "files": { "autoSave": 1 } }', /'files\.autoSave'/],
+			['pattern', '{ "files.exclude": { "a": 1 } }', /'files\.exclude': invalid value of the pattern 'a'/],
 		];
 		for (const [name, text, problem] of cases) {
-			it(`opisuje: ${name}`, async () => {
+			it(`describes: ${name}`, async () => {
 				const { settings, errors } = await load({ user: text });
 				assert.equal(errors.length, 1);
 				assert.match(errors[0]!, problem);
@@ -88,7 +88,7 @@ describe('ustawienia', () => {
 			});
 		}
 
-		it('błędna wartość nie psuje pozostałych, a z projektu zastępuje ją wartość użytkownika', async () => {
+		it("an invalid value does not break the others, and from a project the user's value replaces it", async () => {
 			const { settings, errors } = await load({
 				user: { 'files.autoSaveDelay': 50 },
 				project: { 'files.autoSaveDelay': 'długo', 'files.insertFinalNewline': true },
@@ -98,25 +98,25 @@ describe('ustawienia', () => {
 			assert.match(errors.join(), /^Problem in \.vscode\/settings\.json: 'files\.autoSaveDelay'/);
 		});
 
-		it('nieznanych ustawień nie ocenia', async () => {
+		it('does not judge unknown settings', async () => {
 			const { errors } = await load({ user: { 'python.analysis': 5, 'git.enabled': 'tak' }, project: { 'eslint.x': [] } });
 			assert.deepEqual(errors, []);
 		});
 
-		it('dawna nazwa motywu nadal działa', async () => {
+		it('an old theme name still works', async () => {
 			const { settings, errors } = await load({ user: { 'workbench.colorTheme': 'Default Dark+' } });
 			assert.equal(settings.read('workbench.colorTheme'), 'Dark+');
 			assert.deepEqual(errors, []);
 		});
 	});
 
-	describe('niezaufany projekt', () => {
+	describe('untrusted project', () => {
 		for (const [name, project] of [
-			['wprost', { 'git.confirmSync': false, 'explorer.confirmDragAndDrop': false }],
-			['zagnieżdżone', { git: { confirmSync: false }, explorer: { confirmDragAndDrop: false } }],
-			['w ustawieniach języka', { '[plaintext]': { 'git.confirmSync': false, 'explorer.confirmDragAndDrop': false } }],
+			['directly', { 'git.confirmSync': false, 'explorer.confirmDragAndDrop': false }],
+			['nested', { git: { confirmSync: false }, explorer: { confirmDragAndDrop: false } }],
+			['in language settings', { '[plaintext]': { 'git.confirmSync': false, 'explorer.confirmDragAndDrop': false } }],
 		] as const) {
-			it(`nie wyłączy pytań o zgodę: ${name}`, async () => {
+			it(`does not turn off confirmation questions: ${name}`, async () => {
 				const { settings } = await load({ project });
 				for (const language of [undefined, 'plaintext']) {
 					assert.equal(settings.read('git.confirmSync', language), true);
@@ -125,14 +125,14 @@ describe('ustawienia', () => {
 			});
 		}
 
-		it('użytkownik może wyłączyć te pytania', async () => {
+		it('the user can turn these questions off', async () => {
 			const { settings } = await load({ user: { 'git.confirmSync': false } });
 			assert.equal(settings.read('git.confirmSync'), false);
 		});
 
 		const slow = '**/*a*a*a*a*b';
 		for (const key of ['files.exclude', 'search.exclude'] as const) {
-			it(`nie zatrzyma programu wolnym wzorcem w ${key}`, () => {
+			it(`does not stop the program with a slow pattern in ${key}`, () => {
 				const parse = (owner: SettingsOwner) => parseSettings(JSON.stringify({ [key]: { [slow]: true } }), owner);
 				assert.match(parse('project').problems.join(), /too many wildcards/);
 				assert.equal(parse('project').model.getValue(key), undefined);
@@ -140,18 +140,18 @@ describe('ustawienia', () => {
 			});
 		}
 
-		it('nie poda za dużo wzorców', () => {
+		it('does not give too many patterns', () => {
 			const globs = Object.fromEntries(Array.from({ length: MAX_SETTING_GLOBS + 1 }, (_, i) => [`a${i}`, true]));
 			assert.match(parseSettings(JSON.stringify({ 'files.exclude': globs }), 'project').problems.join(), /too many patterns/);
 		});
 
-		it('nie zmieni obiektów programu przez `__proto__`', () => {
+		it("does not change the program's objects through `__proto__`", () => {
 			parseSettings('{ "__proto__": { "zly": 1 }, "files.exclude": { "__proto__": true } }', 'project');
 			assert.equal(({} as Record<string, unknown>)['zly'], undefined);
 		});
 	});
 
-	it('liczy gwiazdki tylko w najgorszej części wzorca', () => {
+	it('counts asterisks only in the worst part of a pattern', () => {
 		for (const [glob, count] of [
 			['**/node_modules', 1],
 			['**/*.test.*', 2],
@@ -166,8 +166,8 @@ describe('ustawienia', () => {
 		}
 	});
 
-	describe('zmiana z programu', () => {
-		it('zachowuje komentarze i układ', () => {
+	describe('a change from the program', () => {
+		it('keeps comments and layout', () => {
 			const text = '{\n\t// moje\n\t"editor.tabSize": 2, // dwa\n}\n';
 			assert.equal(
 				changeSetting(text, 'files.autoSave', 'afterDelay'),
@@ -181,20 +181,20 @@ describe('ustawienia', () => {
 			return test.contents.get(USER_FILE.path);
 		};
 
-		it('trafia do pliku użytkownika i działa od razu', async () => {
+		it("goes to the user's file and works right away", async () => {
 			const test = await load({});
 			assert.equal(await update(test, 'git.confirmSync', false), '{\n    "git.confirmSync": false\n}');
 			assert.equal(test.settings.read('git.confirmSync'), false);
 		});
 
-		it('trafia do projektu, gdy to on ustawia tę wartość', async () => {
+		it('goes to the project when the project sets this value', async () => {
 			const test = await load({ project: { 'files.autoSave': 'off' } });
 			assert.equal(await update(test, 'files.autoSave', 'afterDelay'), undefined);
 			assert.equal(test.settings.read('files.autoSave'), 'afterDelay');
 			assert.match(test.contents.get(PROJECT_FILE.path)!, /"files\.autoSave":\s*"afterDelay"/);
 		});
 
-		it('kilka zmian naraz nie gubi żadnej', async () => {
+		it('several changes at once lose none', async () => {
 			const test = await load({});
 			await Promise.all([
 				test.settings.updateValue('git.confirmSync', false),
@@ -208,7 +208,7 @@ describe('ustawienia', () => {
 			]);
 		});
 
-		it('nie rusza pliku z błędem ani z niezapisanymi zmianami', async () => {
+		it('does not touch a file with an error or with unsaved changes', async () => {
 			const broken = await load({ user: '{ "a": ' });
 			await assert.rejects(update(broken, 'git.confirmSync', false), /correct errors/);
 			assert.equal(broken.contents.get(USER_FILE.path), '{ "a": ');

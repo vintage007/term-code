@@ -10,7 +10,7 @@ A code editor that runs entirely in the terminal and looks and works as much lik
 - **Extensions (stage 2):** Open VSX and `.vsix` files. The gallery can be turned off in the configuration. Webviews are not supported.
 - **Distribution:** a standalone package and a Docker container (`devops.md`).
 - **Hosting:** a public repository on GitHub (`vintage007/term-code`), pull requests (PRs). The repo on GitLab is an archive from before the move.
-- **Language of the repository: English.** Documentation, commits, PRs, branch names, code comments, test names and script messages are in English. Comments written before 2026-12-30 are still in Polish. The exception is `session.md`: it is in Polish and stays outside Git. The author speaks Polish, so answer them in Polish.
+- **Language of the repository: English.** Documentation, commits, PRs, branch names, code comments, test names and script messages are in English. Test data may contain Polish text, because it also checks characters outside ASCII. The exception is `session.md`: it is in Polish and stays outside Git. The author speaks Polish, so answer them in Polish.
 
 ## Platforms
 - Linux x64 and arm64: systems based on Debian and Fedora, glibc 2.28 or newer. This is the minimum for the VS Code server and Node 24.

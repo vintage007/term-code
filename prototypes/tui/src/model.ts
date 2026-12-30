@@ -12,14 +12,14 @@ import type { INotificationService } from 'vs/platform/notification/common/notif
 import { IUndoRedoService } from 'vs/platform/undoRedo/common/undoRedo.js';
 import { UndoRedoService } from 'vs/platform/undoRedo/common/undoRedoService.js';
 
-// Prototyp nie ma ustawień, okien dialogowych ani tree-sittera, więc te usługi są puste.
+// The prototype has no settings, dialogs or tree-sitter, so these services are empty.
 const configuration = { getValue: () => undefined, onDidChangeConfiguration: Event.None } as unknown as IConfigurationService;
 const language = new LanguageService();
 const services = new ServiceCollection(
 	[ILanguageService, language],
 	[ILanguageConfigurationService, new LanguageConfigurationService(configuration, language)],
 	[IUndoRedoService, new UndoRedoService({} as IDialogService, {} as INotificationService)],
-	[ITreeSitterLibraryService, { supportsLanguage: () => false, getParserClass: () => { throw new Error('Brak tree-sittera'); } } as unknown as ITreeSitterLibraryService],
+	[ITreeSitterLibraryService, { supportsLanguage: () => false, getParserClass: () => { throw new Error('No tree-sitter'); } } as unknown as ITreeSitterLibraryService],
 );
 const instantiation = new InstantiationService(services, true);
 

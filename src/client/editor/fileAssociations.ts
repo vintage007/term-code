@@ -2,7 +2,10 @@ import type { IDisposable } from '../../upstream/editor.js';
 import { clearConfiguredLanguageAssociations, registerConfiguredLanguageAssociation } from '../../upstream/settings.js';
 import type { Settings } from '../settings/settings.js';
 
-/** Język pliku według `files.associations`, np. `"*.conf": "ini"`. Ma pierwszeństwo przed językiem z rozszerzenia nazwy. */
+/**
+ * The language of a file according to `files.associations`, e.g. `"*.conf": "ini"`. Takes precedence over the language from the name's
+ * extension.
+ */
 export function applyFileAssociations(settings: Settings, didChange: () => void): IDisposable {
 	const update = (): void => {
 		clearConfiguredLanguageAssociations();

@@ -1,4 +1,4 @@
-// Składa samodzielne paczki do dist/: program z `out/`, Node i części natywne wybranej platformy oraz licencje.
+// Builds the standalone packages in dist/: the program from `out/`, Node and the native parts for the chosen platform, and the licenses.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -20,7 +20,7 @@ import { createGzip } from 'node:zlib';
 import { copyNative } from './native.mjs';
 
 const PLATFORMS = ['linux-x64', 'linux-arm64', 'darwin-arm64'];
-/** Przekroczenie oznacza zwykle, że do paczki trafiło coś zbędnego. Prawie wszystko zajmuje Node. */
+/** Exceeding it usually means that something unnecessary got into the package. Node takes almost all of it. */
 const MAX_ARCHIVE_MB = 60;
 const MB = 1024 * 1024;
 
@@ -28,15 +28,20 @@ const root = path.join(import.meta.dirname, '..'),
 	out = path.join(root, 'out'),
 	dist = path.join(root, 'dist');
 const version = execFileSync(path.join(import.meta.dirname, 'version.sh'), { encoding: 'utf8' }).trim();
-/** Data commita zamiast bieżącej: ten sam kod daje wtedy tę samą paczkę. Zmienna jest zwyczajowa: https://reproducible-builds.org */
+/**
+ * The commit date instead of the current one: the same code then gives the same package. The variable is a convention:
+ * https://reproducible-builds.org
+ */
 const builtAt = Number(
 	process.env.SOURCE_DATE_EPOCH ?? execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { cwd: root, encoding: 'utf8' }),
 );
 
-/** Pliki z `out/` potrzebne tylko autorowi albo zależne od platformy, które dokłada `copyNative`. */
+/** Files from `out/` that only the author needs, or that depend on the platform and are added by `copyNative`. */
 const isShipped = file => !/^(test|bin|node_modules|licenses|cli\.css)(\/|$)|\.map$/.test(path.relative(out, file));
 
-/** Prawa plików w repo zależą od `umask` autora, a paczka ma działać dla każdego użytkownika. Daty zależą od chwili budowania. */
+/**
+ * File permissions in the repo depend on the author's `umask`, and the package must work for every user. Dates depend on the build time.
+ */
 function normalize(folder) {
 	const names = readdirSync(folder, { recursive: true }).sort();
 	for (const file of ['.', ...names].map(name => path.join(folder, name))) {
@@ -47,7 +52,7 @@ function normalize(folder) {
 	return names;
 }
 
-/** Archiwum bez nazwy autora, atrybutów macOS i przypadkowej kolejności plików. */
+/** An archive without the author's name, macOS attributes and a random file order. */
 function tar(name, names, target) {
 	const owner =
 		process.platform === 'darwin'
@@ -82,7 +87,7 @@ async function createPackage(platform) {
 	const { size } = statSync(archive);
 	console.log(`${path.basename(archive)}  ${(size / MB).toFixed(1)} MB`);
 	if (size > MAX_ARCHIVE_MB * MB) {
-		throw new Error(`Paczka jest większa niż ${MAX_ARCHIVE_MB} MB`);
+		throw new Error(`The package is larger than ${MAX_ARCHIVE_MB} MB`);
 	}
 	return `${createHash('sha256').update(readFileSync(archive)).digest('hex')}  ${path.basename(archive)}\n`;
 }
@@ -90,5 +95,5 @@ async function createPackage(platform) {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 const sums = await Promise.all(PLATFORMS.map(createPackage));
-// Format `sha256sum`, więc paczkę można sprawdzić poleceniem `sha256sum --check --ignore-missing SHA256SUMS`.
+// The `sha256sum` format, so a package can be verified with `sha256sum --check --ignore-missing SHA256SUMS`.
 writeFileSync(path.join(dist, 'SHA256SUMS'), sums.join(''));

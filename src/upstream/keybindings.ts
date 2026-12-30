@@ -1,4 +1,4 @@
-/** Skróty użytkownika: format `keybindings.json`, jego edycja i lista skrótów. */
+/** The user's shortcuts: the `keybindings.json` format, editing it and the list of shortcuts. */
 export { RunOnceScheduler } from 'vs/base/common/async.js';
 export { parse as parseJson, type ParseError } from 'vs/base/common/json.js';
 export { getParseErrorMessage } from 'vs/base/common/jsonErrorMessages.js';

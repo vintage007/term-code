@@ -12,7 +12,7 @@ import { isRunning } from '../isRunning.js';
 const WAIT_MS = 10_000;
 let nextId = 1;
 
-/** Powłoka uruchomiona przez protokół. */
+/** A shell started through the protocol. */
 class Shell {
 	readonly id: number;
 	output = '';
@@ -43,7 +43,7 @@ class Shell {
 	async until(condition: () => boolean): Promise<void> {
 		const deadline = Date.now() + WAIT_MS;
 		while (!condition()) {
-			assert.ok(Date.now() < deadline, `Nie doczekano się zmiany: ${JSON.stringify(this.last)}\n${this.output.slice(-500)}`);
+			assert.ok(Date.now() < deadline, `Timed out waiting for a change: ${JSON.stringify(this.last)}\n${this.output.slice(-500)}`);
 			await new Promise(resolve => setTimeout(resolve, 5));
 		}
 	}
@@ -55,7 +55,7 @@ class Shell {
 	}
 }
 
-describe('terminal na serwerze', () => {
+describe('terminal on the server', () => {
 	let root: string, server: LocalServer, connection: ServerConnection;
 	const variables = {
 			SHELL: '/bin/sh',
@@ -70,7 +70,7 @@ describe('terminal na serwerze', () => {
 
 	before(async () => {
 		root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-term-')));
-		// Serwer dziedziczy środowisko po kliencie, tak jak w programie.
+		// The server inherits the environment from the client, as in the program.
 		Object.assign(process.env, variables);
 		server = await startLocalServer(path.resolve('out/server.mjs'), path.join(root, 'data'));
 		connection = await connect({ ...server, pathCaseSensitive: true });
@@ -87,14 +87,14 @@ describe('terminal na serwerze', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
-	it('uruchamia powłokę w katalogu i we własnym środowisku', async () => {
+	it('starts a shell in the folder and in its own environment', async () => {
 		const shell = new Shell(connection, { cwd: root });
 		await shell.type('echo "<$PWD|$TERM|$COLORTERM|$TERM_PROGRAM|$TMUX|$ITERM_PROFILE|$VSCODE_X|$MOJA>"\r');
 		await shell.untilOutput(`<${root}|xterm-256color|truecolor|term-code||||moja>`);
 		shell.close();
 	});
 
-	it('zmienia rozmiar i zgłasza kod zakończenia', async () => {
+	it('changes the size and reports the exit code', async () => {
 		const shell = new Shell(connection);
 		await shell.untilOutput('$ ');
 		await connection.terminal('resize', { id: shell.id, columns: 123, rows: 45 });
@@ -106,7 +106,7 @@ describe('terminal na serwerze', () => {
 		await shell.type('spóźnione');
 	});
 
-	it('kończy powłokę i program na pierwszym planie, gdy klient przestaje słuchać', async () => {
+	it('ends the shell and the program in the foreground when the client stops listening', async () => {
 		const shell = new Shell(connection);
 		await shell.type(`sh -c 'echo "<$PPID $$ >"; exec sleep 1000'\r`);
 		await shell.until(() => /<\d+ \d+ >/.test(shell.output));
@@ -117,7 +117,7 @@ describe('terminal na serwerze', () => {
 		await shell.until(() => !isRunning(child!));
 	});
 
-	it('wstrzymuje program, gdy klient nie nadąża', async () => {
+	it('holds up a program when the client does not keep up', async () => {
 		let received = 0;
 		const id = nextId++;
 		const listener = connection.onTerminalEvent('run', { id, cwd: undefined, columns: 80, rows: 24 })(event => {
@@ -129,7 +129,7 @@ describe('terminal na serwerze', () => {
 			previous = received;
 			await new Promise(resolve => setTimeout(resolve, 200));
 		}
-		assert.ok(received < 1_000_000, `odebrano ${received} znaków bez potwierdzenia`);
+		assert.ok(received < 1_000_000, `received ${received} characters without confirmation`);
 		await connection.terminal('acknowledge', { id, characters: received });
 		while (received === previous) {
 			await new Promise(resolve => setTimeout(resolve, 5));
@@ -138,14 +138,14 @@ describe('terminal na serwerze', () => {
 	});
 
 	for (const [name, launch, message] of [
-		['względny katalog', { cwd: 'src' }, /Niepoprawne dane/],
-		['katalog ze znakiem zerowym', { cwd: '/tmp\0' }, /Niepoprawne dane/],
-		['nieistniejący katalog', { cwd: '/nie/ma/takiego' }, /does not exist/],
-		['zerowy rozmiar', { columns: 0 }, /Niepoprawne dane/],
-		['ogromny rozmiar', { rows: 1e9 }, /Niepoprawne dane/],
-		['numer innego typu', { id: 'a' }, /Niepoprawne dane/],
+		['relative folder', { cwd: 'src' }, /Invalid terminal data/],
+		['folder with a null character', { cwd: '/tmp\0' }, /Invalid terminal data/],
+		['folder that does not exist', { cwd: '/nie/ma/takiego' }, /does not exist/],
+		['zero size', { columns: 0 }, /Invalid terminal data/],
+		['huge size', { rows: 1e9 }, /Invalid terminal data/],
+		['number of a different type', { id: 'a' }, /Invalid terminal data/],
 	] as const) {
-		it(`odmawia uruchomienia: ${name}`, async () => {
+		it(`refuses to start: ${name}`, async () => {
 			const shell = new Shell(connection, launch);
 			await shell.until(() => shell.last !== undefined);
 			assert.ok(shell.last?.type === 'error');
@@ -154,7 +154,7 @@ describe('terminal na serwerze', () => {
 		});
 	}
 
-	it('odmawia drugiego terminala o tym samym numerze i więcej niż limit', async () => {
+	it('refuses a second terminal with the same number and more than the limit', async () => {
 		const shells = Array.from({ length: MAX_TERMINALS }, () => new Shell(connection));
 		await Promise.all(shells.map(shell => shell.untilOutput('$ ')));
 		const same = new Shell(connection, { id: shells[0]!.id });
@@ -170,7 +170,7 @@ describe('terminal na serwerze', () => {
 		shells[0]!.close();
 	});
 
-	it('odrzuca niepoprawne polecenia', async () => {
+	it('rejects invalid commands', async () => {
 		const wrong = [
 			['input', { id: 1, data: 'x'.repeat(MAX_TERMINAL_INPUT_LENGTH + 1) }],
 			['input', { id: 1, data: 5 }],
@@ -179,7 +179,7 @@ describe('terminal na serwerze', () => {
 			['inne', {}],
 		] as unknown as Parameters<ServerConnection['terminal']>[];
 		for (const args of wrong) {
-			await assert.rejects(connection.terminal(...args), /Niepoprawn|Nieznane/);
+			await assert.rejects(connection.terminal(...args), /Invalid|Unknown/);
 		}
 	});
 });

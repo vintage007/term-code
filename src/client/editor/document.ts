@@ -16,26 +16,26 @@ import { optionsForTerminal } from './configuration.js';
 import { prepareForSaving } from './saveParticipants.js';
 import type { EditorServices } from './services.js';
 
-/** Plik na dysku jest nowszy niż wersja, którą otwarto. */
+/** The file on disk is newer than the version that was opened. */
 export class SaveConflictError extends Error {}
 
-/** Wersja, której żadna treść nie ma: dokument zostaje zmieniony aż do zapisu. */
+/** A version that no content has: the document stays changed until it is saved. */
 const NEVER_SAVED = -1;
 
-/** Zapisana treść: wersja na dysku i to, czemu odpowiada w edytorze. */
+/** The saved content: the version on disk and what it corresponds to in the editor. */
 export interface WrittenCopy {
 	readonly version: DiskVersion;
 	readonly contentVersion: number;
 }
 
 export interface SaveOptions {
-	/** Zastępuje wersję z dysku, nawet gdy jest nowsza. */
+	/** Replaces the version on disk, even when it is newer. */
 	readonly overwrite?: boolean;
-	/** Zapisuje program, a nie użytkownik. */
+	/** The program saves, not the user. */
 	readonly isAutomatic?: boolean;
 }
 
-/** Otwarty plik: treść, edytor i związek z wersją na dysku. */
+/** An open file: the content, the editor and the relation to the version on disk. */
 export class TextDocument extends Disposable {
 	readonly name: string;
 	readonly editor: TerminalCodeEditor;
@@ -56,7 +56,7 @@ export class TextDocument extends Disposable {
 		this.name = nameOf(uri);
 		const { settings, modelOptions } = services,
 			options = (): IEditorOptions => optionsForTerminal(settings.editorOptions(model.getLanguageId()));
-		// Zwalnianie idzie w kolejności rejestracji: edytor musi odłączyć się od modelu, zanim model zniknie.
+		// Disposal follows the order of registration: the editor must detach from the model before the model goes away.
 		this.editor = this._register(new TerminalCodeEditor(model, services, { options: options() }));
 		const updateOptions = (): void => this.editor.configuration.updateOptions(options());
 		this._register(settings.onDidChangeConfiguration(updateOptions));
@@ -76,7 +76,7 @@ export class TextDocument extends Disposable {
 		return new TextDocument(uri, model, version, files, services);
 	}
 
-	/** Nowy plik bez miejsca na dysku. Dostaje je przy pierwszym zapisie. */
+	/** A new file without a place on disk. It gets one on the first save. */
 	static createUntitled(name: string, files: IFileService, services: EditorServices): TextDocument {
 		const uri = URI.from({ scheme: Schemas.untitled, path: name });
 		const options = services.modelOptions.get(PLAINTEXT_LANGUAGE_ID, uri),
@@ -85,8 +85,8 @@ export class TextDocument extends Disposable {
 	}
 
 	/**
-	 * Ten sam dokument pod innym adresem: po zmianie nazwy pliku albo po zapisie pod nową. Traci tylko historię cofania,
-	 * bo VS Code łączy ją z adresem. Bez `written` zachowuje niezapisane zmiany i wersję z dysku.
+	 * The same document under a different address: after a file is renamed or saved under a new name. It loses only the undo history,
+	 * because VS Code ties it to the address. Without `written` it keeps the unsaved changes and the version from disk.
 	 */
 	async withUri(uri: URI, languages: Languages, written?: WrittenCopy): Promise<TextDocument> {
 		const language = this.services.languages.createByFilepathOrFirstLine(uri, firstLine(this.text));
@@ -109,17 +109,17 @@ export class TextDocument extends Disposable {
 	get isDirty(): boolean {
 		return this.isUntitled ? this.model.getValueLength() > 0 : this.model.getAlternativeVersionId() !== this.savedVersion;
 	}
-	/** Pełna treść razem ze znacznikiem BOM i oryginalnymi końcami linii. */
+	/** The full content together with the BOM and the original line endings. */
 	get text(): string {
 		return this.model.getValue(EndOfLinePreference.TextDefined, true);
 	}
 
-	/** Ostatni zapis się nie udał, więc automatyczny czeka, aż użytkownik zapisze plik sam. */
+	/** The last save failed, so auto save waits until the user saves the file. */
 	get hasSaveFailed(): boolean {
 		return this.saveFailed;
 	}
 
-	/** Język mógł się zmienić razem z ustawieniami. */
+	/** The language may have changed together with the settings. */
 	async detectLanguage(languages: Languages): Promise<void> {
 		const language = this.services.languages.createByFilepathOrFirstLine(this.uri, firstLine(this.text));
 		await languages.prepare(language.languageId);
@@ -128,19 +128,19 @@ export class TextDocument extends Disposable {
 		}
 	}
 
-	/** Zapisy wykonują się po kolei, żeby starsza treść nie nadpisała nowszej. */
+	/** Saves run one after another, so that older content does not overwrite newer. */
 	save(options: SaveOptions = {}): Promise<void> {
 		const save = this.saving.then(() => this.write(options));
 		this.saving = save.catch(() => undefined);
 		return save;
 	}
 
-	/** Kończy się, gdy żaden zapis nie jest w toku. */
+	/** Finishes when no save is in progress. */
 	whenSaved(): Promise<void> {
 		return this.saving;
 	}
 
-	/** Zapisuje treść w innym pliku i zastępuje to, co w nim jest. */
+	/** Saves the content in another file and replaces what is in it. */
 	async writeTo(target: URI): Promise<WrittenCopy> {
 		prepareForSaving(this.editor, this.services.settings, false);
 		const contentVersion = this.model.getAlternativeVersionId(),
@@ -168,12 +168,12 @@ export class TextDocument extends Disposable {
 		this.didChangeState.fire();
 	}
 
-	/** Wczytuje treść z dysku. Wcześniejszą można odzyskać cofnięciem. */
+	/** Loads the content from disk. The previous one can be recovered with undo. */
 	revert(): Promise<void> {
 		return this.reload(() => true);
 	}
 
-	/** Po zmianie na dysku pokazuje nową treść, o ile użytkownik niczego nie zmienił. */
+	/** After a change on disk shows the new content, as long as the user has not changed anything. */
 	async refresh(): Promise<void> {
 		await this.saving;
 		const stat = await this.files.stat(this.uri).catch(() => undefined);
@@ -182,7 +182,7 @@ export class TextDocument extends Disposable {
 		}
 	}
 
-	/** Zamienia fragmenty jednym krokiem cofania. Pomija te, których treść się zmieniła. Zwraca zamienione. */
+	/** Replaces parts in one undo step. Skips those whose content has changed. Returns the replaced ones. */
 	replace(replacements: readonly Replacement[]): Replacement[] {
 		const current = replacements.filter(
 			({ range, expected }) => withPlainLineEnds(this.model.getValueInRange(range)) === withPlainLineEnds(expected),
@@ -196,7 +196,7 @@ export class TextDocument extends Disposable {
 		return current;
 	}
 
-	/** `isAllowed` sprawdzamy po odczycie, bo w jego trakcie użytkownik mógł zacząć pisać. */
+	/** We check `isAllowed` after reading, because the user may have started typing in the meantime. */
 	private async reload(isAllowed: () => boolean): Promise<void> {
 		const { text, version } = await readTextFile(this.uri, this.files);
 		if (!isAllowed()) {
@@ -219,7 +219,7 @@ export const nameOf = ({ path }: URI): string => path.slice(path.lastIndexOf('/'
 
 export const firstLine = (text: string): string => /^.*/.exec(text)![0];
 
-/** Fragment do zamiany. `expected` chroni przed zamianą w miejscu, które od wyszukania się zmieniło. */
+/** A part to replace. `expected` prevents replacing in a place that has changed since it was found. */
 export interface Replacement {
 	readonly range: Range;
 	readonly expected: string;
@@ -233,7 +233,7 @@ export interface DiskVersion {
 	readonly mtime: number;
 }
 
-/** Bez wersji oznacza, że pliku nie ma. */
+/** Without a version it means that the file does not exist. */
 export async function readTextFile(
 	uri: URI,
 	files: IFileService,
@@ -243,7 +243,7 @@ export async function readTextFile(
 		const { value, etag, mtime } = await files.readFile(uri, { limits: { size: maxBytes } });
 		return { text: decode(value.buffer), version: { etag, mtime } };
 	} catch (error) {
-		// Nieistniejący plik powstanie przy pierwszym zapisie, tak jak w VS Code.
+		// A file that does not exist is created on the first save, as in VS Code.
 		if (error instanceof FileOperationError && error.fileOperationResult === FileOperationResult.FILE_NOT_FOUND) {
 			return { text: '', version: undefined };
 		}
@@ -251,7 +251,7 @@ export async function readTextFile(
 	}
 }
 
-/** Pliku w innym kodowaniu nie otwieramy, bo zapis zmieniłby jego treść. */
+/** We do not open a file in another encoding, because saving would change its content. */
 export function decode(bytes: Uint8Array): string {
 	if (bytes.includes(0)) {
 		throw new Error('The file is binary and cannot be displayed in the text editor');

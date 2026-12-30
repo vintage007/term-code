@@ -1,12 +1,12 @@
-// Zmiana rozmiaru, przytrzymany klawisz i trudne znaki, lokalnie.
+// Resizing, a held key and difficult characters, locally.
 import { cells, FILES, KEY, launch, VARIANTS } from './bench.mjs';
 
-// Mniej niż 1024 bajty, żeby system nie podzielił serii; podział sprawdza osobny test.
+// Less than 1024 bytes, so that the system does not split the burst; a separate test covers splitting.
 const BURST = 300;
 
 const start = async (v, size) => {
 	const s = launch(process.execPath, [`out/${v}.mjs`, ...FILES], { ...size, env: { COLORTERM: 'truecolor' } });
-	await s.until(s.status('Ln 1, Col 1'), 'pierwsza klatka');
+	await s.until(s.status('Ln 1, Col 1'), 'first frame');
 	await s.quiet(60);
 	return s;
 };
@@ -26,12 +26,12 @@ async function run(v) {
 
 	const before = fresh.bytes, t = performance.now();
 	fresh.child.write(KEY.down.repeat(BURST));
-	const burst = Math.round(await fresh.until(fresh.status(`Ln ${BURST + 1}, `), 'seria klawiszy') - t);
+	const burst = Math.round(await fresh.until(fresh.status(`Ln ${BURST + 1}, `), 'burst of keys') - t);
 	await fresh.quiet(60);
 	const burstBytes = fresh.bytes - before;
 
 	s.child.write(KEY.nextTab);
-	await s.until(() => s.row(1).includes('znaki.ts'), 'druga karta');
+	await s.until(() => s.row(1).includes('znaki.ts'), 'second tab');
 	await s.quiet(60);
 	const lines = s.screen().slice(0, 23);
 	s.child.kill(); fresh.child.kill();
@@ -40,9 +40,9 @@ async function run(v) {
 
 const results = await Promise.allSettled(VARIANTS.map(run));
 for (const [i, r] of results.entries()) {
-	if (r.status === 'rejected') { console.log(VARIANTS[i], 'BŁĄD', String(r.reason).slice(0, 900)); continue; }
+	if (r.status === 'rejected') { console.log(VARIANTS[i], 'ERROR', String(r.reason).slice(0, 900)); continue; }
 	const x = r.value;
-	console.log(`${x.v.padEnd(4)} po zmianie rozmiaru jak świeży start: ${x.resized} | rozcięty klawisz poprawnie: ${x.splitKey} | ${BURST} klawiszy naraz: ${x.burst} ms, ${x.burstBytes} B | wiersze z przesuniętą ramką: ${x.border}`);
+	console.log(`${x.v.padEnd(4)} after resizing same as a fresh start: ${x.resized} | split key handled correctly: ${x.splitKey} | ${BURST} keys at once: ${x.burst} ms, ${x.burstBytes} B | lines with a shifted border: ${x.border}`);
 }
 for (const r of results) { console.log(`-- ${r.value?.v}\n` + r.value?.lines.slice(2, 10).join('\n')); }
 process.exit(0);

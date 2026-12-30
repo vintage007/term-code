@@ -1,6 +1,6 @@
 /**
- * Zastępuje `vs/server/node/serverServices.ts`. Oryginał zawsze włącza telemetrię, agentów AI, MCP i zarządzanie
- * rozszerzeniami. Tu są tylko usługi, których używa term-code; kolejne kanały dochodzą razem z funkcjami.
+ * Replaces `vs/server/node/serverServices.ts`. The original always enables telemetry, AI agents, MCP and extension management. Here are
+ * only the services that term-code uses; further channels come together with features.
  */
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -66,7 +66,7 @@ export class SocketServer<TContext = string> extends IPCServer<TContext> {
 
 let files: RecoverableFileSystemProvider | undefined;
 
-/** Kończy się, gdy żaden zapis nie jest w toku. */
+/** Finishes when no save is in progress. */
 export async function whenWritesSettled(): Promise<void> {
 	await files?.whenIdle();
 }
@@ -104,7 +104,7 @@ export async function setupServerServices(
 	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
 	socketServer.registerChannel(SEARCH_CHANNEL, new SearchChannel());
 	socketServer.registerChannel(TERMINAL_CHANNEL, new TerminalChannel(log, productService));
-	// Obok gniazda serwera, bo ten katalog jest prywatny, a jego ścieżka mieści się w limicie długości.
+	// Next to the server's socket, because this folder is private and its path fits in the length limit.
 	const askpass = disposables.add(new Askpass(path.join(path.dirname(args['socket-path']!), 'a'), import.meta.dirname));
 	await askpass.listen();
 	socketServer.registerChannel(GIT_CHANNEL, new GitChannel(new TrustStore(trustedFoldersFile(dataDirectory)), askpass, log));
@@ -114,13 +114,13 @@ export async function setupServerServices(
 class EnvironmentChannel implements IServerChannel<RemoteAgentConnectionContext> {
 	async call<T>(_context: RemoteAgentConnectionContext, command: string): Promise<T> {
 		if (command !== 'userHome') {
-			throw new Error(`Nieznane polecenie ${command}`);
+			throw new Error(`Unknown command ${command}`);
 		}
 		return os.homedir() satisfies string as T;
 	}
 
 	listen<T>(): Event<T> {
-		throw new Error('Kanał nie ma zdarzeń');
+		throw new Error('The channel has no events');
 	}
 }
 
@@ -134,17 +134,17 @@ class RecoveryChannel implements IServerChannel<RemoteAgentConnectionContext> {
 			case 'preserve': {
 				const { file, content } = argument as { file?: unknown; content?: unknown };
 				if (typeof file !== 'string' || typeof content !== 'string' || !path.isAbsolute(file)) {
-					throw new Error('Niepoprawne dane do zachowania');
+					throw new Error('Invalid data to keep');
 				}
 				await this.recovery.add(file, Buffer.from(content));
 				return undefined as T;
 			}
 			default:
-				throw new Error(`Nieznane polecenie ${command}`);
+				throw new Error(`Unknown command ${command}`);
 		}
 	}
 
 	listen<T>(): Event<T> {
-		throw new Error('Kanał nie ma zdarzeń');
+		throw new Error('The channel has no events');
 	}
 }

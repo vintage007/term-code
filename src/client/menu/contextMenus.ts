@@ -3,13 +3,12 @@ import { ContextKeyExpr } from '../../upstream/editor.js';
 import { SearchContext } from '../../upstream/textSearch.js';
 import { MenuContext, registerMenu } from './fileMenu.js';
 
-/** Lista obok przycisku „Commit”. VS Code buduje ją bez rejestru menu, więc nie ma dla niej nazwy. */
+/** The list next to the "Commit" button. VS Code builds it without the menu registry, so it has no name for it. */
 export const COMMIT_MENU = new MenuId('SCMActionButton');
 
 /**
- * Menu pod prawym przyciskiem myszy: nazwy, grupy i kolejność są z VS Code (`fileActions.contribution.ts`,
- * `editor.contribution.ts`, `searchActions*.ts`, `clipboard.ts`, `terminalMenus.ts`). Każda pozycja
- * ma też skrót albo jest w palecie poleceń.
+ * The right-click menus: names, groups and order are from VS Code (`fileActions.contribution.ts`, `editor.contribution.ts`,
+ * `searchActions*.ts`, `clipboard.ts`, `terminalMenus.ts`). Every item also has a shortcut or is in the command palette.
  */
 export function registerContextMenus(): void {
 	registerMenu(MenuId.ExplorerContext, {
@@ -27,7 +26,7 @@ export function registerContextMenus(): void {
 		],
 		'6_copypath': [
 			['copyFilePath', 'Copy Path'],
-			// Główny katalog nie ma ścieżki względem siebie. VS Code kopiuje wtedy pusty tekst.
+			// The root folder has no path relative to itself. VS Code then copies empty text.
 			['copyRelativeFilePath', 'Copy Relative Path', MenuContext.hasSelectedItem],
 		],
 		'7_modification': [
@@ -41,7 +40,7 @@ export function registerContextMenus(): void {
 	registerTerminalMenus();
 }
 
-/** Nazwy i kolejność są z rozszerzenia Git w VS Code. Tam wybieranie do commita jest tylko pod ikoną, a tu też w menu. */
+/** Names and order are from the Git extension in VS Code. There staging is only under an icon, and here also in the menu. */
 function registerSourceControlMenus(): void {
 	const { inMergeGroup, inStagedGroup, inChangesGroup } = MenuContext;
 	const actions = [
@@ -61,7 +60,7 @@ function registerSourceControlMenus(): void {
 	registerHistoryMenus();
 }
 
-/** Zestaw i kolejność wybrał autor. Z VS Code są dwie pierwsze pozycje. Z klawiatury menu otwiera `→` na przycisku. */
+/** The author chose the set and the order. The first two items are from VS Code. From the keyboard, `→` on the button opens the menu. */
 function registerCommitMenu(): void {
 	const { canCommit, canAmend, canPush, isMerging } = MenuContext;
 	registerMenu(COMMIT_MENU, {
@@ -77,7 +76,7 @@ function registerCommitMenu(): void {
 	});
 }
 
-/** Nazwy i kolejność są z VS Code. Odwracania, cofania i resetu commita VS Code w tym menu nie ma. */
+/** Names and order are from VS Code. VS Code does not have reverting, undoing and resetting a commit in this menu. */
 function registerHistoryMenus(): void {
 	const { isCurrentCommit, hasRemoteBranch } = MenuContext;
 	registerMenu(MenuId.SCMHistoryItemContext, {
@@ -124,9 +123,9 @@ function registerEditorMenus(): void {
 		'9_cutcopypaste': clipboard,
 		z_commands: [['workbench.action.showCommands', 'Command Palette...']],
 	});
-	// Pola tekstowe. „Undo”, „Redo” i „Select All” rejestruje w tym menu sam VS Code (`editorExtensions.ts`).
+	// Text fields. VS Code itself registers "Undo", "Redo" and "Select All" in this menu (`editorExtensions.ts`).
 	registerMenu(MenuId.SimpleEditorContext, { '9_cutcopypaste': clipboard });
-	// Karta.
+	// A tab.
 	registerMenu(MenuId.EditorTitleContext, {
 		'1_close': [
 			['workbench.action.closeActiveEditor', 'Close'],
@@ -145,7 +144,7 @@ function registerEditorMenus(): void {
 		],
 		'2_files': [['revealInExplorer', 'Reveal in Explorer View', MenuContext.isEditorInFolder, MenuContext.hasEditorFile]],
 	});
-	// Pasek za ostatnią kartą i okno bez kart.
+	// The bar after the last tab, and a window without tabs.
 	for (const menu of [MenuId.EditorTabsBarContext, MenuId.EmptyEditorGroupContext]) {
 		registerMenu(menu, {
 			'1_file': [

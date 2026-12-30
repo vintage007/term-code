@@ -8,14 +8,14 @@ const BACKGROUND = 'sideBar.background';
 const EXPANDED = '⌄',
 	COLLAPSED = '›';
 const MATCH_INDENT = 4;
-/** Taka część wiersza pokazuje tekst przed trafieniem; bez tego w wąskim pasku trafienia nie byłoby widać. */
+/** This part of the line shows the text before the match; without it the match would not be visible in a narrow bar. */
 const CONTEXT_SHARE = 1 / 3;
 
 export interface ResultRowState {
 	readonly isFocused: boolean;
-	/** Lista ma fokus, więc wybrany wiersz jest wyraźny. */
+	/** The list has the focus, so the selected line stands out. */
 	readonly hasListFocus: boolean;
-	/** Ścieżka katalogu pliku, względem otwartego katalogu. */
+	/** The path of the file's folder, relative to the open folder. */
 	readonly directory: string;
 	readonly showsReplacement: boolean;
 }
@@ -58,5 +58,5 @@ function matchRow(theme: Theme, width: number, match: Match, { showsReplacement 
 	];
 }
 
-/** W jednowierszowym podglądzie tabulator jest odstępem, a nie znakiem sterującym. */
+/** In a single-line preview a tab is spacing, not a control character. */
 const inline = (text: string): string => sanitize(text.replace(/\t/g, ' '));

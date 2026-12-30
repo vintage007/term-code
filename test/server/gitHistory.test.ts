@@ -5,7 +5,7 @@ import type { GitCommit, GitHistoryScope } from '../../src/shared/protocol.js';
 import { createScript } from '../gitRepository.js';
 import { branch, GitServer, remoteBranch, tag, type Workspace } from './gitHarness.js';
 
-describe('historia commitów', () => {
+describe('commit history', () => {
 	let server: GitServer, work: Workspace;
 	before(async () => {
 		server = await GitServer.start();
@@ -19,7 +19,7 @@ describe('historia commitów', () => {
 	const history = async (scope: GitHistoryScope = 'auto', limit = 50): Promise<readonly GitCommit[]> =>
 		(await work.run('history', { scope, limit })).commits;
 	const subjects = async (scope?: GitHistoryScope): Promise<string[]> => (await history(scope)).map(({ message }) => message);
-	/** Gałąź `inna` z własnym commitem, scalona do `main` osobnym commitem. */
+	/** The branch `inna` with its own commit, merged into `main` with a separate commit. */
 	const mergeOther = (): string => {
 		work.repository.git('checkout', '-q', '-b', 'inna');
 		work.commit('inny.txt', 'z innej\n', 'na innej');
@@ -28,7 +28,7 @@ describe('historia commitów', () => {
 		work.repository.git('merge', '-q', '--no-ff', '-m', 'scalenie', 'inna');
 		return id();
 	};
-	/** Gałąź `inna` i `main` zmieniają ten sam wiersz. */
+	/** The branches `inna` and `main` change the same line. */
 	const conflict = (): string => {
 		work.repository.git('checkout', '-q', '-b', 'inna');
 		work.commit('a.txt', 'z innej\n', 'na innej');
@@ -37,8 +37,8 @@ describe('historia commitów', () => {
 		return id('inna');
 	};
 
-	describe('lista', () => {
-		it('podaje autora, datę, opis, rodziców i nazwy przy commicie', async () => {
+	describe('list', () => {
+		it('gives the author, date, message, parents and names next to a commit', async () => {
 			work.repository.git('tag', 'v1');
 			work.repository.write('b.txt', 'nowy\n');
 			work.repository.git('commit', '-qam', 'Temat\n\nTreść\nw dwóch wierszach', '--date', '2026-01-02T03:04:05Z');
@@ -54,7 +54,7 @@ describe('historia commitów', () => {
 			assert.deepEqual([first?.parents, first?.refs], [[], [tag('v1')]]);
 		});
 
-		it('domyślnie obejmuje bieżącą gałąź i jej odpowiednik na serwerze', async () => {
+		it('by default covers the current branch and its counterpart on the server', async () => {
 			const remote = work.addRemote();
 			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
 			work.repository.git('fetch', '-q');
@@ -70,7 +70,7 @@ describe('historia commitów', () => {
 			await assert.rejects(subjects(branch('nie-ma')), /Git: /);
 		});
 
-		it('działa bez gałęzi, bez commitów i z tagiem, który nie wskazuje commita', async () => {
+		it('works without a branch, without commits and with a tag that does not point to a commit', async () => {
 			work.repository.git('tag', 'plik', 'HEAD:a.txt');
 			work.repository.git('checkout', '-q', '--detach');
 			work.commit('n.txt', 'n\n', 'bez gałęzi');
@@ -80,7 +80,7 @@ describe('historia commitów', () => {
 			assert.deepEqual(await subjects(), []);
 		});
 
-		it('mówi, że starszych commitów jest więcej', async () => {
+		it('says that there are more older commits', async () => {
 			work.commit('b.txt', '2\n');
 			work.commit('b.txt', '3\n');
 			const ask = async (limit: number): Promise<[number, boolean]> => {
@@ -91,14 +91,14 @@ describe('historia commitów', () => {
 			assert.deepEqual(await ask(3), [3, false]);
 		});
 
-		it('stan repozytorium zmienia się razem z każdą gałęzią i tagiem', async () => {
+		it('the repository state changes together with every branch and tag', async () => {
 			const version = async (): Promise<string> => {
 				const status = await work.run('status', {});
 				assert.ok(status.kind === 'ready');
 				return status.refsVersion;
 			};
 			const versions = [await version()];
-			assert.equal(await version(), versions[0], 'bez zmian jest taki sam');
+			assert.equal(await version(), versions[0], 'without changes it is the same');
 			work.repository.git('tag', 'v1');
 			versions.push(await version());
 			work.repository.git('branch', 'nowa');
@@ -110,13 +110,13 @@ describe('historia commitów', () => {
 		});
 	});
 
-	describe('porównanie', () => {
+	describe('comparison', () => {
 		const compare = async (original: string | undefined, modified: string): Promise<string[]> =>
 			(await work.run('compare', { original, modified })).changes.map(
 				({ type, path, originalPath }) => `${type} ${originalPath ? `${originalPath} → ` : ''}${path}`,
 			);
 
-		it('podaje dodane, zmienione, usunięte i przeniesione pliki', async () => {
+		it('gives added, changed, deleted and moved files', async () => {
 			const before = id();
 			fs.mkdirSync(work.file('kat'));
 			work.repository.git('mv', 'a.txt', 'kat/żółw.txt');
@@ -128,11 +128,11 @@ describe('historia commitów', () => {
 			assert.deepEqual(await compare(id(), id()), []);
 		});
 
-		it('w pierwszym commicie wszystkie pliki są dodane', async () => {
+		it('in the first commit all files are added', async () => {
 			assert.deepEqual(await compare(undefined, id()), ['added a.txt', 'added b.txt']);
 		});
 
-		it('czyta plik w wersji z commita', async () => {
+		it('reads a file in the version from a commit', async () => {
 			const first = id();
 			work.commit('a.txt', 'nowe\n');
 			const content = async (commit: string, path = 'a.txt'): Promise<string | undefined> =>
@@ -143,7 +143,7 @@ describe('historia commitów', () => {
 		});
 	});
 
-	it('historia pliku sięga przed zmianę jego nazwy', async () => {
+	it('the history of a file reaches back before its rename', async () => {
 		work.commit('b.txt', 'drugi\ntrzeci\n', 'zmiana b');
 		work.commit('a.txt', 'nie dotyczy\n', 'zmiana a');
 		work.repository.git('mv', 'b.txt', 'c.txt');
@@ -158,11 +158,11 @@ describe('historia commitów', () => {
 		assert.deepEqual((await work.run('fileHistory', { path: 'nie-ma.txt', limit: 50 })).commits, []);
 	});
 
-	describe('revert i cherry-pick', () => {
+	describe('revert and cherry-pick', () => {
 		const revert = (commit: string, evenIfMerge = false): Promise<unknown> => work.run('revert', { commit, evenIfMerge });
 		const cherryPick = (commit: string, evenIfMerge = false): Promise<unknown> => work.run('cherryPick', { commit, evenIfMerge });
 
-		it('revert tworzy commit, który odwraca zmiany', async () => {
+		it('revert creates a commit that reverses the changes', async () => {
 			work.commit('a.txt', 'zmienione\n', 'do odwrócenia');
 			work.commit('b.txt', 'zostaje\n', 'następny');
 			assert.equal(await revert(id('HEAD~')), 'done');
@@ -170,7 +170,7 @@ describe('historia commitów', () => {
 			assert.deepEqual(work.subjects(), ['Revert "do odwrócenia"', 'następny', 'do odwrócenia', 'Początek']);
 		});
 
-		it('cherry-pick kopiuje commit z innej gałęzi razem z autorem', async () => {
+		it('cherry-pick copies a commit from another branch together with its author', async () => {
 			work.repository.git('checkout', '-q', '-b', 'inna');
 			work.repository.write('n.txt', 'n\n');
 			work.repository.git('add', '-A');
@@ -181,10 +181,10 @@ describe('historia commitów', () => {
 			assert.equal(work.current(), 'main');
 		});
 
-		it('commit scalający wymaga zgody i obejmuje wszystko, co wniósł', async () => {
+		it('a merge commit requires approval and covers everything it brought in', async () => {
 			const merge = mergeOther();
 			assert.equal(await revert(merge), 'merge');
-			assert.equal(fs.existsSync(work.file('inny.txt')), true, 'bez zgody nic się nie zmienia');
+			assert.equal(fs.existsSync(work.file('inny.txt')), true, 'without approval nothing changes');
 			assert.equal(await revert(merge, true), 'done');
 			assert.deepEqual([fs.existsSync(work.file('inny.txt')), fs.existsSync(work.file('main.txt'))], [false, true]);
 
@@ -194,7 +194,7 @@ describe('historia commitów', () => {
 			assert.deepEqual([fs.existsSync(work.file('inny.txt')), work.subjects()[0]], [true, 'scalenie']);
 		});
 
-		it('konflikt można rozwiązać i dokończyć z opisem z commita', async () => {
+		it('a conflict can be resolved and finished with the message from the commit', async () => {
 			await assert.rejects(cherryPick(conflict()), /There are merge conflicts/);
 			assert.equal((await work.head()).operation, 'cherryPick');
 			await assert.rejects(work.run('continueOperation', {}), /unmerged files|unresolved conflict/);
@@ -205,7 +205,7 @@ describe('historia commitów', () => {
 			assert.equal(work.repository.git('log', '-1', '--format=%B').trim(), 'na innej');
 		});
 
-		it('konflikt przy odwracaniu można przerwać', async () => {
+		it('a conflict while reverting can be aborted', async () => {
 			work.commit('a.txt', 'druga\n', 'druga');
 			work.commit('a.txt', 'trzecia\n', 'trzecia');
 			await assert.rejects(revert(id('HEAD~')), /There are merge conflicts/);
@@ -214,7 +214,7 @@ describe('historia commitów', () => {
 			assert.deepEqual([(await work.head()).operation, work.repository.read('a.txt')], [undefined, 'trzecia\n']);
 		});
 
-		it('gdy nie ma czego zmieniać, mówi to i niczego nie zostawia w toku', async () => {
+		it('when there is nothing to change, says so and leaves nothing in progress', async () => {
 			work.commit('b.txt', 'x\n', 'zmiana');
 			const change = id();
 			await assert.rejects(cherryPick(change), /already present in the current branch/);
@@ -222,12 +222,12 @@ describe('historia commitów', () => {
 			await revert(change);
 			await assert.rejects(revert(change), /no longer in the current branch/);
 			work.repository.write('a.txt', 'niezatwierdzone\n');
-			await assert.rejects(revert(change), /no longer in the current branch/, 'także z innymi zmianami w plikach');
+			await assert.rejects(revert(change), /no longer in the current branch/, 'also with other changes in the files');
 			assert.equal((await work.head()).operation, undefined);
 			assert.equal(work.repository.read('a.txt'), 'niezatwierdzone\n');
 		});
 
-		it('konflikt rozwiązany bez żadnej zmiany kończy działanie', async () => {
+		it('a conflict resolved without any change ends the operation', async () => {
 			await assert.rejects(cherryPick(conflict()), /There are merge conflicts/);
 			work.repository.write('a.txt', 'z main\n');
 			await work.run('stage', { paths: ['a.txt'] });
@@ -235,14 +235,14 @@ describe('historia commitów', () => {
 			assert.deepEqual([(await work.head()).operation, work.repository.read('a.txt')], [undefined, 'z main\n']);
 		});
 
-		it('nie nadpisuje niezatwierdzonych zmian', async () => {
+		it('does not overwrite uncommitted changes', async () => {
 			work.commit('a.txt', 'druga\n', 'druga');
 			work.repository.write('a.txt', 'moje\n');
 			await assert.rejects(revert(id()), /would be overwritten/);
 			assert.deepEqual([work.repository.read('a.txt'), (await work.head()).operation], ['moje\n', undefined]);
 		});
 
-		it('zaczepy dostają zwykłe wzorce nazw', async () => {
+		it('hooks get ordinary name patterns', async () => {
 			const hook = createScript('post-commit', 'git ls-files "*.txt" > "$0.wynik"');
 			try {
 				work.commit('n.txt', 'n\n');
@@ -255,10 +255,10 @@ describe('historia commitów', () => {
 		});
 	});
 
-	describe('reset i cofanie', () => {
+	describe('reset and undo', () => {
 		const reset = (commit: string, keepChanges: boolean): Promise<void> => work.run('reset', { commit, keepChanges });
 
-		it('reset zostawia zmiany z pominiętych commitów albo je usuwa', async () => {
+		it('reset leaves the changes from the skipped commits or removes them', async () => {
 			const first = id();
 			work.commit('a.txt', 'druga\n', 'druga');
 			work.commit('n.txt', 'n\n', 'trzecia');
@@ -270,7 +270,7 @@ describe('historia commitów', () => {
 			assert.deepEqual([id(), work.repository.status(), work.current()], [first, [], 'main']);
 		});
 
-		it('reset nie rusza niezatwierdzonych zmian', async () => {
+		it('reset does not touch uncommitted changes', async () => {
 			const first = id();
 			work.commit('a.txt', 'druga\n', 'druga');
 			work.repository.write('b.txt', 'moje\n');
@@ -284,19 +284,19 @@ describe('historia commitów', () => {
 			assert.deepEqual([id(), work.repository.read('a.txt')], [last, 'moje\n']);
 		});
 
-		it('cofa ostatni commit i oddaje jego opis', async () => {
+		it('undoes the last commit and returns its message', async () => {
 			work.commit('n.txt', 'n\n', 'Temat\n\nTreść');
 			assert.deepEqual(await work.run('undoCommit', { evenIfMerge: false }), { message: 'Temat\n\nTreść' });
 			assert.deepEqual([work.subjects(), work.repository.status()], [['Początek'], ['A  n.txt']]);
 		});
 
-		it('cofa pierwszy commit, a w pustym repozytorium mówi, że nie ma czego', async () => {
+		it('undoes the first commit, and in an empty repository says that there is nothing to undo', async () => {
 			assert.deepEqual(await work.run('undoCommit', { evenIfMerge: false }), { message: 'Początek' });
 			assert.deepEqual(work.repository.status(), ['A  a.txt', 'A  b.txt']);
 			await assert.rejects(work.run('undoCommit', { evenIfMerge: false }), /doesn't point to any commit/);
 		});
 
-		it('cofnięcie scalenia wymaga zgody', async () => {
+		it('undoing a merge requires approval', async () => {
 			const merge = mergeOther();
 			assert.equal(await work.run('undoCommit', { evenIfMerge: false }), 'merge');
 			assert.equal(id(), merge);
@@ -305,7 +305,7 @@ describe('historia commitów', () => {
 		});
 	});
 
-	it('tworzy tag z opisem i bez, a gałąź i przejście działają od wybranego commita', async () => {
+	it('creates a tag with and without a message, and a branch and checkout work from the chosen commit', async () => {
 		const first = id();
 		work.commit('n.txt', 'n\n');
 		await work.run('createTag', { name: 'v1', message: undefined, commit: first });
@@ -320,7 +320,7 @@ describe('historia commitów', () => {
 		assert.deepEqual([work.current(), id()], ['HEAD', id('main')]);
 	});
 
-	it('niezaufanego repozytorium nie dotyka', async () => {
+	it('does not touch an untrusted repository', async () => {
 		const trusted = `${server.root}/data/trusted-folders.json`,
 			saved = fs.readFileSync(trusted);
 		fs.rmSync(trusted);
@@ -342,25 +342,25 @@ describe('historia commitów', () => {
 		fs.writeFileSync(trusted, saved, { mode: 0o600 });
 	});
 
-	describe('odrzuca niepoprawne polecenia', () => {
+	describe('rejects invalid commands', () => {
 		const cases: [string, Parameters<Workspace['run']>[0], object][] = [
-			['opcja w miejscu commita', 'revert', { commit: '--abort' }],
-			['nazwa w miejscu commita', 'cherryPick', { commit: 'main' }],
-			['wyrażenie w miejscu commita', 'reset', { commit: 'HEAD~1' }],
-			['za krótki identyfikator', 'reset', { commit: 'abc' }],
-			['za długi identyfikator', 'reset', { commit: 'a'.repeat(65) }],
-			['opcja w porównaniu', 'compare', { original: '--output=x', modified: 'abcdef' }],
-			['pierwszy commit ze skróconym identyfikatorem', 'compare', { modified: 'abcdef' }],
-			['opcja w wersji pliku', 'content', { path: 'a.txt', version: { commit: '--help' } }],
-			['`null` w wersji pliku', 'content', { path: 'a.txt', version: null }],
-			['wyrażenie przy tworzeniu gałęzi', 'checkout', { ref: { type: 'commit', name: '@{-1}' }, localChanges: 'keep' }],
-			['ścieżka poza repozytorium', 'fileHistory', { path: '../x', limit: 1 }],
-			['nieznany zakres historii', 'history', { scope: 'some', limit: 1 }],
-			['opcja w zakresie historii', 'history', { scope: { type: 'branch', name: '--all' }, limit: 1 }],
-			['ujemna liczba commitów', 'history', { scope: 'auto', limit: -1 }],
-			['za duża liczba commitów', 'history', { scope: 'auto', limit: 1_000_000 }],
-			['opcja w nazwie tagu', 'createTag', { name: '-d' }],
-			['opis tagu z samych odstępów', 'createTag', { name: 'v1', message: ' ' }],
+			['option in place of a commit', 'revert', { commit: '--abort' }],
+			['name in place of a commit', 'cherryPick', { commit: 'main' }],
+			['expression in place of a commit', 'reset', { commit: 'HEAD~1' }],
+			['identifier too short', 'reset', { commit: 'abc' }],
+			['identifier too long', 'reset', { commit: 'a'.repeat(65) }],
+			['option in a comparison', 'compare', { original: '--output=x', modified: 'abcdef' }],
+			['first commit with an abbreviated identifier', 'compare', { modified: 'abcdef' }],
+			['option in a file version', 'content', { path: 'a.txt', version: { commit: '--help' } }],
+			['`null` in a file version', 'content', { path: 'a.txt', version: null }],
+			['expression when creating a branch', 'checkout', { ref: { type: 'commit', name: '@{-1}' }, localChanges: 'keep' }],
+			['path outside the repository', 'fileHistory', { path: '../x', limit: 1 }],
+			['unknown history scope', 'history', { scope: 'some', limit: 1 }],
+			['option in the history scope', 'history', { scope: { type: 'branch', name: '--all' }, limit: 1 }],
+			['negative number of commits', 'history', { scope: 'auto', limit: -1 }],
+			['number of commits too large', 'history', { scope: 'auto', limit: 1_000_000 }],
+			['option in a tag name', 'createTag', { name: '-d' }],
+			['tag message made of spaces alone', 'createTag', { name: 'v1', message: ' ' }],
 		];
 		for (const [name, command, args] of cases) {
 			it(name, () => assert.rejects(work.run(command, args as never)));

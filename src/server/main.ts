@@ -1,5 +1,5 @@
 /**
- * Serwer term-code: serwer VS Code na gnieździe Unix. Uruchamia go klient, a koniec wejścia oznacza, że klient zniknął.
+ * The term-code server: the VS Code server on a Unix socket. The client starts it, and the end of its input means that the client is gone.
  */
 import * as fs from 'node:fs';
 import * as http from 'node:http';
@@ -21,7 +21,7 @@ const socketPath = required('socket-path'),
 function required(name: keyof typeof values): string {
 	const value = values[name];
 	if (!value) {
-		console.error(`Brak argumentu --${name}`);
+		console.error(`Missing argument --${name}`);
 		process.exit(2);
 	}
 	return value;
@@ -31,7 +31,7 @@ for (const directory of [dataDirectory, userDirectory(dataDirectory)]) {
 	fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
 }
 
-// Pozostałe pola to przełączniki wiersza poleceń VS Code, których nie używamy.
+// The other fields are switches of the VS Code command line that we do not use.
 const args = {
 	_: [],
 	'socket-path': socketPath,
@@ -71,8 +71,8 @@ process.stdin
 	.on('end', () => void stop())
 	.on('error', () => void stop())
 	.resume();
-// Przy zamykaniu systemu SIGTERM dostają naraz klient i serwer. Klient musi zdążyć zachować niezapisane zmiany.
+// On system shutdown the client and the server get SIGTERM at once. The client must have time to keep unsaved changes.
 process.on('SIGTERM', () => setTimeout(() => void stop(), SERVER_SHUTDOWN_TIMEOUT_MS));
-// Zerwane SSH wysyła SIGHUP do całej grupy. Serwer kończy dopiero, gdy klient zdąży zachować niezapisane zmiany.
+// A dropped SSH connection sends SIGHUP to the whole group. The server ends only when the client has had time to keep unsaved changes.
 process.on('SIGHUP', () => undefined);
 process.on('SIGINT', () => undefined);

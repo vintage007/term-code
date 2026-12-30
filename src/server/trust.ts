@@ -1,19 +1,19 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
-/** Zmienia się, gdy zmieni się układ pliku. Pliku w innej wersji nie czytamy, więc pytanie o zaufanie wraca. */
+/** Changes when the layout of the file changes. We do not read a file in another version, so the trust question comes back. */
 const FORMAT_VERSION = 1;
 
 /**
- * Katalogi, którym użytkownik ufa. Odpowiada Workspace Trust z VS Code: zaufanie obejmuje też podkatalogi. Repozytorium
- * może w swojej konfiguracji kazać Gitowi uruchamiać programy, więc bez zaufania nie wywołujemy w nim Gita.
+ * Folders that the user trusts. Corresponds to Workspace Trust from VS Code: trust also covers subfolders. A repository can tell Git in its
+ * configuration to run programs, so without trust we do not run Git in it.
  */
 export class TrustStore {
 	private saving: Promise<void> = Promise.resolve();
 
 	constructor(private readonly file: string) {}
 
-	/** Porównuje prawdziwe ścieżki, żeby podmiana dowiązania nie przeniosła zaufania na inny katalog. */
+	/** Compares real paths, so that swapping a link does not carry the trust over to another folder. */
 	async isTrusted(folder: string): Promise<boolean> {
 		const target = await fs.realpath(folder);
 		return (await this.read()).some(trusted => isInside(target, trusted));
@@ -37,7 +37,7 @@ export class TrustStore {
 		await fs.rename(temporary, this.file);
 	}
 
-	/** Każdy błąd oznacza brak zaufania, więc program najwyżej zapyta jeszcze raz. */
+	/** Any error means no trust, so at worst the program asks once more. */
 	private async read(): Promise<string[]> {
 		let content: unknown;
 		try {

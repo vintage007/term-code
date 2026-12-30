@@ -9,7 +9,7 @@ interface Prompt {
 
 interface PromptInput<T> {
 	readonly input: T;
-	/** Odpowiedź, gdy użytkownik zatwierdził okno. */
+	/** The answer when the user confirmed the window. */
 	readonly read: () => string | undefined;
 }
 
@@ -19,7 +19,10 @@ export interface PromptDescription {
 	readonly placeholder: string;
 }
 
-/** Rozpoznaje pytanie po treści, bo Git i SSH przekazują tylko ją. Nieznane pytanie może dotyczyć hasła, więc go nie widać. */
+/**
+ * Recognizes a question by its text, because Git and SSH pass on nothing else. An unknown question may concern a password, so the answer is
+ * not visible.
+ */
 export function describePrompt(text: string): PromptDescription {
 	const title = text.trim().replace(/\s+/g, ' ').replace(/:$/, '');
 	if (/\(yes\/no/.test(text)) {
@@ -36,8 +39,8 @@ export function describePrompt(text: string): PromptDescription {
 }
 
 /**
- * Pyta użytkownika o to, czego potrzebują Git i SSH: login, hasło, hasło do klucza albo zgodę na połączenie z nowym
- * serwerem. Odpowiada `askpass.ts` z rozszerzenia Git w VS Code. Odpowiedzi nigdzie nie zapisuje.
+ * Asks the user for what Git and SSH need: a login, a password, a key passphrase or approval to connect to a new server. Corresponds to
+ * `askpass.ts` from the Git extension in VS Code. The answers are not saved anywhere.
  */
 export class CredentialPrompts extends Disposable {
 	private readonly waiting: Prompt[] = [];
@@ -63,7 +66,7 @@ export class CredentialPrompts extends Disposable {
 		);
 	}
 
-	/** Dwa polecenia mogą pytać naraz, a na ekranie mieści się jedno pytanie. */
+	/** Two commands may ask at once, and only one question fits on the screen. */
 	private showNext(): void {
 		const prompt = this.current ? undefined : this.waiting.shift();
 		if (!prompt) {
@@ -91,7 +94,7 @@ export class CredentialPrompts extends Disposable {
 		try {
 			await this.connection.git('answer', { id, answer });
 		} catch {
-			// Serwer odrzucił odpowiedź, np. za długą. Bez odmowy Git czekałby na następną.
+			// The server rejected the answer, e.g. because it was too long. Without a refusal Git would wait for another one.
 			await this.connection.git('answer', { id, answer: undefined }).catch(() => undefined);
 		}
 	}
@@ -115,7 +118,7 @@ export class CredentialPrompts extends Disposable {
 		return { answer, close: () => input.hide() };
 	}
 
-	/** Pytanie pojawia się w trakcie pracy, więc przypadkowy Enter musi oznaczać odmowę. W VS Code pierwsze jest „yes”. */
+	/** The question appears while the user works, so an accidental Enter must mean a refusal. In VS Code "yes" comes first. */
 	private createConfirmation(): PromptInput<IQuickPick<IQuickPickItem>> {
 		const input = this.quickInput.createQuickPick<IQuickPickItem>(),
 			yes = { label: 'yes' };
@@ -125,7 +128,7 @@ export class CredentialPrompts extends Disposable {
 	private createField(isPassword: boolean): PromptInput<IInputBox> {
 		const input = this.quickInput.createInputBox();
 		input.password = isPassword;
-		// Skopiowany token często kończy się nowym wierszem.
+		// A copied token often ends with a new line.
 		return { input, read: () => input.value.replace(/[\r\n]/g, '') };
 	}
 }

@@ -14,7 +14,7 @@ import {
 } from '../upstream/search.js';
 import { toFolderOptions } from './fileSearch.js';
 
-/** Szuka od pierwszego nasłuchu do wyrejestrowania ostatniego, tak jak `SearchService.textSearch` z VS Code. */
+/** Searches from the first listener until the last one is unregistered, like `SearchService.textSearch` from VS Code. */
 export function searchText(query: TextSearchQuery, timeout = TEXT_SEARCH_TIMEOUT_MS): Event<TextSearchEvent> {
 	const cancellation = new CancellationTokenSource();
 	const emitter = new Emitter<TextSearchEvent>({
@@ -39,7 +39,7 @@ async function run(
 		const { limitHit, messages } = await new TextSearchEngineAdapter(toEngineQuery(query)).search(
 			cancellation.token,
 			files => report({ type: 'files', files: files.map(toFile) }),
-			// Komunikaty silnika zawierają szukany tekst i ścieżki, a tych nie zapisujemy w dzienniku.
+			// The engine's messages contain the search text and paths, and we do not log those.
 			() => undefined,
 		);
 		report({ type: 'done', limitHit, timedOut, warnings: messages.map(({ text }) => text) });
@@ -66,7 +66,7 @@ function toEngineQuery(query: TextSearchQuery): ITextQuery {
 		excludePattern: { ...query.excludes },
 		ignoreGlobCase,
 		maxResults: MAX_TEXT_MATCHES,
-		// Większych plików program nie otworzy, a bardzo długi wiersz musiałby zmieścić się w pamięci serwera.
+		// The program will not open larger files, and a very long line would have to fit in the server's memory.
 		maxFileSize: MAX_FILE_BYTES,
 		previewOptions: { matchLines: 1, charsPerLine: query.charsPerLine },
 	};

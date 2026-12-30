@@ -83,7 +83,7 @@ import * as views from './views.js';
 
 const MIN_SIDE_WIDTH = 30,
 	SIDE_SHARE = 0.25,
-	/** W wąskim terminalu edytor zawsze ma więcej miejsca niż pasek boczny. */
+	/** In a narrow terminal the editor always has more space than the side bar. */
 	MAX_SIDE_SHARE = 0.38;
 const MIN_PANEL_ROWS = 5,
 	PANEL_SHARE = 0.35;
@@ -94,15 +94,15 @@ const TAB_ROWS = 1,
 const MIN_COLUMNS = 30,
 	MIN_ROWS = 8;
 const NOTIFICATION_MS = 10_000;
-/** Dłużej nawigacja nie wstrzymuje klawiszy, żeby zawieszony dysk nie zablokował programu. */
+/** Navigation does not hold up keys for longer, so that a hung disk does not block the program. */
 const NAVIGATION_WAIT_MS = 1_000;
-/** Tyle ostatnio otwartych plików pamięta szybkie otwieranie, jak w VS Code. */
+/** How many recently opened files quick open remembers, as in VS Code. */
 const MAX_RECENT_FILES = 200;
 const MAX_NOTIFICATION_WIDTH = 60,
 	MAX_DIALOG_WIDTH = 64;
 
 type Part = 'editor' | 'panel' | 'sideBar';
-/** Karta z plikiem albo z widokiem, który pliku nie ma. */
+/** A tab with a file or with a view that has no file. */
 type Tab = TextDocument | DiffEditor | KeybindingsEditor;
 type SideBarView = 'explorer' | 'search' | 'scm';
 const ACTIVITY_ICONS: Record<SideBarView, string> = { explorer: '≡', search: '⌕', scm: '⎇' };
@@ -111,17 +111,17 @@ interface OpenDialog extends views.DialogState {
 	readonly answer: (button: string | undefined) => void;
 }
 
-/** Coś, co zasłania okno: lista wyboru, menu albo pytanie. */
+/** Something that covers the window: a selection list, a menu or a question. */
 interface Overlay {
 	readonly origin: Point;
 	readonly width: number;
 	readonly height: number;
-	/** Kliknięto obok. Zwraca `true`, gdy kliknięcie dotyczy też tego, co jest pod spodem. */
+	/** A click outside. Returns `true` when the click also concerns what is underneath. */
 	readonly dismiss: (event: MouseEvent) => boolean;
 	readonly scroll?: (lines: number) => void;
 }
 
-/** Tyle wierszy przewija jeden krok kółka. */
+/** How many lines one step of the wheel scrolls. */
 const WHEEL_LINES = 3;
 
 const APPLICATION_NAME = 'term-code';
@@ -129,7 +129,7 @@ const APPLICATION_NAME = 'term-code';
 const AUTO_SAVE = 'files.autoSave',
 	CONFIRM_DROP = 'explorer.confirmDragAndDrop';
 
-/** Położenie plików z ustawieniami użytkownika. */
+/** The location of the user's settings files. */
 export interface UserFiles {
 	readonly settings: string;
 	readonly keybindings: string;
@@ -140,19 +140,19 @@ const isInside = ({ origin, width, height }: Overlay, { x, y }: Point): boolean 
 const isDocument = (tab: Tab): tab is TextDocument => tab instanceof TextDocument;
 const isTab = (value: unknown): value is Tab =>
 	value instanceof TextDocument || value instanceof DiffEditor || value instanceof KeybindingsEditor;
-/** Plik, który można na tej karcie zmieniać. W porównaniu jest po prawej stronie, o ile to wersja z dysku. */
+/** The file that can be changed on this tab. In a comparison it is on the right side, if that is the version from disk. */
 const documentOf = (tab: Tab | undefined): TextDocument | undefined =>
 	tab instanceof DiffEditor ? tab.document : tab && isDocument(tab) ? tab : undefined;
-/** Edytor na karcie. W porównaniu ten, do którego trafiają klawisze. */
+/** The editor on the tab. In a comparison, the one that receives the keys. */
 const editorOf = (tab: Tab | undefined): TerminalCodeEditor | undefined =>
 	tab instanceof DiffEditor ? tab.activeEditor : tab && isDocument(tab) ? tab.editor : undefined;
-/** Plik z karty, o ile jest już na dysku. */
+/** The file of the tab, if it is already on disk. */
 const fileOf = (tab: Tab | undefined): URI | undefined =>
 	tab instanceof DiffEditor ? tab.resource : tab && isDocument(tab) && !tab.isUntitled ? tab.uri : undefined;
 const parentOf = (uri: URI): URI => URI.joinPath(uri, '..');
 const isEditorAction = (id: string): boolean => Array.from(EditorExtensionsRegistry.getEditorActions()).some(action => action.id === id);
 
-/** Okno programu: układ, fokus, otwarte pliki i polecenia. */
+/** The program window: layout, focus, open files and commands. */
 export class Workbench extends Disposable {
 	readonly search: SearchView;
 	readonly git: GitRepository;
@@ -174,42 +174,42 @@ export class Workbench extends Disposable {
 	private readonly keybindingsEditing: KeybindingsEditingService;
 	private readonly quickInput: QuickInput;
 	private readonly fileDialogs: FileDialogs;
-	/** Ta część usługi poleceń, której używają paleta i menu. */
+	/** The part of the command service used by the palette and menus. */
 	private readonly commands = {
 		executeCommand: (id: string, ...args: unknown[]) => this.executeCommand(id, ...args),
 	} as unknown as ICommandService;
 	private readonly openedFolder = this._register(new MutableDisposable<Explorer>());
 	private languages!: Languages;
 	private readonly tabs: Tab[] = [];
-	/** Otwarte pliki: z własnych kart i z porównań. Ten sam plik może być w kilku miejscach naraz. */
+	/** Open files: from their own tabs and from comparisons. The same file may be in several places at once. */
 	private readonly documents: TextDocument[] = [];
 	private readonly didOpenDocument = this._register(new Emitter<TextDocument>());
 	private readonly opening = new Map<string, Promise<TextDocument | undefined>>();
 	private readonly fileWatchers = new Map<TextDocument, IDisposable>();
-	/** Od ostatnio używanego; po zamknięciu karty wraca się do poprzedniej, jak w VS Code. */
+	/** Most recently used first; closing a tab goes back to the previous one, as in VS Code. */
 	private history: Tab[] = [];
-	/** Od ostatnio używanego, razem z zamkniętymi. */
+	/** Most recently used first, including closed ones. */
 	private recentFiles: URI[] = [];
 	private focusedPart: Part = 'editor';
 	private isSideBarVisible = false;
 	private isPanelVisible = false;
 	private isPanelMaximized = false;
 	private sideBarView: SideBarView = 'explorer';
-	/** W eksploratorze fokus ma historia pliku, a nie drzewo. */
+	/** In the Explorer, the file history has the focus, not the tree. */
 	private isInTimeline = false;
 	private readonly activityHover = new ActivityHover<SideBarView>(view => this.peekSideBar(view));
-	/** Pasek otworzyło samo wskazanie ikony, więc jej kliknięcie ma do niego przejść, a nie go schować. */
+	/** Only pointing at an icon opened the bar, so clicking the icon should go to the bar, not hide it. */
 	private isSideBarPeeked = false;
 	private dialog: OpenDialog | undefined;
-	/** Pytania, które czekają na odpowiedź na bieżące. Zadają je działania w tle, np. pobieranie commitów. */
+	/** Questions that wait for the answer to the current one. Background operations ask them, e.g. pulling commits. */
 	private readonly waitingDialogs: OpenDialog[] = [];
-	/** To, co jest na wierzchu w narysowanej klatce. */
+	/** What is on top in the drawn frame. */
 	private overlay: Overlay | undefined;
 	private readonly mouse = new MouseDispatcher(
 		point => this.targetAt(point),
 		() => this.requestRender(),
 	);
-	/** Tu ostatnio naciśnięto przycisk myszy. */
+	/** The mouse button was last pressed here. */
 	private mousePosition: Point = { x: 0, y: 0 };
 	private notifications: { readonly severity: views.Severity; readonly message: string }[] = [];
 	private notificationTimer: NodeJS.Timeout | undefined;
@@ -218,7 +218,7 @@ export class Workbench extends Disposable {
 	private scheduledRender: NodeJS.Immediate | undefined;
 	private readonly inputQueue: InputEvent[] = [];
 	private navigation: Promise<unknown> | undefined;
-	/** Zaznaczanie otwartego pliku w eksploratorze. */
+	/** Selecting the open file in the Explorer. */
 	private revealing: Promise<unknown> | undefined;
 	private isWaiting = false;
 
@@ -310,7 +310,7 @@ export class Workbench extends Disposable {
 		terminal.onInput = events => {
 			const isHover = (event: InputEvent): boolean => event.type === 'hover';
 			events.filter(isHover).forEach(event => this.handleHover(event as HoverEvent));
-			// Sam ruch myszy zwykle niczego nie zmienia, więc nie rysuje ekranu od nowa.
+			// Mouse movement alone usually changes nothing, so it does not redraw the screen.
 			if (!events.every(isHover)) {
 				this.inputQueue.push(...events.filter(event => !isHover(event)));
 				void this.drainInput();
@@ -345,12 +345,12 @@ export class Workbench extends Disposable {
 			await Languages.register(languages, languageConfigurations, theme, message => workbench.notify('error', message)),
 		);
 		await Promise.all([workbench.userKeybindings.load(), workbench.settings.load()]);
-		// Pierwsza klatka ma już mieć właściwe kolory.
+		// The first frame should already have the right colors.
 		await theme.use(workbench.settings.read(COLOR_THEME));
 		return workbench;
 	}
 
-	/** Zmiana w pliku ustawień działa od razu. Wcięcia, opcje edytora i zapis automatyczny śledzą ją same. */
+	/** A change in the settings file takes effect right away. Indentation, editor options and auto save track it themselves. */
 	private applySettings(): void {
 		const { settings, theme } = this;
 		this._register(theme.onDidChange(() => this.requestRender()));
@@ -378,48 +378,48 @@ export class Workbench extends Disposable {
 		return parseExcludeExpression({ ...this.settings.read('files.exclude') }, { ignoreCase });
 	}
 
-	/** Drzewo otwartego katalogu. */
+	/** The tree of the open folder. */
 	get explorer(): Explorer | undefined {
 		return this.openedFolder.value;
 	}
 	private get activeTab(): Tab | undefined {
 		return this.history[0];
 	}
-	/** Plik na aktywnej karcie, także w porównaniu. */
+	/** The file on the active tab, also in a comparison. */
 	get active(): TextDocument | undefined {
 		return documentOf(this.activeTab);
 	}
 	private get activeEditor(): TerminalCodeEditor | undefined {
 		return editorOf(this.activeTab);
 	}
-	/** Porównanie na aktywnej karcie. */
+	/** The comparison on the active tab. */
 	get diffEditor(): DiffEditor | undefined {
 		return this.activeTab instanceof DiffEditor ? this.activeTab : undefined;
 	}
-	/** Edytor skrótów na aktywnej karcie. */
+	/** The shortcuts editor on the active tab. */
 	get keybindingsEditor(): KeybindingsEditor | undefined {
 		return this.activeTab instanceof KeybindingsEditor ? this.activeTab : undefined;
 	}
-	/** Karta, której dotyczy polecenie: ta, na której otwarto menu, a bez niego aktywna. */
+	/** The tab that a command concerns: the one on which the menu was opened, and without a menu the active one. */
 	tabFor(context: unknown): Tab | undefined {
-		// Karta mogła zniknąć, gdy menu było otwarte. Polecenie nie może wtedy trafić w inną.
+		// The tab may have disappeared while the menu was open. The command must not then hit another one.
 		return isTab(context) ? this.tabs.find(tab => tab === context) : this.activeTab;
 	}
 	documentFor(context: unknown): TextDocument | undefined {
 		return documentOf(this.tabFor(context));
 	}
-	/** Plik albo katalog, którego dotyczy polecenie: z menu karty, zaznaczony w eksploratorze albo z aktywnej karty. */
+	/** The file or folder that a command concerns: from the tab menu, selected in the Explorer or from the active tab. */
 	resourceFor(context: unknown): URI | undefined {
 		return this.hasExplorerFocus && !isTab(context) ? this.explorer?.focused?.uri : fileOf(this.tabFor(context));
 	}
 	get activeFile(): URI | undefined {
 		return fileOf(this.activeTab);
 	}
-	/** Edytor z ostatnio używanej karty, która go ma. */
+	/** The editor from the most recently used tab that has one. */
 	private get lastEditor(): TerminalCodeEditor | undefined {
 		return editorOf(this.history.find(tab => editorOf(tab)));
 	}
-	/** Lista z fokusem: skróty klawiszowe albo to, co jest na pasku bocznym. */
+	/** The list with the focus: keyboard shortcuts or what is on the side bar. */
 	get list(): ListView | undefined {
 		if (this.hasEditorFocus) {
 			return this.keybindingsEditor;
@@ -429,11 +429,11 @@ export class Workbench extends Disposable {
 	private get sideBarList(): ListView | undefined {
 		return { explorer: this.isTimelineActive ? this.timeline : this.explorer, search: this.search, scm: this.scm }[this.sideBarView];
 	}
-	/** Coś zasłania okno i przejmuje klawisze. */
+	/** Something covers the window and takes over the keys. */
 	private get isCovered(): boolean {
 		return this.dialog !== undefined || this.quickInput.isVisible || this.menuBar.isOpen;
 	}
-	/** Klawisze trafiają do edytora albo do jego okna szukania. */
+	/** Keys go to the editor or its find window. */
 	private get hasEditorFocus(): boolean {
 		return this.focusedPart === 'editor' && !this.isCovered;
 	}
@@ -446,7 +446,7 @@ export class Workbench extends Disposable {
 	private get hasSearchFocus(): boolean {
 		return this.hasSideBarFocus && this.sideBarView === 'search';
 	}
-	/** Fokus jest na liście zmian albo w polu opisu commita. */
+	/** The focus is on the list of changes or in the commit message field. */
 	get hasSourceControlFocus(): boolean {
 		return this.hasSideBarFocus && this.sideBarView === 'scm';
 	}
@@ -456,11 +456,11 @@ export class Workbench extends Disposable {
 	private get isTimelineActive(): boolean {
 		return this.isInTimeline && this.timeline.isAvailable;
 	}
-	/** Fokus jest w historii pliku pod drzewem. */
+	/** The focus is in the file history below the tree. */
 	private get hasTimelineFocus(): boolean {
 		return this.hasSideBarFocus && this.sideBarView === 'explorer' && this.isTimelineActive;
 	}
-	/** Edytor albo pole tekstowe, do którego trafia pisanie. */
+	/** The editor or text field that receives typing. */
 	private get focusedInput(): TerminalCodeEditor | undefined {
 		if (this.dialog || this.menuBar.isOpen) {
 			return undefined;
@@ -477,7 +477,7 @@ export class Workbench extends Disposable {
 		return this.terminal.rows - TITLE_BAR_ROWS - STATUS_ROWS;
 	}
 
-	/** Otwiera katalog albo plik podany przy uruchomieniu. */
+	/** Opens the folder or file given at startup. */
 	open(path: string): Promise<void> {
 		return this.navigate(this.openInitial(path));
 	}
@@ -499,7 +499,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Zachowuje niezapisane zmiany, gdy program kończy się bez zgody użytkownika, np. po zerwaniu SSH. */
+	/** Keeps unsaved changes when the program ends without the user's consent, e.g. after the SSH connection dropped. */
 	async preserveUnsaved(): Promise<void> {
 		const saves = this.documents
 			.filter(document => document.isDirty)
@@ -514,7 +514,7 @@ export class Workbench extends Disposable {
 		this.notify('error', 'The term-code server has stopped. Copy your unsaved changes and restart term-code.');
 	}
 
-	//#region Polecenia
+	//#region Commands
 	async save(document: TextDocument | undefined): Promise<boolean> {
 		if (!document) {
 			return true;
@@ -533,7 +533,7 @@ export class Workbench extends Disposable {
 		return true;
 	}
 
-	/** Nie pyta o nic, bo okno z pytaniem przerwałoby pisanie. */
+	/** Asks nothing, because a window with a question would interrupt typing. */
 	private async saveAutomatically(document: TextDocument): Promise<void> {
 		try {
 			await document.save({ isAutomatic: true });
@@ -554,7 +554,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Zapisuje pod wybraną nazwą. Karta pokazuje potem nowy plik, a poprzedni zostaje bez zmian. */
+	/** Saves under the chosen name. The tab then shows the new file, and the previous one stays unchanged. */
 	async saveAs(document: TextDocument | undefined): Promise<boolean> {
 		const saved = document && (await this.writeAs(document));
 		if (!saved) {
@@ -570,7 +570,7 @@ export class Workbench extends Disposable {
 		return true;
 	}
 
-	/** Pyta o miejsce i zapisuje w nim treść. Nie ma wyniku, gdy użytkownik zrezygnował albo zapis się nie udał. */
+	/** Asks for a place and saves the content there. There is no result when the user canceled or saving failed. */
 	private async writeAs(document: TextDocument): Promise<{ readonly target: URI; readonly written: WrittenCopy | undefined } | undefined> {
 		const suggested = async (): Promise<URI> =>
 			document.isUntitled ? URI.joinPath(this.newFileFolder ?? (await this.userHome()), document.name) : document.uri;
@@ -585,7 +585,7 @@ export class Workbench extends Disposable {
 				return undefined;
 			}
 			const written = await document.writeTo(target);
-			// Plik otwarty na innej karcie ma pokazać nową treść.
+			// A file open on another tab should show the new content.
 			await opened?.revert();
 			return written;
 		};
@@ -620,9 +620,9 @@ export class Workbench extends Disposable {
 			return true;
 		}
 		const document = documentOf(tab);
-		// Plik otwarty też na innej karcie zostaje w programie razem ze zmianami, więc nie ma o co pytać.
+		// A file that is also open on another tab stays in the program together with its changes, so there is nothing to ask about.
 		if (document?.isDirty && this.tabsOf(document).length === 1) {
-			// Samo pytanie zabrałoby plikowi fokus, więc i tak by się zapisał.
+			// The question itself would take the focus from the file, so it would be saved anyway.
 			const isSavedOnLeaving = !document.isUntitled && !document.hasSaveFailed && this.autoSave.modeFor(document) === 'onFocusChange';
 			const answer = isSavedOnLeaving
 				? 'Save'
@@ -655,12 +655,12 @@ export class Workbench extends Disposable {
 	async closeAllEditors(): Promise<void> {
 		await this.closeEditors([...this.tabs]);
 	}
-	/** Najpierw pyta o niezapisane pliki. Rezygnacja przy którymkolwiek zostawia pozostałe karty. */
+	/** First asks about unsaved files. Canceling at any of them leaves the remaining tabs. */
 	private async closeEditors(tabs: readonly Tab[]): Promise<void> {
 		if (!(await this.closeUnsavedEditors(tabs))) {
 			return;
 		}
-		// Aktywna na końcu. Inaczej po każdym zamknięciu aktywna stawałaby się następna i zmieniała kolejność ostatnich plików.
+		// The active one last. Otherwise after every close the next one would become active and change the order of recent files.
 		for (const tab of tabs.toSorted((a, b) => Number(a === this.activeTab) - Number(b === this.activeTab))) {
 			if (this.tabs.includes(tab)) {
 				this.removeTab(tab);
@@ -672,7 +672,7 @@ export class Workbench extends Disposable {
 		return document.isUntitled ? (await this.writeAs(document)) !== undefined : this.save(document);
 	}
 
-	/** Zamyka kartę bez pytania o niezapisane zmiany. */
+	/** Closes a tab without asking about unsaved changes. */
 	private removeTab(tab: Tab): void {
 		const editor = editorOf(tab),
 			document = documentOf(tab);
@@ -693,7 +693,7 @@ export class Workbench extends Disposable {
 		this.setFocus(!this.tabs.length && this.isSideBarVisible ? 'sideBar' : this.focusedPart);
 	}
 
-	/** Karty, na których widać ten plik: jego własna i porównania. */
+	/** The tabs on which this file is visible: its own and comparisons. */
 	private tabsOf(document: TextDocument): Tab[] {
 		return this.tabs.filter(tab => documentOf(tab) === document);
 	}
@@ -702,7 +702,7 @@ export class Workbench extends Disposable {
 			this.removeTab(tab);
 		}
 	}
-	/** Zamyka plik, którego nie widać już na żadnej karcie. */
+	/** Closes a file that is no longer visible on any tab. */
 	private releaseDocument(document: TextDocument): void {
 		if (!this.tabsOf(document).length && this.documents.includes(document)) {
 			this.documents.splice(this.documents.indexOf(document), 1);
@@ -718,7 +718,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Przesuwa aktywną kartę. Na końcu paska nic nie robi, jak w VS Code. */
+	/** Moves the active tab. At the end of the bar it does nothing, as in VS Code. */
 	moveEditor(delta: 1 | -1): void {
 		const index = this.tabs.indexOf(this.activeTab!) + delta;
 		if (this.activeTab && index >= 0 && index < this.tabs.length) {
@@ -727,7 +727,7 @@ export class Workbench extends Disposable {
 	}
 	private moveTab(tab: Tab, index: number): void {
 		const from = this.tabs.indexOf(tab);
-		// Zmiana nazwy pliku w trakcie przeciągania zastępuje kartę inną.
+		// Renaming a file during a drag replaces the tab with another one.
 		if (from >= 0) {
 			this.tabs.splice(from, 1);
 			this.tabs.splice(index, 0, tab);
@@ -761,7 +761,7 @@ export class Workbench extends Disposable {
 			this.showSideBar(this.sideBarView);
 		}
 	}
-	/** Zaznacza plik w eksploratorze i przenosi tam fokus. */
+	/** Selects the file in the Explorer and moves the focus there. */
 	async revealInExplorer(resource: URI | undefined): Promise<void> {
 		if (!resource) {
 			return;
@@ -769,11 +769,11 @@ export class Workbench extends Disposable {
 		if (await this.explorer?.reveal(resource)) {
 			this.showSideBar('explorer');
 		} else {
-			// Np. plik spoza otwartego katalogu albo z `.git`, którego drzewo nie pokazuje.
+			// E.g. a file from outside the open folder or from `.git`, which the tree does not show.
 			this.fail(`The explorer does not show '${nameOf(resource)}'.`);
 		}
 	}
-	/** Jak w VS Code, z eksploratora ten sam skrót wraca do edytora. */
+	/** As in VS Code, from the Explorer the same shortcut goes back to the editor. */
 	toggleExplorerFocus(): void {
 		if (this.hasSideBarFocus && this.sideBarView === 'explorer') {
 			this.focusEditor();
@@ -792,7 +792,7 @@ export class Workbench extends Disposable {
 		this.revealSideBar(view);
 		this.setFocus('sideBar');
 	}
-	/** Pokazuje widok, a fokus zostaje tam, gdzie był. */
+	/** Shows a view, and the focus stays where it was. */
 	private revealSideBar(view: SideBarView): void {
 		if (view !== 'explorer') {
 			this.fileOperations.cancelEdit();
@@ -802,14 +802,14 @@ export class Workbench extends Disposable {
 		this.search.setVisible(view === 'search');
 		this.requestRender();
 	}
-	/** Wskazano ikonę widoku. Nie zabiera fokusu, bo użytkownik mógł w tym czasie pisać. */
+	/** The icon of a view was pointed at. Does not take the focus, because the user may have been typing at that time. */
 	private peekSideBar(view: SideBarView): void {
 		if (!this.isSideBarVisible && !this.isCovered && this.canShow(view)) {
 			this.revealSideBar(view);
 			this.isSideBarPeeked = true;
 		}
 	}
-	/** Bez otwartego katalogu nie ma drzewa plików. */
+	/** Without an open folder there is no file tree. */
 	private canShow(view: SideBarView): boolean {
 		return view !== 'explorer' || this.explorer !== undefined;
 	}
@@ -820,7 +820,7 @@ export class Workbench extends Disposable {
 			this.setFocus('editor');
 		}
 	}
-	/** Obchodzi widoczne części okna w kolejności z VS Code. Gdy widać tylko edytor, pokazuje pasek boczny. */
+	/** Goes around the visible parts of the window in the order from VS Code. When only the editor is visible, shows the side bar. */
 	focusNextPart(delta: 1 | -1): void {
 		const parts: Part[] = ['editor'];
 		if (this.isPanelVisible) {
@@ -842,7 +842,7 @@ export class Workbench extends Disposable {
 	async expandInList(): Promise<void> {
 		await this.navigate(Promise.resolve(this.list?.expandOrFocusChild()));
 	}
-	/** Spacja: pokazuje pozycję, a fokus zostaje na liście. W edytorze skrótów pokazuje listę działań. */
+	/** The space bar: shows an item, and the focus stays on the list. In the shortcuts editor it shows the list of actions. */
 	async previewInList(): Promise<void> {
 		if (this.hasEditorFocus) {
 			await this.keybindingsEditor?.showActions();
@@ -875,7 +875,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Przed zamknięciem katalogu lub programu: zapisuje to, co zapisuje się samo, a o resztę pyta. */
+	/** Before closing a folder or the program: saves what is saved automatically, and asks about the rest. */
 	private async finishEditing(): Promise<boolean> {
 		const isAutomatic = (document: TextDocument): boolean =>
 			document.isDirty && !document.isUntitled && !document.hasSaveFailed && this.autoSave.modeFor(document) !== 'off';
@@ -883,7 +883,7 @@ export class Workbench extends Disposable {
 		return this.closeUnsavedEditors(this.tabs);
 	}
 
-	/** Pyta po kolei o niezapisane pliki. Zwraca `false`, gdy użytkownik zrezygnował. */
+	/** Asks about unsaved files one by one. Returns `false` when the user canceled. */
 	private async closeUnsavedEditors(tabs: readonly Tab[]): Promise<boolean> {
 		for (const tab of tabs.filter(candidate => candidate.isDirty)) {
 			this.activate(tab, true);
@@ -894,7 +894,7 @@ export class Workbench extends Disposable {
 		return true;
 	}
 
-	/** Otwiera menu z paska o podanej nazwie, a bez niej pierwsze. */
+	/** Opens the menu with the given name from the bar, and without a name the first one. */
 	openMenu(name?: unknown): void {
 		this.quickInput.cancel(QuickInputHideReason.Blur);
 		this.updateContextKeys();
@@ -902,8 +902,8 @@ export class Workbench extends Disposable {
 		this.requestRender();
 	}
 	/**
-	 * Menu w miejscu kliknięcia albo w podanym. Jego pozycje dotyczą tego, co ma teraz fokus, albo podanej karty. Commit
-	 * z historii menu pamięta samo, bo lista może się pod nim odświeżyć.
+	 * A menu at the place of the click or at the given one. Its items concern what has the focus now, or the given tab. The menu remembers
+	 * a commit from the history itself, because the list may refresh underneath it.
 	 */
 	private openContextMenu(menu: MenuId, { tab, origin = this.mousePosition }: { tab?: Tab; origin?: Point } = {}): void {
 		this.updateContextKeys();
@@ -922,8 +922,8 @@ export class Workbench extends Disposable {
 				: undefined;
 	}
 
-	//#region Katalog i okna wyboru pliku
-	/** Katalog zastępuje bieżący, a plik otwiera się na karcie. */
+	//#region Folder and file pickers
+	/** A folder replaces the current one, and a file opens on a tab. */
 	async openFileOrFolderDialog(): Promise<void> {
 		const picked = await this.pickIn(async () => this.fileDialogs.openFileOrFolder(await this.dialogFolder()));
 		if (!picked) {
@@ -944,12 +944,15 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Okno zaczyna obok otwartego katalogu, bo tam zwykle leżą inne repozytoria. Pliki z tego katalogu szybciej otwiera `Ctrl+P`. */
+	/**
+	 * The window starts next to the open folder, because other repositories usually are there. `Ctrl+P` opens files from this folder
+	 * faster.
+	 */
 	private async dialogFolder(): Promise<URI> {
 		return this.explorer ? parentOf(this.explorer.root.uri) : (this.newFileFolder ?? (await this.userHome()));
 	}
 
-	/** Otwiera inny katalog w miejsce bieżącego. Terminale działają dalej, żeby nie przerwać uruchomionych w nich programów. */
+	/** Opens another folder in place of the current one. Terminals keep running, so as not to stop the programs running in them. */
 	private async openFolder(folder: URI): Promise<void> {
 		if (folder.path === this.explorer?.root.uri.path) {
 			this.showSideBar('explorer');
@@ -964,13 +967,13 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Karty, wyniki wyszukiwania i ostatnie pliki dotyczą poprzedniego katalogu, więc znikają razem z nim, jak w VS Code. */
+	/** Tabs, search results and recent files concern the previous folder, so they disappear with it, as in VS Code. */
 	private async changeFolder(folder: URI | undefined): Promise<void> {
 		for (const tab of [...this.tabs]) {
 			this.removeTab(tab);
 		}
 		this.recentFiles = [];
-		// Przed wczytaniem drzewa, bo projekt może ukrywać część plików.
+		// Before the tree is loaded, because the project may hide some files.
 		await this.settings.setFolder(folder);
 		const explorer =
 			folder && new Explorer(folder, this.connection.files, this.explorerExcludes, error => this.notify('error', error.message));
@@ -987,7 +990,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Zaczyna działanie, które pokaże listę wyboru, i wstrzymuje klawisze, dopóki lista nie będzie gotowa na pisanie. */
+	/** Starts an operation that will show a selection list, and holds up keys until the list is ready for typing. */
 	pickIn<T>(open: () => Promise<T>): Promise<T> {
 		const isReady = this.quickInput.whenNextReady(),
 			result = open();
@@ -995,7 +998,7 @@ export class Workbench extends Disposable {
 		return result;
 	}
 
-	/** Tu trafiają nowe pliki: obok ostatnio używanego, o ile leży w otwartym katalogu, a inaczej do samego katalogu. */
+	/** New files go here: next to the most recently used one if it is in the open folder, and otherwise to the folder itself. */
 	private get newFileFolder(): URI | undefined {
 		const root = this.explorer?.root.uri,
 			last = this.history.find((tab): tab is TextDocument => isDocument(tab) && !tab.isUntitled)?.uri;
@@ -1041,7 +1044,7 @@ export class Workbench extends Disposable {
 	}
 	//#endregion
 
-	//#region Panel z terminalem
+	//#region The terminal panel
 	showPanel(): void {
 		this.isPanelVisible = true;
 		this.layoutPanel();
@@ -1063,7 +1066,7 @@ export class Workbench extends Disposable {
 			this.showPanel();
 		}
 	}
-	/** Terminal bez fokusu najpierw go dostaje, więc ten sam skrót otwiera terminal, wraca do niego i go chowa. */
+	/** A terminal without the focus first gets it, so the same shortcut opens the terminal, returns to it and hides it. */
 	toggleTerminal(): void {
 		if (this.hasPanelFocus) {
 			this.hidePanel();
@@ -1081,13 +1084,13 @@ export class Workbench extends Disposable {
 		this.panel.create(folder);
 		this.setFocus('panel');
 	}
-	/** Nowy terminal w katalogu zaznaczonym w eksploratorze albo w tym, w którym leży plik. */
+	/** A new terminal in the folder selected in the Explorer or in the one that contains the file. */
 	openInTerminal(): void {
 		const item = this.hasExplorerFocus ? this.explorer?.focused : undefined,
 			file = this.activeFile;
 		this.createTerminal((item ? folderOf(item).uri : file && parentOf(file))?.path);
 	}
-	/** Wkleja tekst skopiowany w programie. */
+	/** Pastes text copied in the program. */
 	pasteIntoTerminal(): void {
 		this.showPanel();
 		this.panel.paste(this.clipboard);
@@ -1113,7 +1116,7 @@ export class Workbench extends Disposable {
 	private get editorX(): number {
 		return views.ACTIVITY_WIDTH + this.sideWidth;
 	}
-	/** Pierwszy wiersz panelu; gdy panel jest ukryty, wiersz pod edytorem. */
+	/** The first line of the panel; when the panel is hidden, the line below the editor. */
 	private get panelY(): number {
 		return TITLE_BAR_ROWS + this.bodyRows - this.panelRows;
 	}
@@ -1122,8 +1125,8 @@ export class Workbench extends Disposable {
 	}
 	//#endregion
 
-	//#region Wyszukiwanie w projekcie
-	/** Szukany tekst zaczyna od zaznaczenia w edytorze, jak w VS Code. */
+	//#region Project search
+	/** The search text starts with the selection in the editor, as in VS Code. */
 	findInFiles(showReplace: boolean): void {
 		const editor = this.activeEditor?.asCodeEditor;
 		this.search.start({ text: (editor && getSelectionSearchString(editor, 'single', true)) ?? undefined, showReplace });
@@ -1158,7 +1161,7 @@ export class Workbench extends Disposable {
 			files: this.connection.files,
 			onDidOpenDocument: this.didOpenDocument.event,
 			open: (uri, range, moveFocus) => this.openListedFile(uri, range, moveFocus),
-			// Plik bez nazwy zostaje niezapisany, bo pytanie o miejsce przerwałoby zamianę w projekcie.
+			// An untitled file stays unsaved, because a question about its place would interrupt replacing in the project.
 			save: async document => document.isUntitled || this.save(document),
 			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
 			reportError: message => this.fail(message),
@@ -1198,7 +1201,7 @@ export class Workbench extends Disposable {
 			requireHead: async () => {
 				const head = await this.git.refreshHead();
 				if (!head) {
-					// Widok mówi, dlaczego Git nie działa, i pozwala np. zaufać repozytorium.
+					// The view says why Git does not work and lets the user, e.g., trust the repository.
 					this.showSourceControl();
 				}
 				return head;
@@ -1245,7 +1248,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Zmiany, których dotyczy polecenie: z listy, gdy ma fokus, a inaczej w pliku z aktywnej karty. */
+	/** The changes that a command concerns: from the list when it has the focus, and otherwise in the file from the active tab. */
 	get targetChanges(): readonly GitChange[] {
 		return this.hasSourceControlFocus && this.scm.isChangeListFocused ? this.scm.focusedChanges : this.git.changesIn(this.activeFile);
 	}
@@ -1265,11 +1268,11 @@ export class Workbench extends Disposable {
 	async openChangedFile(): Promise<void> {
 		const uri = this.hasSourceControlFocus && this.targetChanges[0] ? this.git.uriOf(this.targetChanges[0].path) : this.activeFile;
 		if (uri) {
-			// Z porównania plik otwiera się w tym samym miejscu.
+			// From a comparison the file opens at the same place.
 			await this.navigate(this.openListedFile(uri, this.hasSourceControlFocus ? undefined : this.diffEditor?.modifiedSelection));
 		}
 	}
-	/** Wykonuje działanie na zmianach, których dotyczy polecenie. */
+	/** Performs an action on the changes that the command concerns. */
 	async changeInGit(action: 'stage' | 'unstage' | 'discard'): Promise<void> {
 		await this.loadGit();
 		await this.gitActions[action](this.targetChanges);
@@ -1278,7 +1281,7 @@ export class Workbench extends Disposable {
 		await this.loadGit();
 		await this.gitActions[action]((this.git.status?.changes ?? []).filter(({ group }) => group !== 'merge'));
 	}
-	/** Zwraca `true`, gdy commit powstał. */
+	/** Returns `true` when the commit was made. */
 	async commit(options: CommitOptions): Promise<boolean> {
 		await this.loadGit();
 		return this.scm.commit(options);
@@ -1287,7 +1290,7 @@ export class Workbench extends Disposable {
 		return this.remotes.commitAndPush(() => this.commit(options), isForced);
 	}
 
-	/** Przechodzi do historii commitów. */
+	/** Goes to the commit history. */
 	async showHistory(): Promise<void> {
 		this.showSourceControl();
 		await this.navigate(this.loadGit());
@@ -1297,7 +1300,7 @@ export class Workbench extends Disposable {
 		await this.showHistory();
 		await this.pickIn(() => this.scm.history.pickScope());
 	}
-	/** `Enter` na liście. Listę zmian i wyniki szukania otwierają osobne polecenia. */
+	/** `Enter` on a list. Separate commands open the list of changes and search results. */
 	async openListItem(): Promise<void> {
 		if (this.hasExplorerFocus) {
 			await this.openFocused(true);
@@ -1305,7 +1308,7 @@ export class Workbench extends Disposable {
 			await this.navigate(this.hasTimelineFocus ? this.timeline.openFocused(true) : this.scm.history.openFocused(true));
 		}
 	}
-	/** Strzałka z końca drzewa plików przechodzi do historii pliku pod nim, a z jej początku wraca. */
+	/** An arrow from the end of the file tree goes to the file history below it, and from the start of the history it goes back. */
 	moveInList(delta: 1 | -1): void {
 		const { explorer } = this;
 		if (this.hasTimelineFocus) {
@@ -1326,7 +1329,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	//#region Historia pliku
+	//#region File history
 	private createTimeline(): TimelineView {
 		return new TimelineView(this.theme, this.git, {
 			focus: () => this.focusTimeline(),
@@ -1340,12 +1343,12 @@ export class Workbench extends Disposable {
 		this.showSideBar('explorer');
 		this.isInTimeline = true;
 	}
-	/** Historia pliku zaznaczonego w eksploratorze albo z aktywnej karty. */
+	/** The history of the file selected in the Explorer or from the active tab. */
 	async openTimeline(): Promise<void> {
 		const isFolder = this.hasExplorerFocus && this.explorer?.focused?.isDirectory,
 			file = isFolder ? undefined : this.resourceFor(undefined);
 		if (!(await this.navigate(this.git.refreshHead())) || !this.explorer) {
-			// Widok mówi, dlaczego Git nie działa, i pozwala np. zaufać repozytorium.
+			// The view says why Git does not work and lets the user, e.g., trust the repository.
 			this.showSourceControl();
 			return;
 		}
@@ -1356,7 +1359,7 @@ export class Workbench extends Disposable {
 		this.focusTimeline();
 	}
 	//#endregion
-	/** Commit, na którym otwarto menu, a bez menu wybrany w historii repozytorium albo pliku. */
+	/** The commit on which the menu was opened, and without a menu the one selected in the history of the repository or file. */
 	private commitFor(context: unknown): GitCommit | undefined {
 		if (context instanceof CommitRow || context instanceof TimelineCommit) {
 			return context.commit;
@@ -1366,10 +1369,10 @@ export class Workbench extends Disposable {
 		}
 		return this.hasSourceControlFocus && this.scm.isHistoryFocused ? this.scm.history.focusedCommit?.commit : undefined;
 	}
-	/** Wykonuje działanie na commicie. Gdy żadnego nie wybrano, zapyta ono o identyfikator. */
+	/** Performs an action on a commit. When none is selected, the action asks for an identifier. */
 	changeCommit(context: unknown, action: 'revert' | 'cherryPick' | 'reset'): Promise<void> {
 		const commit = this.commitFor(context);
-		// Pytanie o commit scalający ma dostać klawisze od razu, więc na pole czekamy tylko wtedy, gdy się pojawi.
+		// A question about a merge commit should get the keys right away, so we wait for the field only when it appears.
 		return commit ? this.commits[action](commit) : this.pickIn(() => this.commits[action]());
 	}
 	async checkoutCommit(context: unknown): Promise<void> {
@@ -1378,14 +1381,17 @@ export class Workbench extends Disposable {
 			await this.branches.checkoutCommit(commit);
 		}
 	}
-	/** Otwiera z dysku plik, który zmienił wybrany commit. */
+	/** Opens from disk the file that the selected commit changed. */
 	async openFileFromHistory(): Promise<void> {
 		const { focused } = this.scm.history;
 		if (focused.kind === 'change') {
 			await this.navigate(this.openListedFile(this.git.uriOf(focused.change.path), undefined));
 		}
 	}
-	/** Te działania zawsze zaczynają od listy albo pola. Z palety tag i gałąź powstają w bieżącym miejscu historii. */
+	/**
+	 * These actions always start with a list or a field. From the palette a tag and a branch are created at the current place of the
+	 * history.
+	 */
 	createTag(context: unknown): Promise<void> {
 		return this.pickIn(() => this.commits.createTag(context instanceof CommitRow ? context.commit : undefined));
 	}
@@ -1402,20 +1408,20 @@ export class Workbench extends Disposable {
 		this.copyText(this.commitFor(context)?.[part] ?? '');
 	}
 
-	/** Z palety polecenie działa też wtedy, gdy widoku nie było jeszcze na ekranie. */
+	/** From the palette the command works also when the view has not been on the screen yet. */
 	private async loadGit(): Promise<void> {
 		if (!this.git.status) {
 			await this.git.refresh();
 		}
 		if (!this.git.status) {
-			// Widok mówi, dlaczego Git nie działa, i pozwala np. zaufać repozytorium.
+			// The view says why Git does not work and lets the user, e.g., trust the repository.
 			this.showSourceControl();
 		}
 	}
 	//#endregion
 
-	//#region Lista wyboru
-	/** Otwiera listę dla podanego przedrostka, np. `>` dla palety poleceń. */
+	//#region Selection list
+	/** Opens the list for the given prefix, e.g. `>` for the command palette. */
 	showQuickAccess(prefix: string): void {
 		this.quickInput.quickAccess.show(prefix);
 	}
@@ -1430,7 +1436,7 @@ export class Workbench extends Disposable {
 	}
 	//#endregion
 
-	/** Kopiuje z edytora albo pola tekstowego. Z palety poleceń dotyczy aktywnej karty. */
+	/** Copies from the editor or a text field. From the command palette it concerns the active tab. */
 	copy(): void {
 		const editor = this.clipboardTarget;
 		if (!editor || editor.isPassword) {
@@ -1445,7 +1451,7 @@ export class Workbench extends Disposable {
 	copyPath(resource: URI | undefined): void {
 		this.copyText(resource?.path ?? '');
 	}
-	/** Plik spoza otwartego katalogu ma tylko pełną ścieżkę. */
+	/** A file from outside the open folder has only a full path. */
 	copyRelativePath(resource: URI | undefined): void {
 		if (resource && this.explorer?.contains(resource)) {
 			this.copyText(this.pathSegments(resource).join('/'));
@@ -1454,7 +1460,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Pusty tekst nie zmienia schowka. */
+	/** Empty text does not change the clipboard. */
 	copyText(text: string): void {
 		if (!text) {
 			return;
@@ -1535,7 +1541,7 @@ export class Workbench extends Disposable {
 		return false;
 	}
 
-	/** Pokazuje okno i czeka na wybór. Escape oznacza brak odpowiedzi. */
+	/** Shows a window and waits for a choice. Escape means no answer. */
 	private ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined> {
 		return new Promise(resolve => {
 			const dialog: OpenDialog = {
@@ -1566,7 +1572,7 @@ export class Workbench extends Disposable {
 		});
 	}
 
-	/** Otwiera plik wybrany z listy; ta mogła powstać, zanim ktoś go usunął. */
+	/** Opens a file chosen from a list, which may have been made before someone deleted the file. */
 	private async openListedFile(uri: URI, range: IRange | undefined, moveFocus = true): Promise<TextDocument | undefined> {
 		if (!(await this.isFile(uri))) {
 			this.recentFiles = this.recentFiles.filter(file => file.path !== uri.path);
@@ -1585,14 +1591,14 @@ export class Workbench extends Disposable {
 
 	private async isFile(uri: URI): Promise<boolean> {
 		const stat = await this.connection.files.stat(uri).catch(() => undefined);
-		// Otwarty plik mógł jeszcze nie powstać na dysku.
+		// An open file may not have been created on disk yet.
 		return stat ? stat.isFile : this.documents.some(document => document.uri.path === uri.path);
 	}
 
 	private async openFile(uri: URI, moveFocus = true): Promise<TextDocument | undefined> {
 		const document = await this.getDocument(uri);
 		if (document) {
-			// Plik mógł być dotąd tylko w porównaniu.
+			// Until now the file may have been only in a comparison.
 			if (!this.tabs.includes(document)) {
 				this.addTab(document);
 			}
@@ -1601,7 +1607,7 @@ export class Workbench extends Disposable {
 		return document;
 	}
 
-	/** Otwarty plik, także bez własnej karty. Wczytuje go, jeśli jeszcze nie jest otwarty. */
+	/** An open file, also without a tab of its own. Loads it if it is not open yet. */
 	private async getDocument(uri: URI): Promise<TextDocument | undefined> {
 		const key = uri.toString(),
 			opened = this.findDocument(uri);
@@ -1656,8 +1662,8 @@ export class Workbench extends Disposable {
 	}
 
 	/**
-	 * Porównanie dotyczy pliku pod starym adresem, więc się zamyka. Gdy była to jedyna karta z tym plikiem, zastępuje ją
-	 * zwykła, żeby nie zniknęły niezapisane zmiany.
+	 * The comparison concerns the file under the old address, so it closes. When it was the only tab with this file, an ordinary tab
+	 * replaces it, so that unsaved changes do not disappear.
 	 */
 	private closeDiffsOf(document: TextDocument): void {
 		const diffs = this.tabsOf(document).filter(tab => tab !== document);
@@ -1668,13 +1674,13 @@ export class Workbench extends Disposable {
 		diffs.forEach(diff => this.removeTab(diff));
 	}
 
-	/** Karta zostaje na swoim miejscu, ale pokazuje plik pod nowym adresem. */
+	/** The tab stays in its place but shows the file under the new address. */
 	private async replaceDocument(document: TextDocument, uri: URI, written?: WrittenCopy): Promise<void> {
 		const next = await document.withUri(uri, this.languages, written);
 		this.closeDiffsOf(document);
 		const index = this.tabs.indexOf(document);
 		if (index < 0) {
-			// Użytkownik zdążył zamknąć kartę.
+			// The user has already closed the tab.
 			next.dispose();
 			return;
 		}
@@ -1682,7 +1688,7 @@ export class Workbench extends Disposable {
 		this.documents[this.documents.indexOf(document)] = next;
 		this.history = this.history.map(tab => (tab === document ? next : tab));
 		if (!written) {
-			// Po zmianie nazwy pliku pod starym adresem już nie ma.
+			// After a rename the file no longer exists under the old address.
 			this.recentFiles = this.recentFiles.filter(file => file.path !== document.uri.path);
 		}
 		this.rememberFile(uri);
@@ -1699,7 +1705,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Nowa karta pojawia się za aktywną. */
+	/** A new tab appears after the active one. */
 	private addTab(tab: Tab): void {
 		this.tabs.splice(this.activeTab ? this.tabs.indexOf(this.activeTab) + 1 : this.tabs.length, 0, tab);
 	}
@@ -1715,7 +1721,7 @@ export class Workbench extends Disposable {
 			this.rememberFile(tab.uri);
 			this.revealing = this.explorer?.reveal(tab.uri);
 		}
-		// Zmiana z historii mogła dotyczyć pliku pod wcześniejszą nazwą, a lista ma zostać taka, jaka była.
+		// A change from the history may have concerned the file under an earlier name, and the list should stay as it was.
 		if (!(tab instanceof DiffEditor) || tab.document) {
 			this.timeline.setFile(fileOf(tab));
 		}
@@ -1725,9 +1731,9 @@ export class Workbench extends Disposable {
 		this.requestRender();
 	}
 
-	/** Przeniesienie fokusu zamyka listę wyboru, jak w VS Code. */
+	/** Moving the focus closes the selection list, as in VS Code. */
 	private setFocus(part: Part): void {
-		// Powiększony panel zasłania edytor, więc fokus w edytorze przywraca zwykły układ.
+		// A maximized panel covers the editor, so focus in the editor restores the ordinary layout.
 		this.isPanelMaximized &&= part !== 'editor';
 		this.isSideBarPeeked &&= part !== 'sideBar';
 		this.quickInput.cancel(QuickInputHideReason.Blur);
@@ -1774,7 +1780,7 @@ export class Workbench extends Disposable {
 		]);
 	}
 
-	//#region Ustawienia i skróty klawiszowe
+	//#region Settings and keyboard shortcuts
 	async openSettingsFile(owner: SettingsOwner): Promise<void> {
 		const file = await this.settings.ensureFile(owner);
 		if (file) {
@@ -1833,17 +1839,17 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	//#region Klawiatura
+	//#region Keyboard
 	/**
-	 * Klawisze naciśnięte w trakcie rozwijania katalogu lub otwierania pliku czekają na wynik, bo dotyczą nowego widoku.
-	 * Pisanie w edytorze nigdy nie czeka na serwer.
+	 * Keys pressed while a folder is expanding or a file is opening wait for the result, because they concern the new view. Typing in the
+	 * editor never waits for the server.
 	 */
 	private async drainInput(): Promise<void> {
 		if (this.isWaiting) {
 			return;
 		}
 		while (this.inputQueue.length) {
-			// Zatwierdzenie pozycji listy może zacząć następną nawigację, np. otwieranie pliku.
+			// Accepting a list item may start another navigation, e.g. opening a file.
 			while (this.navigation) {
 				const { navigation } = this;
 				this.isWaiting = true;
@@ -1854,7 +1860,7 @@ export class Workbench extends Disposable {
 				this.isWaiting = false;
 			}
 			if (this.revealing && this.hasExplorerFocus) {
-				// Pisania to nie wstrzymuje, ale klawisz w eksploratorze dotyczy już otwartego pliku.
+				// This does not hold up typing, but a key in the Explorer already concerns the open file.
 				void this.navigate(this.revealing);
 				this.revealing = undefined;
 				continue;
@@ -1864,7 +1870,7 @@ export class Workbench extends Disposable {
 		this.requestRender();
 	}
 
-	/** Następne klawisze poczekają na wynik, bo dotyczą nowego widoku. */
+	/** The following keys wait for the result, because they concern the new view. */
 	navigate<T>(action: Promise<T>): Promise<T> {
 		const navigation = (this.navigation = action
 			.catch(() => undefined)
@@ -1892,11 +1898,11 @@ export class Workbench extends Disposable {
 			return;
 		}
 		const wasDropping = (this.draggedItem?.dropFolder ?? this.draggedTab?.dropIndex) !== undefined;
-		// Klawisz mógł zamknąć widok, w którym trwało przeciąganie.
+		// The key may have closed the view in which a drag was in progress.
 		this.mouse.cancel();
 		this.statusMessage = '';
 		if (wasDropping && event.type === 'key' && event.key === 'escape') {
-			// Escape rezygnuje tylko z przeniesienia.
+			// Escape only cancels the move.
 			return;
 		}
 		if (this.dialog) {
@@ -1929,7 +1935,7 @@ export class Workbench extends Disposable {
 			this.type(event.text);
 		} else if (event.type === 'paste') {
 			this.keybindings.cancelChord();
-			// Terminal wysyła wklejone końce linii jako powrót karetki.
+			// The terminal sends pasted line endings as a carriage return.
 			this.focusedInput?.trigger('keyboard', 'paste', { text: event.text.replace(/\r\n?/g, '\n') });
 		}
 	}
@@ -1940,7 +1946,7 @@ export class Workbench extends Disposable {
 		} else if (event.type === 'text') {
 			const [char, ...rest] = Array.from(event.text);
 			if (rest.length) {
-				// Pierwsza litera mogła wybrać polecenie, więc reszta dotyczy już tego, co otworzyło.
+				// The first letter may have chosen a command, so the rest already concerns what it opened.
 				this.inputQueue.unshift({ type: 'text', text: rest.join('') });
 			}
 			if (char === ' ') {
@@ -1952,7 +1958,7 @@ export class Workbench extends Disposable {
 		this.requestRender();
 	}
 
-	/** Zwykły znak w polu tekstowym jest poleceniem tylko wtedy, gdy przypisał go użytkownik. */
+	/** An ordinary character in a text field is a command only when the user assigned it. */
 	private type(text: string): void {
 		const chars = Array.from(text),
 			index = chars.findIndex(char => this.keybindings.isUserKey(characterKey(char)));
@@ -1972,22 +1978,23 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Znak jest klawiszem, a nie tekstem, gdy kończy dwuczęściowy skrót albo nie ma pola, do którego mógłby trafić. */
+	/** A character is a key, not text, when it completes a two-part shortcut or there is no field for it to go to. */
 	private handleCharacterKey(text: string): void {
 		const [char, ...rest] = Array.from(text);
 		if (rest.length) {
-			// Reszta może już być tekstem albo dotyczyć widoku, który otworzy pierwszy znak.
+			// The rest may already be text or concern the view opened by the first character.
 			this.inputQueue.unshift({ type: 'text', text: rest.join('') });
 		}
 		this.handleKey(characterKey(char!));
 	}
 
-	/** Zwraca `false`, gdy klawisz niczego nie uruchomił. */
+	/** Returns `false` when the key ran nothing. */
 	private handleKey(event: KeyEvent): boolean {
 		this.updateContextKeys();
 		const resolution = this.keybindings.resolve(event);
 		if (resolution.kind === 'command') {
-			// Druga część skrótu nigdy nie trafia do powłoki, bo pierwszej też nie dostała. Tak samo robi VS Code.
+			// The second part of a shortcut never goes to the shell, because the shell did not get the first one either. VS Code does the
+			// same.
 			const isForShell = this.hasPanelFocus && !resolution.isChord && !COMMANDS_SKIPPING_SHELL.has(resolution.id);
 			if (isForShell && this.panel.sendKey(event)) {
 				return true;
@@ -2007,9 +2014,9 @@ export class Workbench extends Disposable {
 		return true;
 	}
 
-	/** Wykonuje polecenie ze skrótu albo z palety. */
+	/** Runs a command from a shortcut or from the palette. */
 	private async executeCommand(id: string, ...args: unknown[]): Promise<void> {
-		// Pusty identyfikator ma pozycja palety, która mówi, że nic nie znaleziono.
+		// The palette item that says that nothing was found has an empty identifier.
 		if (!id) {
 			return;
 		}
@@ -2021,8 +2028,8 @@ export class Workbench extends Disposable {
 	}
 
 	/**
-	 * Działania edytora z menu, np. powielenie wiersza, dotyczą pliku także wtedy, gdy fokus jest w polu tekstowym. W VS Code
-	 * pola nie są edytorami, więc dzieje się to samo z siebie, a u nas takie działanie zmieniłoby treść pola.
+	 * Editor actions from the menu, e.g. duplicating a line, concern the file also when the focus is in a text field. In VS Code fields are
+	 * not editors, so this happens by itself, and here such an action would change the content of the field.
 	 */
 	private async executeMenuCommand(id: string, context: unknown): Promise<void> {
 		if (this.focusedInput?.isSimpleWidget && isEditorAction(id)) {
@@ -2033,11 +2040,11 @@ export class Workbench extends Disposable {
 	}
 
 	private async perform(command: () => unknown): Promise<void> {
-		// Z palety i menu: ich zamknięcie zmieniło fokus, a od niego zależą warunki polecenia.
+		// From the palette and menus: closing them changed the focus, and the command's conditions depend on it.
 		this.updateContextKeys();
 		const result = command();
 		if (result instanceof Promise) {
-			// Szukanie przenosi fokus asynchronicznie, choć na nic nie czeka. Następny klawisz ma trafić już w nowe miejsce.
+			// Find moves the focus asynchronously, although it waits for nothing. The next key should already go to the new place.
 			if (!this.navigation) {
 				void this.navigate(Promise.race([result, new Promise(resolve => setImmediate(resolve))])).catch(() => undefined);
 			}
@@ -2091,7 +2098,7 @@ export class Workbench extends Disposable {
 		this.updateMenuContextKeys(isExplorerFocused);
 		this.updateTabContextKeys(this.activeTab);
 		EditorContextKeys.textInputFocus.bindTo(contextKeys).set(this.focusedInput !== undefined);
-		// Decyduje miejsce, w którym się pisze. Obok pola tekstowego może być otwarte porównanie tylko do odczytu.
+		// The place where the user types decides. A read-only comparison may be open next to the text field.
 		EditorContextKeys.readOnly.bindTo(contextKeys).set(this.clipboardTarget?.getOption(EditorOption.readOnly) ?? false);
 		this.quickInput.updateContextKeys();
 		if (this.activeEditor) {
@@ -2103,7 +2110,7 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Od tych kluczy zależy dostępność pozycji menu z paska. */
+	/** The availability of items in the bar menus depends on these keys. */
 	private updateMenuContextKeys(isExplorerFocused: boolean): void {
 		const { contextKeys } = this.services,
 			{ active, explorer } = this;
@@ -2116,7 +2123,7 @@ export class Workbench extends Disposable {
 			.set(isExplorerFocused ? explorer?.focused?.parent !== undefined : active !== undefined && (explorer?.contains(active.uri) ?? false));
 	}
 
-	/** Od tych kluczy zależą pozycje menu karty. Jak w VS Code, na czas otwierania menu opisują klikniętą kartę. */
+	/** The items of the tab menu depend on these keys. As in VS Code, while the menu is being opened they describe the clicked tab. */
 	private updateTabContextKeys(tab: Tab | undefined): void {
 		const { contextKeys } = this.services,
 			file = fileOf(tab);
@@ -2132,11 +2139,11 @@ export class Workbench extends Disposable {
 		this.requestRender();
 	}
 
-	/** Wykonuje działanie, na które nikt nie czeka. */
+	/** Performs an operation that nobody waits for. */
 	private run(action: Promise<unknown>): void {
 		void action.catch(error => this.reportError(error));
 	}
-	/** Rezygnacja użytkownika, np. z podania hasła, nie jest błędem. */
+	/** The user canceling, e.g. at a password question, is not an error. */
 	private reportError(error: Error): void {
 		if (!isCancellationError(error)) {
 			this.fail(error.message);
@@ -2144,14 +2151,14 @@ export class Workbench extends Disposable {
 	}
 	//#endregion
 
-	//#region Mysz
+	//#region Mouse
 	private handleMouse(event: MouseEvent): void {
 		if (event.action === 'press') {
 			this.statusMessage = '';
 			this.keybindings.cancelChord();
 			this.mousePosition = event;
 			this.activityHover.reset();
-			// Cel kliknięcia wyznacza narysowana klatka, a wcześniejsze klawisze mogły już zmienić stan okna.
+			// The drawn frame decides what a click hits, and earlier keys may have already changed the window state.
 			this.renderNow();
 			if (this.overlay && !isInside(this.overlay, event) && !this.overlay.dismiss(event)) {
 				this.mouse.cancel();
@@ -2174,14 +2181,14 @@ export class Workbench extends Disposable {
 		} else if (part === 'sideBar') {
 			this.scrollSideBar(lines, event.y - TITLE_BAR_ROWS);
 		} else if (part === 'editor') {
-			// Terminale bez poziomego kółka przewijają w bok z Shiftem, jak przeglądarki.
+			// Terminals without a horizontal wheel scroll sideways with Shift, like browsers.
 			this.activeEditor?.scroll(event.shift ? 0 : lines, event.shift ? lines : columns);
 			this.keybindingsEditor?.scroll(lines);
 		}
 		this.requestRender();
 	}
 
-	/** Kółko przewija tę listę, nad którą jest wskaźnik. */
+	/** The wheel scrolls the list that is under the pointer. */
 	private scrollSideBar(lines: number, y: number): void {
 		if (this.sideBarView === 'explorer') {
 			(y >= this.bodyRows - this.timelineRows ? this.timeline : this.explorer)?.scroll(lines);
@@ -2196,7 +2203,7 @@ export class Workbench extends Disposable {
 		if (hit || !part || (this.overlay && isInside(this.overlay, point))) {
 			return hit;
 		}
-		// Miejsce, w którym nic nie ma, należy do części okna i przenosi do niej fokus.
+		// A place with nothing in it belongs to a part of the window and moves the focus to it.
 		const press = ({ button }: MouseEvent): void => {
 			this.setFocus(part);
 			if (button === 'right' && part === 'editor' && !this.activeTab) {
@@ -2213,7 +2220,7 @@ export class Workbench extends Disposable {
 		return x < this.editorX ? 'sideBar' : y >= this.panelY ? 'panel' : 'editor';
 	}
 
-	/** Jak w VS Code: kliknięcie ikony widocznego widoku chowa pasek boczny. */
+	/** As in VS Code: clicking the icon of the visible view hides the side bar. */
 	private activityTarget(view: SideBarView): MouseTarget {
 		return new ActivityTarget(view, () => {
 			if (this.isSideBarVisible && this.sideBarView === view && !this.isSideBarPeeked) {
@@ -2229,8 +2236,8 @@ export class Workbench extends Disposable {
 	}
 
 	/**
-	 * Lewy przycisk przechodzi do karty i ją przeciąga, środkowy ją zamyka, a prawy otwiera jej menu. Jak w VS Code, menu
-	 * karty w tle do niej nie przechodzi.
+	 * The left button goes to a tab and drags it, the middle one closes it, and the right one opens its menu. As in VS Code, the menu of a
+	 * tab in the background does not go to it.
 	 */
 	private tabTargets(tab: Tab, index: number): { readonly target: MouseTarget; readonly closeTarget: MouseTarget } {
 		const close = (): void => this.run(this.closeEditor(tab)),
@@ -2252,7 +2259,7 @@ export class Workbench extends Disposable {
 			closeTarget: new TabPlace(index, { press: pressAnywhere, click: close }),
 		};
 	}
-	/** Pasek za ostatnią kartą. */
+	/** The bar after the last tab. */
 	private get tabStripTarget(): MouseTarget {
 		return new TabPlace(this.tabs.length - 1, {
 			press: ({ button }) => {
@@ -2265,8 +2272,8 @@ export class Workbench extends Disposable {
 	}
 
 	/**
-	 * Jak w VS Code: kliknięcie otwiera plik, a fokus zostaje na liście; podwójne przenosi go do edytora. Przeciągnięcie
-	 * przenosi pozycję do innego katalogu.
+	 * As in VS Code: a click opens the file, and the focus stays on the list; a double click moves it to the editor. A drag moves the item
+	 * to another folder.
 	 */
 	private explorerTarget(explorer: Explorer, item: ExplorerItem): MouseTarget {
 		return new ExplorerItemMouse(item, {
@@ -2294,7 +2301,7 @@ export class Workbench extends Disposable {
 	}
 	//#endregion
 
-	//#region Rysowanie
+	//#region Drawing
 	private requestRender(): void {
 		this.scheduledRender ??= setImmediate(() => {
 			this.scheduledRender = undefined;
@@ -2312,7 +2319,7 @@ export class Workbench extends Disposable {
 			{ theme } = this;
 		const put = (x: number, y: number, lines: readonly Row[]): void => lines.forEach((line, i) => screen.put(x, y + i, line));
 		this.overlay = undefined;
-		// Tylko wtedy ruch myszy może coś zmienić, więc poza tym nie obciąża łącza.
+		// Only then can mouse movement change something, so otherwise it does not load the connection.
 		this.terminal.setHoverReporting(!this.isSideBarVisible);
 		const showsChanges = (this.isSideBarVisible && this.sideBarView === 'scm') || this.diffEditor !== undefined;
 		this.git.setWatched(showsChanges ? 'changes' : 'head');
@@ -2341,7 +2348,7 @@ export class Workbench extends Disposable {
 			cursor = view.cursor && { x: views.ACTIVITY_WIDTH + view.cursor.x, y: TITLE_BAR_ROWS + view.cursor.y };
 		}
 		if (!editorAreaRows) {
-			// Powiększony panel zajmuje miejsce edytora.
+			// A maximized panel takes the editor's place.
 		} else if (this.activeTab) {
 			screen.put(editorX, TITLE_BAR_ROWS, this.renderTabs(editorWidth));
 			const view = this.renderTab(this.activeTab, editorWidth, editorAreaRows - TAB_ROWS),
@@ -2399,19 +2406,19 @@ export class Workbench extends Disposable {
 			put(quickInput.x, 0, quickInput.rows);
 			cursor = quickInput.cursor && { x: quickInput.x + quickInput.cursor.x, y: quickInput.cursor.y };
 		}
-		// Po liście wyboru, bo jej pole też ma menu.
+		// After the selection list, because its field also has a menu.
 		if (this.menuBar.isOpen) {
 			const { origin } = this.menuBar,
 				box = menu(theme, this.menuBar, rows - TITLE_BAR_ROWS),
 				width = rowWidth(box[0]!);
-			// Przy krawędzi okna menu przesuwa się tak, żeby było całe widoczne.
+			// At the edge of the window a menu moves so that all of it is visible.
 			this.overlay = {
 				origin: { x: Math.max(0, Math.min(origin.x, columns - width)), y: Math.max(0, Math.min(origin.y, rows - box.length)) },
 				width,
 				height: box.length,
 				dismiss: ({ button, y }) => {
 					this.menuBar.close();
-					// Prawy przycisk obok i nazwa innego menu na pasku od razu otwierają następne menu.
+					// The right button outside and the name of another menu on the bar open the next menu right away.
 					return button === 'right' || y < TITLE_BAR_ROWS;
 				},
 				scroll: lines => this.menuBar.viewport.scroll(lines),
@@ -2430,7 +2437,7 @@ export class Workbench extends Disposable {
 				width: dialogWidth,
 				height: box.length,
 				dismiss: () => {
-					// Pytanie wymaga odpowiedzi, a nagrywanie skrótu można przerwać.
+					// A question requires an answer, and recording a shortcut can be interrupted.
 					if (!this.dialog) {
 						this.keybindingsEditor?.cancelRecording();
 					}
@@ -2447,7 +2454,7 @@ export class Workbench extends Disposable {
 		return BAR_MENUS.map(({ name }) => {
 			const isOpen = this.menuBar.barMenu?.name === name;
 			const press = (): void => {
-				// Otwarte menu zamknęło już samo kliknięcie poza nim.
+				// Clicking outside an open menu has already closed it.
 				if (!isOpen) {
 					this.openMenu(name);
 				}
@@ -2460,7 +2467,9 @@ export class Workbench extends Disposable {
 		return [this.activeTab?.name, this.explorer?.root.name, APPLICATION_NAME].filter(Boolean).join(' - ');
 	}
 
-	/** Terminal nie pokaże nazwy przy wskaźniku, a podświetlenie bywa słabo widoczne, więc skutek opisuje pasek stanu. */
+	/**
+	 * The terminal cannot show a name next to the pointer, and the highlight may be hard to see, so the status bar describes the effect.
+	 */
 	private get dragMessage(): string | undefined {
 		const { item, dropFolder } = this.draggedItem ?? {};
 		return item && dropFolder && `Move '${item.name}' into '${dropFolder.name}'`;
@@ -2476,7 +2485,7 @@ export class Workbench extends Disposable {
 				...this.tabTargets(tab, i),
 			})),
 			endTarget: this.tabStripTarget,
-			// W prawo karta staje za tą, której miejsce zajmuje, a w lewo przed nią.
+			// Going right, the tab lands after the one whose place it takes, and going left, before it.
 			dropBefore: index === undefined || dropIndex === undefined ? undefined : dropIndex + (dropIndex > index ? 1 : 0),
 		});
 	}
@@ -2507,7 +2516,7 @@ export class Workbench extends Disposable {
 			{ rows, cursor } = this.renderExplorer(this.explorer, width, this.bodyRows - timelineRows);
 		return { rows: [...rows, ...this.timeline.render(width, timelineRows, this.hasTimelineFocus)], cursor };
 	}
-	/** Zwinięta historia pliku zostawia sam nagłówek, a rozwinięta zajmuje pół paska. */
+	/** A collapsed file history leaves only the header, and an expanded one takes half the bar. */
 	private get timelineRows(): number {
 		return !this.timeline.isAvailable ? 0 : this.timeline.isExpanded ? Math.floor(this.bodyRows / 2) : 1;
 	}

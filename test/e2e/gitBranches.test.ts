@@ -22,16 +22,16 @@ import { copied, KEY, MOUSE, type App, type Fixture } from './harness.js';
 const statusShows = (app: App, value: string | RegExp) => (): boolean =>
 	typeof value === 'string' ? app.status.includes(value) : value.test(app.status);
 
-describe('gałęzie w programie', { concurrency: 4 }, () => {
-	it('pokazuje gałąź na pasku stanu, także zmienioną w terminalu', () =>
+describe('branches in the program', { concurrency: 4 }, () => {
+	it('shows the branch on the status bar, also one changed in the terminal', () =>
 		withRepository(async (app, repository) => {
-			await app.until(statusShows(app, '⎇ main'), 'gałąź na pasku stanu');
+			await app.until(statusShows(app, '⎇ main'), 'branch on the status bar');
 			await stopsDrawing(app);
 			repository.git('checkout', '-q', '-b', 'z-terminala');
-			await app.until(statusShows(app, '⎇ z-terminala'), 'gałąź zmieniona poza programem');
+			await app.until(statusShows(app, '⎇ z-terminala'), 'branch changed outside the program');
 		}));
 
-	it('w niezaufanym repozytorium nie pokazuje gałęzi, a polecenie prowadzi do pytania o zaufanie', async () => {
+	it('in an untrusted repository shows no branch, and the command leads to the trust question', async () => {
 		const trap = createScript('pulapka', 'touch "$0.uruchomiono"');
 		await withRepository(
 			async app => {
@@ -40,24 +40,24 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 				assert.doesNotMatch(app.status, /⎇/);
 				await app.press(run('git checkout to'), 'Do you trust');
 				assert.equal(fs.existsSync(`${trap.file}.uruchomiono`), false);
-				await app.press(KEY.enter, statusShows(app, '⎇ main'), 'gałąź po zgodzie');
+				await app.press(KEY.enter, statusShows(app, '⎇ main'), 'branch after the approval');
 			},
 			{ isTrusted: false, change: repository => repository.git('config', 'core.fsmonitor', trap.file) },
 		).finally(trap.remove);
 	});
 
-	it('przełącza na gałąź wybraną z listy, a otwarty plik pokazuje jej treść', () =>
+	it('switches to a branch chosen from the list, and the open file shows its content', () =>
 		withRepository(
 			async (app, repository) => {
 				await app.press(KEY.ctrl('p') + 'a.txt', /a\.txt +(file|recently)/);
 				await app.press(KEY.enter, /1 {2}raz/);
-				await app.until(statusShows(app, '⎇ main'), 'gałąź');
+				await app.until(statusShows(app, '⎇ main'), 'branch');
 				await app.press(MOUSE.click(app.find('⎇ main')), 'Create new branch...');
 				await app.until(/^.*inna +.*Zmiana na innej/);
 				assert.match(text(app), /│ \+ Create new branch from\.\.\. .*\n.*branches/);
-				// Podobna nazwa jest na liście wyżej, ale wybrana ma być dokładnie ta wpisana.
+				// A similar name is higher on the list, but exactly the typed one should be selected.
 				await app.press('inna', hasNot(app, /^.*│ main /m));
-				await app.press(KEY.enter, statusShows(app, /⎇ inna /), 'inna gałąź');
+				await app.press(KEY.enter, statusShows(app, /⎇ inna /), 'another branch');
 				await app.until(/1 {2}inny/);
 				assert.equal(current(repository), 'inna');
 			},
@@ -72,34 +72,30 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('tworzy gałąź: z nazwy wpisanej na liście albo w osobnym polu', () =>
+	it('creates a branch: from a name typed on the list or in a separate field', () =>
 		withRepository(async (app, repository) => {
-			await app.until(statusShows(app, '⎇ main'), 'gałąź');
-			// Bez czekania: lista ma przejąć klawisze od razu po poleceniu.
+			await app.until(statusShows(app, '⎇ main'), 'branch');
+			// Without waiting: the list should take over the keys right after the command.
 			await app.press(run('git checkout to') + 'nowa praca', /│ \+ Create new branch\.\.\. /);
-			await app.press(KEY.enter, statusShows(app, '⎇ nowa-praca'), 'nowa gałąź');
+			await app.press(KEY.enter, statusShows(app, '⎇ nowa-praca'), 'new branch');
 			assert.equal(current(repository), 'nowa-praca');
 
-			// Pierwsze na liście jest „Create Branch From...”, jak w VS Code.
+			// "Create Branch From..." is first on the list, as in VS Code.
 			await app.press(KEY.f1 + 'git create branch' + KEY.down + KEY.enter + 'main', 'Branch "main" already exists');
 			await app.press(KEY.enter + ' 2', 'The new branch will be "main-2"');
-			await app.press(KEY.enter, statusShows(app, '⎇ main-2'), 'druga gałąź');
+			await app.press(KEY.enter, statusShows(app, '⎇ main-2'), 'second branch');
 
 			commit(repository, 'n.txt', 'n\n');
-			await app.press(
-				run('git create branch from') + 'nowa' + KEY.enter + 'od-nowej' + KEY.enter,
-				statusShows(app, '⎇ od-nowej'),
-				'trzecia',
-			);
+			await app.press(run('git create branch from') + 'nowa' + KEY.enter + 'od-nowej' + KEY.enter, statusShows(app, '⎇ od-nowej'), 'third');
 			assert.equal(repository.git('rev-parse', 'od-nowej'), repository.git('rev-parse', 'nowa-praca'));
 		}));
 
-	it('usuwa gałąź, a o niescaloną pyta', () =>
+	it('deletes a branch, and asks about an unmerged one', () =>
 		withRepository(
 			async (app, repository) => {
-				await app.until(statusShows(app, '⎇ main'), 'gałąź');
+				await app.until(statusShows(app, '⎇ main'), 'branch');
 				await app.press(run('git delete branch'), /│ niescalona/);
-				assert.doesNotMatch(text(app), /│ main /, 'bieżącej gałęzi usunąć się nie da');
+				assert.doesNotMatch(text(app), /│ main /, 'the current branch cannot be deleted');
 				await app.press(KEY.enter, 'is not fully merged');
 				await app.press(KEY.escape, hasNot(app, 'fully merged'));
 				assert.match(repository.git('branch'), /niescalona/);
@@ -117,7 +113,7 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	describe('zmiany, które przełączenie by nadpisało', () => {
+	describe('changes that a switch would overwrite', () => {
 		const change = (repository: TestRepository): void => {
 			repository.git('checkout', '-q', '-b', 'inna');
 			commit(repository, 'a.txt', 'RAZ\ndwa\ntrzy\n');
@@ -126,16 +122,12 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 		};
 		const toOther = run('git checkout to') + 'inna' + KEY.enter;
 
-		it('chowa i przywraca', () =>
+		it('stashes and restores', () =>
 			withRepository(
 				async (app, repository) => {
-					await app.until(statusShows(app, '⎇ main'), 'gałąź');
+					await app.until(statusShows(app, '⎇ main'), 'branch');
 					await app.press(toOther, 'would be overwritten by checkout');
-					assert.match(
-						text(app),
-						/\[Stash & Checkout\] {3}Migrate {4}Force Checkout {4}Cancel/,
-						'wszystkie przyciski mieszczą się w oknie',
-					);
+					assert.match(text(app), /\[Stash & Checkout\] {3}Migrate {4}Force Checkout {4}Cancel/, 'all buttons fit in the window');
 					await app.press(KEY.enter, 'Your changes were stashed');
 					assert.deepEqual([current(repository), repository.status()], ['inna', []]);
 					repository.git('checkout', '-q', 'main');
@@ -146,78 +138,78 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 				{ change },
 			));
 
-		it('przenosi na drugą gałąź', () =>
+		it('moves to the other branch', () =>
 			withRepository(
 				async (app, repository) => {
-					await app.until(statusShows(app, '⎇ main'), 'gałąź');
+					await app.until(statusShows(app, '⎇ main'), 'branch');
 					await app.press(toOther, 'would be overwritten by checkout');
-					await app.press(KEY.tab + KEY.enter, statusShows(app, '⎇ inna'), 'inna gałąź');
+					await app.press(KEY.tab + KEY.enter, statusShows(app, '⎇ inna'), 'another branch');
 					assert.equal(repository.read('a.txt'), 'RAZ\ndwa\nTRZY\n');
 				},
 				{ change },
 			));
 
-		it('odrzuca dopiero po drugim potwierdzeniu', () =>
+		it('discards only after a second confirmation', () =>
 			withRepository(
 				async (app, repository) => {
-					await app.until(statusShows(app, '⎇ main'), 'gałąź');
+					await app.until(statusShows(app, '⎇ main'), 'branch');
 					await app.press(toOther, 'would be overwritten by checkout');
 					await app.press(KEY.tab + KEY.tab + KEY.enter, 'FOREVER LOST');
 					await app.press(KEY.escape, hasNot(app, 'FOREVER LOST'));
 					assert.deepEqual([current(repository), repository.status()], ['main', [' M a.txt']]);
 					await app.press(toOther, 'would be overwritten by checkout');
 					await app.press(KEY.tab + KEY.tab + KEY.enter, 'FOREVER LOST');
-					await app.press(KEY.enter, statusShows(app, '⎇ inna'), 'inna gałąź');
+					await app.press(KEY.enter, statusShows(app, '⎇ inna'), 'another branch');
 					assert.equal(repository.read('a.txt'), 'RAZ\ndwa\ntrzy\n');
 				},
 				{ change },
 			));
 	});
 
-	describe('inny serwer', () => {
-		it('publikuje nową gałąź, a potem wysyła i pobiera commity', () =>
+	describe('another server', () => {
+		it('publishes a new branch, then pushes and pulls commits', () =>
 			withRepository(async (app, repository, fixture) => {
-				await app.until(statusShows(app, '⎇ main'), 'gałąź');
+				await app.until(statusShows(app, '⎇ main'), 'branch');
 				await app.press(run('git push'), 'no remotes configured to push to');
 				await app.press(KEY.escape, hasNot(app, 'no remotes'));
 				const remote = addRemote(repository, fixture);
 				repository.git('checkout', '-q', '-b', 'praca');
-				await app.until(statusShows(app, '⇡ Publish'), 'gałęzi nie ma na serwerze');
+				await app.until(statusShows(app, '⇡ Publish'), 'the branch is not on the server');
 				await app.press(OPEN_GIT, '⇡ Publish Branch');
 				await app.press(KEY.tab, '[⇡ Publish Branch]');
 				await app.press(KEY.enter, 'Published to origin/praca');
 				assert.equal(repository.git('-C', remote, 'branch', '--list', 'praca').trim(), 'praca');
-				await app.until(statusShows(app, /↻ /), 'gałąź połączona');
+				await app.until(statusShows(app, /↻ /), 'branch connected');
 
 				commit(repository, 'n.txt', 'n\n');
 				await app.until(/↻ Sync Changes 0↓ 1↑/);
-				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'commit do wysłania');
+				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'commit to push');
 				await app.press(KEY.enter, 'pull and push commits from');
 				await app.press(KEY.tab + KEY.enter, 'Synchronized with origin/praca');
 				assert.equal(repository.git('-C', remote, 'log', '-1', '--format=%s', 'praca').trim(), 'n.txt');
 
-				// Drugi raz program już nie pyta.
+				// The second time the program no longer asks.
 				commit(repository, 'm.txt', 'm\n');
-				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'następny commit');
-				await app.press(MOUSE.click(app.find('↻ 0↓ 1↑')), hasNot(app, /0↓ 1↑|Syncing/), 'commit wysłany');
+				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'next commit');
+				await app.press(MOUSE.click(app.find('↻ 0↓ 1↑')), hasNot(app, /0↓ 1↑|Syncing/), 'commit pushed');
 				assert.equal(repository.git('-C', remote, 'log', '-1', '--format=%s', 'praca').trim(), 'm.txt');
 			}));
 
-		it('gdy commity są po obu stronach, pyta, jak je połączyć', () =>
+		it('when there are commits on both sides, asks how to join them', () =>
 			withRepository(async (app, repository, fixture) => {
 				addRemote(repository, fixture);
 				pushFromElsewhere(repository, fixture, 'z.txt', 'z\n');
 				commit(repository, 'n.txt', 'n\n');
-				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'commit do wysłania');
+				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'commit to push');
 				await app.press(run('git push'), 'Try running "Pull" first');
 				await app.press(KEY.escape, hasNot(app, 'Try running'));
-				await app.press(run('git fetch'), statusShows(app, '↻ 1↓ 1↑'), 'po pobraniu widać, że trzeba połączyć');
+				await app.press(run('git fetch'), statusShows(app, '↻ 1↓ 1↑'), 'after fetching it is visible that they need joining');
 				await app.press(run('git pull'), 'have new commits');
 				await app.press(KEY.tab + KEY.enter, 'Pulled from origin/main');
 				assert.deepEqual(repository.git('log', '--format=%s').trim().split('\n'), ['n.txt', 'zdalny', 'Początek']);
 			}));
 
-		it('pytanie zadane w tle czeka, aż użytkownik odpowie na poprzednie', async () => {
+		it('a question asked in the background waits until the user answers the previous one', async () => {
 			const ssh = createScript('ssh', 'while [ ! -e "$0.dalej" ]; do sleep 0.05; done\nexec git-upload-pack "$(cat "$0.adres")"');
 			await withRepository(async (app, repository, fixture) => {
 				fs.writeFileSync(`${ssh.file}.adres`, addRemote(repository, fixture));
@@ -227,83 +219,83 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 				repository.git('config', 'ssh.variant', 'ssh');
 				repository.git('remote', 'set-url', 'origin', 'git@serwer:x.git');
 				repository.write('a.txt', 'zmiana\n');
-				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'commit do wysłania');
-				await app.press(OPEN_GIT, shows(app, ['⌄ Changes 1', 'a.txt M']), 'lista zmian');
-				await app.press(run('git pull'), statusShows(app, 'Syncing...'), 'trwa pobieranie');
+				await app.until(statusShows(app, '↻ 0↓ 1↑'), 'commit to push');
+				await app.press(OPEN_GIT, shows(app, ['⌄ Changes 1', 'a.txt M']), 'list of changes');
+				await app.press(run('git pull'), statusShows(app, 'Syncing...'), 'pulling in progress');
 				await app.press(KEY.backspace, "discard changes in 'a.txt'?");
 				fs.writeFileSync(`${ssh.file}.dalej`, '');
-				await app.until(statusShows(app, '↻ Syncing...'), 'pytanie w tle');
+				await app.until(statusShows(app, '↻ Syncing...'), 'question in the background');
 				await stopsDrawing(app);
 				assert.match(text(app), /discard changes in 'a\.txt'\?/);
 				await app.press(KEY.enter, 'have new commits');
-				// Następne pytanie pojawia się od razu, a zmiany Git odrzuca jeszcze w tle.
-				await app.until(hasNot(app, 'a.txt'), 'zmiany odrzucone');
+				// The next question appears right away, while Git still discards the changes in the background.
+				await app.until(hasNot(app, 'a.txt'), 'changes discarded');
 				assert.deepEqual(repository.status(), []);
 				await app.press(KEY.enter, 'Pulled from origin/main');
 			}).finally(ssh.remove);
 		});
 
-		it('konflikt w rebase rozwiązuje się na liście zmian', () =>
+		it('a rebase conflict is resolved on the list of changes', () =>
 			withRepository(async (app, repository, fixture) => {
 				addRemote(repository, fixture);
 				pushFromElsewhere(repository, fixture, 'a.txt', 'z serwera\n');
 				commit(repository, 'a.txt', 'moje\n', 'Mój commit');
 				await app.press(OPEN_GIT, 'Message (');
 				await app.press(run('git pull (rebase)'), 'There are merge conflicts');
-				await app.until(statusShows(app, '(Rebasing)'), 'rebase w toku');
-				await app.until(shows(app, ['⌄ Merge Changes 1', 'a.txt !']), 'konflikt na liście');
+				await app.until(statusShows(app, '(Rebasing)'), 'rebase in progress');
+				await app.until(shows(app, ['⌄ Merge Changes 1', 'a.txt !']), 'conflict on the list');
 				repository.write('a.txt', 'razem\n');
-				await app.press(KEY.tab.repeat(2) + '+', shows(app, ['⌄ Staged Changes 1', 'a.txt M']), 'konflikt rozwiązany');
+				await app.press(KEY.tab.repeat(2) + '+', shows(app, ['⌄ Staged Changes 1', 'a.txt M']), 'conflict resolved');
 				await app.press(KEY.shiftTab, '[✓ Continue]');
 				await app.press(KEY.enter, 'Rebase completed');
-				await app.until(statusShows(app, /⎇ main .*↻ 0↓ 1↑/), 'z powrotem na gałęzi');
+				await app.until(statusShows(app, /⎇ main .*↻ 0↓ 1↑/), 'back on the branch');
 				assert.deepEqual(repository.git('log', '--format=%s').trim().split('\n'), ['Mój commit', 'zdalny', 'Początek']);
 			}));
 
-		it('z rozpoczętego scalania można zrezygnować', () =>
+		it('a merge in progress can be aborted', () =>
 			withRepository(async (app, repository, fixture) => {
 				addRemote(repository, fixture);
 				pushFromElsewhere(repository, fixture, 'a.txt', 'z serwera\n');
 				commit(repository, 'a.txt', 'moje\n');
-				await app.until(statusShows(app, '⎇ main'), 'gałąź');
+				await app.until(statusShows(app, '⎇ main'), 'branch');
 				await app.press(KEY.f1 + 'git abort merge', 'similar commands');
-				assert.doesNotMatch(text(app), /│ Git: Abort/, 'nie ma czego przerywać');
+				assert.doesNotMatch(text(app), /│ Git: Abort/, 'there is nothing to abort');
 				await app.press(KEY.escape, hasNot(app, 'similar commands'));
 				await app.press(run('git pull'), 'have new commits');
 				await app.press(KEY.enter, 'merge conflicts');
-				await app.until(statusShows(app, '(Merging)'), 'scalanie w toku');
-				await app.press(run('git abort merge'), () => !app.status.includes('Merging'), 'scalanie przerwane');
+				await app.until(statusShows(app, '(Merging)'), 'merge in progress');
+				await app.press(run('git abort merge'), () => !app.status.includes('Merging'), 'merge aborted');
 				assert.equal(repository.read('a.txt'), 'moje\n');
 			}));
 	});
 
-	describe('hasła', () => {
+	describe('passwords', () => {
 		const PASSWORD = 'tajne ą"$(x)';
 		const withPassword = (run: (app: App, repository: TestRepository, fixture: Fixture) => Promise<void>): Promise<void> =>
 			withRepository(async (app, repository, fixture) => {
 				const remote = await serveRepository(addRemote(repository, fixture), { user: 'ja', password: PASSWORD });
 				repository.git('remote', 'set-url', 'origin', remote.url);
 				try {
-					await app.until(statusShows(app, '↻'), 'połączona gałąź');
+					await app.until(statusShows(app, '↻'), 'branch connected');
 					await run(app, repository, fixture);
 				} finally {
 					remote.close();
 				}
 			});
 
-		it('pyta w oknie, a hasła nie pokazuje ani nie kopiuje', () =>
+		it('asks in a window, and neither shows nor copies the password', () =>
 			withPassword(async (app, _repository, fixture) => {
 				await app.press(run('git fetch'), /Username for 'http:\/\/127/);
 				await app.press('ja', /│ ja /);
 				await app.press(KEY.enter, /Password for 'http:\/\/ja@127/);
 				await app.press(PASSWORD.slice(0, -1), new RegExp(`│ ${'•'.repeat(PASSWORD.length - 1)} `));
-				// Ani kopiowanie, ani wycinanie nie może wynieść hasła do schowka.
+				// Neither copying nor cutting may carry the password out to the clipboard.
 				app.send(KEY.ctrl('a'), KEY.ctrl('c'), KEY.ctrl('x'), KEY.end);
 				await app.press(PASSWORD.slice(-1), new RegExp(`│ ${'•'.repeat(PASSWORD.length)} `));
 				await app.press(KEY.enter, 'Fetched the latest commits');
 				assert.deepEqual(copied(app), []);
 				assert.doesNotMatch(app.output, /tajne/);
-				// W następnym oknie nie da się go odzyskać cofaniem.
+				// In the next window it cannot be recovered with undo.
 				await app.press(KEY.ctrl('p') + KEY.ctrl('z'), 'Search files by name');
 				assert.doesNotMatch(app.output, /tajne/);
 				for (const log of fs.readdirSync(path.join(fixture.data, 'logs'))) {
@@ -311,18 +303,18 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 				}
 			}));
 
-		it('Escape przerywa bez komunikatu o błędzie, a kliknięcie obok nie zamyka pytania', () =>
+		it('Escape stops without an error message, and a click outside does not close the question', () =>
 			withPassword(async app => {
 				await app.press(run('git fetch'), 'Username for');
-				await app.until(statusShows(app, 'Syncing...'), 'trwa pobieranie');
+				await app.until(statusShows(app, 'Syncing...'), 'pulling in progress');
 				await app.press(MOUSE.click({ x: 60, y: 20 }) + 'x', /│ x /);
 				await app.press(KEY.escape, hasNot(app, 'Username for'));
-				await app.until(() => !app.status.includes('Syncing'), 'koniec pobierania');
+				await app.until(() => !app.status.includes('Syncing'), 'end of pulling');
 				await stopsDrawing(app);
 				assert.doesNotMatch(text(app), /⊗|Canceled/);
 			}));
 
-		it('z nieznanym serwerem SSH łączy się dopiero po wybraniu „yes”', async () => {
+		it('connects to an unknown SSH server only after "yes" is chosen', async () => {
 			const ssh = createScript(
 				'ssh',
 				`test "$("$SSH_ASKPASS" "The authenticity of host 'serwer (1.2.3.4)' can't be established.
@@ -335,13 +327,13 @@ exec git-upload-pack "$(cat "$0.adres")"`,
 				repository.git('config', 'core.sshCommand', ssh.file);
 				repository.git('config', 'ssh.variant', 'ssh');
 				repository.git('remote', 'set-url', 'origin', 'git@serwer:x.git');
-				await app.until(statusShows(app, '↻'), 'połączona gałąź');
+				await app.until(statusShows(app, '↻'), 'branch connected');
 				const ask = run('git fetch');
 				await app.press(ask, 'key fingerprint is SHA256:abc.');
 				assert.match(text(app), /Are you sure you want to continue connecting\?/);
-				// Enter wciśnięty przypadkiem oznacza odmowę.
+				// Enter pressed by accident means a refusal.
 				await app.press(KEY.enter, hasNot(app, 'fingerprint'));
-				await app.until(() => !app.status.includes('Syncing'), 'przerwane');
+				await app.until(() => !app.status.includes('Syncing'), 'stopped');
 				assert.doesNotMatch(text(app), /Fetched/);
 				await app.press(ask, 'key fingerprint is SHA256:abc.');
 				await app.press(KEY.down + KEY.enter, 'Fetched the latest commits');
@@ -349,21 +341,21 @@ exec git-upload-pack "$(cat "$0.adres")"`,
 		});
 	});
 
-	it('znaki sterujące w nazwie gałęzi i w pytaniu serwera nie trafiają do terminala', async () => {
+	it("control characters in a branch name and in a server's question do not reach the terminal", async () => {
 		const ssh = createScript('ssh', `"$SSH_ASKPASS" "$(printf 'zle\\033]0;tytul\\007 pytanie')"; exit 255`);
 		await withRepository(async (app, repository) => {
 			repository.git('remote', 'add', 'origin', 'git@serwer:x.git');
 			repository.git('config', 'core.sshCommand', ssh.file);
-			await app.until(statusShows(app, 'Publish'), 'gałąź do wysłania');
+			await app.until(statusShows(app, 'Publish'), 'branch to push');
 			await app.press(run('git fetch'), /zle.*pytanie/);
 			assert.ok(!app.output.includes('\x1b]0;tytul'));
 		}).finally(ssh.remove);
 	});
 
-	it('mieści się w oknie 80×24, a długa nazwa gałęzi się skraca', () =>
+	it('fits in an 80×24 window, and a long branch name is shortened', () =>
 		withRepository(
 			async app => {
-				await app.until(statusShows(app, /⎇ bardzo-dluga-nazwa.*…/), 'skrócona gałąź');
+				await app.until(statusShows(app, /⎇ bardzo-dluga-nazwa.*…/), 'shortened branch');
 				await app.press(run('git checkout to'), 'Create new branch from...');
 				await app.until('branches');
 				assert.ok(app.screen.every(line => line.length <= 80));

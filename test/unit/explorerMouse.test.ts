@@ -41,7 +41,7 @@ const src = item('src', root, true),
 	srcFile = item('b.ts', src, false),
 	rootFile = item('c.ts', root, false);
 
-describe('przeciąganie w eksploratorze', () => {
+describe('dragging in the Explorer', () => {
 	let log: string[], canScroll: boolean;
 	const mouse = (target: ExplorerItem): ExplorerItemMouse =>
 		new ExplorerItemMouse(target, {
@@ -63,17 +63,17 @@ describe('przeciąganie w eksploratorze', () => {
 	afterEach(() => mock.timers.reset());
 
 	const cases: [string, ExplorerItem, ExplorerItem, string | undefined][] = [
-		['plik do katalogu', rootFile, src, 'src'],
-		['plik na inny plik trafia do jego katalogu', rootFile, deepFile, 'lib'],
-		['plik do głównego katalogu', deepFile, root, 'p'],
-		['plik na plik z głównego katalogu', deepFile, rootFile, 'p'],
-		['katalog do innego katalogu', src, docs, 'docs'],
-		['plik zostaje w swoim katalogu', srcFile, src, undefined],
-		['plik obok pliku z tego samego katalogu', srcFile, lib, 'lib'],
-		['katalog na siebie', src, src, undefined],
-		['katalog do własnego wnętrza', src, lib, undefined],
-		['katalog na plik w swoim wnętrzu', src, deepFile, undefined],
-		['głównego katalogu nie można przenieść', root, docs, undefined],
+		['file to a folder', rootFile, src, 'src'],
+		['a file onto another file goes to its folder', rootFile, deepFile, 'lib'],
+		['file to the root folder', deepFile, root, 'p'],
+		['file onto a file from the root folder', deepFile, rootFile, 'p'],
+		['folder to another folder', src, docs, 'docs'],
+		['a file stays in its folder', srcFile, src, undefined],
+		['file next to a file from the same folder', srcFile, lib, 'lib'],
+		['folder onto itself', src, src, undefined],
+		['folder into itself', src, lib, undefined],
+		['folder onto a file inside it', src, deepFile, undefined],
+		['the root folder cannot be moved', root, docs, undefined],
 	];
 	for (const [name, source, over, expected] of cases) {
 		it(name, () => {
@@ -85,17 +85,17 @@ describe('przeciąganie w eksploratorze', () => {
 		});
 	}
 
-	it('poza drzewem i prawym przyciskiem niczego nie przenosi', () => {
+	it('outside the tree and with the right button moves nothing', () => {
 		const dragged = mouse(rootFile);
 		dragged.drag(event(), mouse(src));
 		dragged.drag(event(), {});
-		assert.equal(dragged.dropFolder, undefined, 'wskaźnik wyszedł z drzewa');
+		assert.equal(dragged.dropFolder, undefined, 'the pointer left the tree');
 		dragged.drag(event('right'), mouse(src));
 		dragged.release();
 		assert.deepEqual(log, []);
 	});
 
-	it('powrót na początek nie otwiera pliku, a drgnięcie w miejscu nadal klika', () => {
+	it('going back to the start does not open the file, and a twitch in place still clicks', () => {
 		const moved = mouse(rootFile);
 		moved.drag(event(), mouse(src));
 		moved.drag(event(), mouse(rootFile));
@@ -104,35 +104,35 @@ describe('przeciąganie w eksploratorze', () => {
 		assert.deepEqual(log, []);
 		const still = mouse(rootFile);
 		canScroll = true;
-		assert.equal(still.drag(event(), mouse(rootFile)), false, 'nie przewija, zanim wskaźnik opuści pozycję');
+		assert.equal(still.drag(event(), mouse(rootFile)), false, 'does not scroll before the pointer leaves the item');
 		still.release();
 		still.click(event());
 		assert.deepEqual(log, ['click']);
 	});
 
-	it('rozwija katalog po chwili i tylko raz', () => {
+	it('expands a folder after a moment and only once', () => {
 		docs.isExpanded = src.isExpanded = false;
 		const dragged = mouse(rootFile);
-		assert.equal(dragged.drag(event(), mouse(src)), true, 'czeka');
+		assert.equal(dragged.drag(event(), mouse(src)), true, 'waits');
 		mock.timers.tick(400);
-		assert.equal(dragged.drag(event(), mouse(docs)), true, 'inny katalog liczy od nowa');
+		assert.equal(dragged.drag(event(), mouse(docs)), true, 'another folder starts counting anew');
 		mock.timers.tick(499);
 		assert.equal(dragged.drag(event(), mouse(docs)), true);
 		mock.timers.tick(1);
 		assert.equal(dragged.drag(event(), mouse(docs)), false);
 		docs.isExpanded = false;
 		mock.timers.tick(1000);
-		assert.equal(dragged.drag(event(), mouse(docs)), false, 'po nieudanym wczytaniu nie próbuje w kółko');
+		assert.equal(dragged.drag(event(), mouse(docs)), false, 'after a failed load does not keep trying');
 		assert.deepEqual(log, ['expand docs']);
 	});
 
-	it('na krawędzi listy powtarza przewijanie', () => {
+	it('at the edge of the list repeats the scrolling', () => {
 		canScroll = true;
 		assert.equal(mouse(rootFile).drag(event(), mouse(src)), true);
 	});
 });
 
-describe('przeciąganie kart', () => {
+describe('dragging tabs', () => {
 	let moved: number[];
 	const tab = (index: number): TabMouse => new TabMouse(index, {}, target => moved.push(target));
 	const drop = (from: number, over: MouseTarget | undefined, button?: MouseEvent['button']): number[] => {
@@ -143,12 +143,12 @@ describe('przeciąganie kart', () => {
 		return moved;
 	};
 
-	it('karta zajmuje miejsce tej, na którą ją upuszczono', () => {
+	it('a tab takes the place of the one it was dropped on', () => {
 		assert.deepEqual(drop(0, tab(2)), [2]);
 		assert.deepEqual(drop(2, tab(0)), [0]);
-		assert.deepEqual(drop(0, new TabPlace(1, {})), [1], '× i puste miejsce też działają');
+		assert.deepEqual(drop(0, new TabPlace(1, {})), [1], '× and the empty space work too');
 	});
-	it('na sobie, poza paskiem i innym przyciskiem zostaje', () => {
+	it('on itself, outside the bar and with another button it stays', () => {
 		assert.deepEqual(drop(1, tab(1)), []);
 		assert.deepEqual(drop(1, {}), []);
 		assert.deepEqual(drop(1, undefined), []);
@@ -164,11 +164,11 @@ describe('przeciąganie kart', () => {
 		});
 		return row.map(span => span.text).join('');
 	};
-	it('pokazuje, gdzie stanie karta', () => {
+	it('shows where the tab will go', () => {
 		assert.equal(strip(undefined), '▎a ×  b ×           ');
 		assert.equal(strip(0), '┃a ×  b ×           ');
 		assert.equal(strip(1), '▎a × ┃b ×           ');
 		assert.equal(strip(2), '▎a ×  b × ┃         ');
-		assert.equal(strip(2, 10), '▎a ×  b × ', 'bez miejsca za ostatnią');
+		assert.equal(strip(2, 10), '▎a ×  b × ', 'without space after the last one');
 	});
 });

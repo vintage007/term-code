@@ -5,8 +5,8 @@ import { readTextFile, type Replacement } from '../editor/document.js';
 const BYTE_ORDER_MARK = '\ufeff';
 
 /**
- * Zamienia fragmenty w pliku, który nie jest otwarty. Zwraca zamienione; pomija te, których treść się zmieniła.
- * Reszta pliku zostaje bez zmian co do bajtu, a zapis odmawia, gdy ktoś zmienił plik po odczycie.
+ * Replaces parts in a file that is not open. Returns the replaced ones; skips those whose content has changed. The rest of the file stays
+ * unchanged to the byte, and saving refuses when someone changed the file after it was read.
  */
 export async function replaceOnDisk(uri: URI, replacements: readonly Replacement[], files: IFileService): Promise<Replacement[]> {
 	const { text, version } = await readTextFile(uri, files);
@@ -17,7 +17,7 @@ export async function replaceOnDisk(uri: URI, replacements: readonly Replacement
 	return result.applied;
 }
 
-/** Wiersze liczy jak ripgrep: kończy je tylko `\n`, a znacznik BOM nie ma kolumny. */
+/** Counts lines like ripgrep: only `\n` ends them, and the BOM has no column. */
 export function applyReplacements(source: string, replacements: readonly Replacement[]): { text: string; applied: Replacement[] } {
 	const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '',
 		text = source.slice(mark.length);

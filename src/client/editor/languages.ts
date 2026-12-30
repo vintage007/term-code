@@ -27,7 +27,7 @@ import { configurationRegistry } from '../settings/schema.js';
 import type { Theme } from '../theme.js';
 import { withRetries } from './patientGrammar.js';
 
-/** Dłuższych linii VS Code też nie koloruje (`editor.maxTokenizationLineLength`). */
+/** VS Code does not highlight longer lines either (`editor.maxTokenizationLineLength`). */
 const MAX_TOKENIZED_LINE_LENGTH = 20_000;
 const TOKEN_TYPES: Record<string, StandardTokenType> = {
 	string: StandardTokenType.String,
@@ -59,11 +59,11 @@ interface GrammarData {
 interface LanguagesData {
 	readonly languages: LanguageData[];
 	readonly grammars: GrammarData[];
-	/** Ustawienia domyślne dla języków, np. `"[yaml]": { "editor.tabSize": 2 }`. */
+	/** Default settings for languages, e.g. `"[yaml]": { "editor.tabSize": 2 }`. */
 	readonly defaults: Record<string, Record<string, unknown>>;
 }
 
-/** Języki z wbudowanych rozszerzeń VS Code. Gramatykę i ustawienia wczytujemy dopiero, gdy ktoś otworzy plik w danym języku. */
+/** Languages from the built-in VS Code extensions. We load the grammar and settings only when someone opens a file in that language. */
 export class Languages extends Disposable {
 	private readonly configurationLoads = new Map<string, Promise<void>>();
 	private readonly grammarLoads = new Set<string>();
@@ -80,7 +80,7 @@ export class Languages extends Disposable {
 		this._register(languageService.onDidRequestBasicLanguageFeatures(id => void this.prepare(id)));
 		this._register(languageService.onDidRequestRichLanguageFeatures(id => this.colorize(id)));
 		this._register(
-			// Bez wczytanych gramatyk nie ma czego kolorować, a przy wczytywaniu trafi do nich bieżący motyw.
+			// Without loaded grammars there is nothing to highlight, and while loading they get the current theme.
 			theme.onDidChange(() => void this.grammars?.then(factory => this.applyTheme(factory)).catch(error => reportError(error.message))),
 		);
 	}
@@ -100,7 +100,7 @@ export class Languages extends Disposable {
 		return languages;
 	}
 
-	/** Kończy się, gdy działają polecenia zależne od języka, np. komentowanie. Kolory dochodzą później. */
+	/** Finishes when commands that depend on the language work, e.g. commenting. The colors come later. */
 	prepare(id: string): Promise<void> {
 		let load = this.configurationLoads.get(id);
 		if (!load) {
@@ -153,7 +153,7 @@ export class Languages extends Disposable {
 				false,
 			),
 		);
-		// Np. JavaScript w pliku HTML: komentowanie i nawiasy mają działać według języka osadzonego.
+		// E.g. JavaScript in an HTML file: commenting and brackets should follow the embedded language.
 		store.add(
 			support.onDidEncounterLanguage(encoded =>
 				this.languageService.requestBasicLanguageFeatures(languageIdCodec.decodeLanguageId(encoded)),

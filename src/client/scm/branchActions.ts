@@ -8,7 +8,7 @@ import { pickRef, type RefCommand } from './refPicker.js';
 const CREATE_BRANCH: RefCommand = { label: '+ Create new branch...' },
 	CREATE_BRANCH_FROM: RefCommand = { label: '+ Create new branch from...' };
 
-/** Gałęzie. Pytania i kolejność kroków są takie jak w `commands.ts` z rozszerzenia Git w VS Code. */
+/** Branches. The questions and the order of steps are as in `commands.ts` from the Git extension in VS Code. */
 export class BranchActions {
 	constructor(
 		private readonly repository: GitRepository,
@@ -35,7 +35,7 @@ export class BranchActions {
 			await this.createBranch(isFromOtherRef);
 		}
 	}
-	/** Gałąź dla commita, który zaraz powstanie. Zmiany wybrane do niego zostają wybrane. Zwraca `false` po rezygnacji. */
+	/** A branch for a commit that is about to be made. The changes staged for it stay staged. Returns `false` if the user cancels. */
 	async createForCommit(): Promise<boolean> {
 		const newBranch = (await this.start()) && (await askBranchName(this.host.quickInput, this.branchNames()));
 		return newBranch ? this.switchTo({ ref: undefined, newBranch }) : false;
@@ -48,7 +48,7 @@ export class BranchActions {
 			}
 		}
 	}
-	/** Pliki wracają do stanu z tego commita, a następne commity nie należą do żadnej gałęzi. */
+	/** The files go back to the state from this commit, and following commits belong to no branch. */
 	async checkoutCommit({ id }: GitCommit): Promise<void> {
 		if (await this.start()) {
 			await this.switchTo({ ref: { type: 'commit', name: id }, newBranch: undefined });
@@ -84,7 +84,7 @@ export class BranchActions {
 		}
 	}
 
-	/** Rezygnuje z działania, które wstrzymał konflikt. */
+	/** Abandons an operation held up by a conflict. */
 	async abort(operation: GitOperation): Promise<void> {
 		const head = await this.start();
 		if (!head) {
@@ -101,7 +101,7 @@ export class BranchActions {
 		return startAction(this.repository, this.host);
 	}
 
-	/** `text` to nazwa wpisana już na liście gałęzi. */
+	/** `text` is a name already typed on the list of branches. */
 	private async createBranch(isFromOtherRef: boolean, text = ''): Promise<void> {
 		const { quickInput } = this.host,
 			source = isFromOtherRef ? await pickRef(quickInput, 'Select a ref to create the branch from', this.repository.refs()) : undefined;
@@ -118,7 +118,7 @@ export class BranchActions {
 		return new Set(refs.filter(({ type }) => type === 'branch').map(({ name }) => name));
 	}
 
-	/** Zwraca `false`, gdy użytkownik zrezygnował. */
+	/** Returns `false` when the user canceled. */
 	private async switchTo(target: Pick<GitCheckout, 'ref' | 'newBranch'>, localChanges: GitLocalChanges = 'keep'): Promise<boolean> {
 		const result = await this.repository.during('checkout', () => this.repository.checkout({ ...target, localChanges }));
 		if (result === 'done') {

@@ -1,9 +1,9 @@
 import { MenuId, MenuRegistry } from '../../upstream/commands.js';
 import { ContextKeyExpr, type ContextKeyExpression } from '../../upstream/editor.js';
 
-/** Stan okna, od którego zależy dostępność pozycji menu. Ustawia go okno programu przed każdym poleceniem. */
+/** The window state that the availability of menu items depends on. The program window sets it before every command. */
 export const MenuContext = {
-	/** Fokus jest na liście plików, w terminalu. Nazwy z VS Code. */
+	/** The focus is on the file list, in the terminal. Names from VS Code. */
 	inExplorer: ContextKeyExpr.has('filesExplorerFocus'),
 	inTerminal: ContextKeyExpr.has('terminalFocus'),
 	hasTerminalSelection: ContextKeyExpr.has('terminalTextSelected'),
@@ -11,50 +11,50 @@ export const MenuContext = {
 	hasEditor: ContextKeyExpr.has('editorIsOpen'),
 	hasFile: ContextKeyExpr.has('fileIsOpen'),
 	hasUnsavedFiles: ContextKeyExpr.has('dirtyWorkingCopies'),
-	/** Aktywny plik ma wersję na dysku. */
+	/** The active file has a version on disk. */
 	canRevert: ContextKeyExpr.has('activeEditorCanRevert'),
-	/** Zaznaczono pozycję w eksploratorze albo aktywny plik leży w otwartym katalogu. */
+	/** An item is selected in the Explorer, or the active file is in the open folder. */
 	hasSelectedItem: ContextKeyExpr.has('explorerItemSelected'),
-	/** Wycięto pozycję eksploratora. Nazwa z VS Code. */
+	/** An Explorer item was cut. The name is from VS Code. */
 	hasCutItem: ContextKeyExpr.has('explorerResourceCut'),
-	/** Wycięto albo skopiowano pozycję eksploratora. Nazwa z VS Code. */
+	/** An Explorer item was cut or copied. The name is from VS Code. */
 	canPasteFile: ContextKeyExpr.has('fileCopied'),
-	/** Te cztery dotyczą karty: aktywnej albo tej, na której otwarto menu. Nazwy z VS Code. */
+	/** These four concern a tab: the active one or the one on which the menu was opened. Names from VS Code. */
 	hasOtherEditors: ContextKeyExpr.notEquals('groupEditorsCount', '1'),
 	hasEditorsToTheRight: ContextKeyExpr.has('activeEditorIsLastInGroup').negate(),
 	isEditorDirty: ContextKeyExpr.has('activeEditorIsDirty'),
 	hasEditorFile: ContextKeyExpr.has('isFileSystemResource'),
-	/** Grupa wybranej zmiany na liście w widoku „Source Control”. Nazwa z VS Code. */
+	/** The group of the selected change on the list in the "Source Control" view. The name is from VS Code. */
 	inMergeGroup: ContextKeyExpr.equals('scmResourceGroup', 'merge'),
 	inStagedGroup: ContextKeyExpr.equals('scmResourceGroup', 'index'),
 	inChangesGroup: ContextKeyExpr.equals('scmResourceGroup', 'workingTree'),
-	/** Jest co zatwierdzić, jest co poprawić i jest dokąd wysłać bieżącą gałąź. */
+	/** There is something to commit, something to amend and somewhere to push the current branch. */
 	canCommit: ContextKeyExpr.has('scmCanCommit'),
 	canAmend: ContextKeyExpr.has('scmCanAmend'),
 	canPush: ContextKeyExpr.has('scmCanPush'),
-	/** Nazwa z VS Code. */
+	/** The name is from VS Code. */
 	isMerging: ContextKeyExpr.has('gitMergeInProgress'),
-	/** Fokus jest w historii commitów. Wartość to rodzaj wybranego wiersza. */
+	/** The focus is in the commit history. The value is the kind of the selected line. */
 	inHistory: ContextKeyExpr.has('scmHistoryRow'),
 	inComparison: ContextKeyExpr.equals('scmHistoryRow', 'comparison'),
-	/** Na wybranym commicie stoi bieżąca gałąź. */
+	/** The current branch is at the selected commit. */
 	isCurrentCommit: ContextKeyExpr.has('scmHistoryItemIsCurrent'),
-	/** Bieżąca gałąź ma odpowiednik na serwerze. Nazwa z VS Code. */
+	/** The current branch has a counterpart on the server. The name is from VS Code. */
 	hasRemoteBranch: ContextKeyExpr.has('scmCurrentHistoryItemRefHasRemote'),
-	/** Fokus jest w historii pliku pod eksploratorem. */
+	/** The focus is in the file history below the Explorer. */
 	inTimeline: ContextKeyExpr.has('timelineFocus'),
-	/** W eksploratorze zaznaczono katalog. Nazwa z VS Code. */
+	/** A folder is selected in the Explorer. The name is from VS Code. */
 	isFolderSelected: ContextKeyExpr.has('explorerResourceIsFolder'),
-	/** Plik z karty leży w otwartym katalogu. */
+	/** The file on the tab is in the open folder. */
 	isEditorInFolder: ContextKeyExpr.has('editorIsInFolder'),
 } as const;
 
-/** `&&` stoi przed literą, która wybiera pozycję, jak w VS Code. Bez spełnionego `isShown` pozycji w ogóle nie widać. */
+/** `&&` goes before the letter that chooses an item, as in VS Code. If `isShown` is not met, the item is not visible at all. */
 type MenuItem = readonly [id: string, title: string, isEnabled?: ContextKeyExpression, isShown?: ContextKeyExpression];
 
 /**
- * Menu „File”: nazwy, kolejność i litery są z VS Code. „New Folder”, „Rename” i „Delete Permanently” VS Code ma tylko
- * w menu pod prawym przyciskiem myszy.
+ * The "File" menu: names, order and letters are from VS Code. VS Code has "New Folder", "Rename" and "Delete Permanently" only in the
+ * right-click menu.
  */
 const GROUPS: Readonly<Record<string, readonly MenuItem[]>> = {
 	'1_new': [
@@ -93,7 +93,7 @@ export function registerMenu(menu: MenuId, groups: Readonly<Record<string, reado
 
 export function registerFileMenu(): void {
 	registerMenu(MenuId.MenubarFileMenu, GROUPS);
-	// Jedyna pozycja, która pokazuje, czy jest włączona. W VS Code ma własną grupę, ale wtedy menu nie mieści się w 80×24.
+	// The only item that shows whether it is on. In VS Code it has its own group, but then the menu does not fit in 80×24.
 	MenuRegistry.appendMenuItem(MenuId.MenubarFileMenu, {
 		group: '4_save',
 		order: Number.MAX_SAFE_INTEGER,

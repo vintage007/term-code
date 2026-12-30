@@ -18,7 +18,7 @@ const BUILTIN: ExtensionData = {
 };
 const SELECTION = 'list.activeSelectionBackground',
 	SELECTED_TEXT = 'list.activeSelectionForeground';
-/** Motywy nie podają wszystkich kolorów. VS Code nie maluje wtedy tła, a tekst dziedziczy kolor, ale zaznaczenie musi być widać. */
+/** Themes do not give all colors. VS Code then paints no background, and text inherits its color, but a selection must be visible. */
 const SUBSTITUTES: Readonly<Record<string, string>> = {
 	'terminal.background': 'panel.background',
 	'list.focusBackground': SELECTION,
@@ -30,7 +30,7 @@ const SUBSTITUTES: Readonly<Record<string, string>> = {
 	'menu.selectionForeground': SELECTED_TEXT,
 	'menubar.selectionBackground': SELECTION,
 };
-/** Motywy o wysokim kontraście otaczają zaznaczenie ramką. W komórce terminala nie ma na nią miejsca, więc jej kolor ma tło. */
+/** High contrast themes surround a selection with a border. A terminal cell has no room for one, so the background has its color. */
 const HIGH_CONTRAST: Readonly<Record<string, string>> = {
 	'list.focusBackground': 'contrastActiveBorder',
 	'list.inactiveSelectionBackground': 'contrastBorder',
@@ -42,16 +42,16 @@ const HIGH_CONTRAST: Readonly<Record<string, string>> = {
 };
 const isTextColor = (id: string): boolean => /foreground$/i.test(id);
 
-/** Wbudowany motyw. `id` to wartość ustawienia `workbench.colorTheme`, a `label` nazwa na liście. */
+/** A built-in theme. `id` is the value of the `workbench.colorTheme` setting, and `label` the name on the list. */
 export type ThemeEntry = Readonly<Required<Pick<IThemeExtensionPoint, 'id' | 'label' | 'uiTheme' | 'path'>>>;
 
-/** Motyw VS Code. Terminal nie ma przezroczystości, więc kolory z kanałem alfa są mieszane z tłem. */
+/** A VS Code theme. The terminal has no transparency, so colors with an alpha channel are blended with the background. */
 export class Theme {
 	private readonly cache = new Map<string, string>();
 	private readonly loaded = new Map<string, Promise<ColorThemeData>>();
 	private readonly didChange = new Emitter<void>();
 	readonly onDidChange = this.didChange.event;
-	/** Motyw, o który poproszono ostatnio. Wcześniejszy mógł jeszcze się wczytywać. */
+	/** The theme requested last. An earlier one may still have been loading. */
 	private requested = DEFAULT_THEME;
 
 	private constructor(
@@ -68,7 +68,7 @@ export class Theme {
 		return this.current;
 	}
 
-	/** Zmienia kolory całego okna. Nieznany motyw niczego nie zmienia. */
+	/** Changes the colors of the whole window. An unknown theme changes nothing. */
 	async use(id: string): Promise<void> {
 		const entry = this.entries.find(candidate => candidate.id === id);
 		if (!entry || id === this.requested) {

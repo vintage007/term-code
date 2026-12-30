@@ -1,4 +1,4 @@
-/** Wspólne części okien złożonych z pól tekstowych i przycisków: szukania w pliku i w projekcie. */
+/** Shared parts of windows made of text fields and buttons: find in a file and in the project. */
 import type { InputEvent } from '../terminal/input.js';
 import type { MouseTarget } from '../terminal/mouse.js';
 import type { Row, Span } from '../terminal/screen.js';
@@ -17,13 +17,13 @@ export interface FormButton {
 
 export interface FormRow {
 	readonly row: Row;
-	/** Kursor terminala pokazuje, gdzie jest fokus: w polu albo na przycisku. */
+	/** The terminal cursor shows where the focus is: in a field or on a button. */
 	readonly cursor: number | undefined;
 }
 
 export interface FormRowState {
 	readonly width: number;
-	/** Kolory okna z motywu. */
+	/** The window colors from the theme. */
 	readonly background: string;
 	readonly foreground: string;
 	readonly input: TextInput;
@@ -32,7 +32,7 @@ export interface FormRowState {
 	readonly buttons: readonly FormButton[];
 }
 
-/** Pole, a za nim przyciski, każdy po jednej spacji. */
+/** A field followed by buttons, each after one space. */
 export function formRow(
 	theme: Theme,
 	{ width, background, foreground, input, hasInputFocus, placeholder, buttons }: FormRowState,
@@ -63,10 +63,10 @@ export function formRow(
 	return { row, cursor };
 }
 
-/** `ignore` oznacza klawisz, który na przycisku nic nie robi i nie może trafić dalej. */
+/** `ignore` means a key that does nothing on a button and must not go any further. */
 export type FormAction = 'next' | 'previous' | 'press' | 'ignore';
 
-/** Klawisze wspólne dla okien: Tab przenosi fokus, a spacja i Enter naciskają przycisk. */
+/** Keys shared by the windows: Tab moves the focus, and the space bar and Enter press a button. */
 export function formAction(event: InputEvent, isOnButton: boolean): FormAction | undefined {
 	if (event.type === 'key' && !event.ctrl && !event.alt && !event.meta) {
 		if (event.key === 'tab') {

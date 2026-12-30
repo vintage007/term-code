@@ -1,4 +1,4 @@
 #!/bin/sh
-# Uruchamia term-code we własnym Node z tej paczki. Działa też przez dowiązanie, np. z ~/.local/bin.
+# Runs term-code in its own Node from this package. Also works through a link, e.g. from ~/.local/bin.
 program=$(dirname "$(readlink -f "$0")")/../lib
 exec "$program/node" "$program/cli.mjs" "$@"

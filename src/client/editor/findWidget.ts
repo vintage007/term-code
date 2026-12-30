@@ -14,15 +14,15 @@ import { formAction, formRow, type FormRow } from './form.js';
 import type { RenderedView } from './renderer.js';
 import { TextInput } from './textInput.js';
 
-/** Potrzebuje go także kontroler szukania z VS Code. */
+/** The find controller from VS Code needs it too. */
 export const NLS_NO_RESULTS = 'No results';
 
 const MAX_WIDTH = 64;
-/** Mieści „999 of 999”, więc przy typowej liczbie trafień pole nie zmienia szerokości. */
+/** Fits "999 of 999", so with a typical number of matches the field does not change its width. */
 const MIN_COUNT_WIDTH = 10;
 
 type Toggle = 'matchCase' | 'wholeWord' | 'isRegex' | 'preserveCase' | 'searchScope';
-/** Miejsce, na którym może być fokus. */
+/** A place that can have the focus. */
 type Stop = 'find' | 'replace' | Toggle | 'replaceAll';
 
 const LABELS = { matchCase: 'Aa', wholeWord: 'ab', isRegex: '.*', preserveCase: 'AB', searchScope: '≡', replaceAll: 'All' } as const;
@@ -34,8 +34,8 @@ interface FindController {
 }
 
 /**
- * Okno szukania i zamiany. Zastępuje `vs/editor/contrib/find/browser/findWidget.ts`, które buduje elementy DOM.
- * Stan, dopasowania, polecenia i skróty pochodzą z VS Code; ta klasa rysuje okno i przenosi fokus między jego polami.
+ * The find and replace window. Replaces `vs/editor/contrib/find/browser/findWidget.ts`, which builds DOM elements. The state, matches,
+ * commands and shortcuts come from VS Code; this class draws the window and moves the focus between its fields.
  */
 export class FindWidget extends Disposable implements EditorHeader {
 	private readonly editor: TerminalCodeEditor;
@@ -43,7 +43,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 	private readonly replaceInput: TextInput;
 	private focusedStop: Stop | undefined;
 	private wasReplaceFocused = false;
-	/** Pola dostają właśnie tekst ze stanu szukania, więc ich zmiana nie może do niego wrócić. */
+	/** The fields are just receiving text from the find state, so their change must not go back to it. */
 	private isUpdating = false;
 
 	constructor(
@@ -52,7 +52,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 		private readonly state: FindReplaceState,
 	) {
 		super();
-		// Kontroler dostaje edytor z `TerminalCodeEditor.getContribution`.
+		// The controller gets the editor from `TerminalCodeEditor.getContribution`.
 		this.editor = editor as unknown as TerminalCodeEditor;
 		this.findInput = this._register(new TextInput(this.editor.services, 'Find', { owner: this.editor }));
 		this.replaceInput = this._register(new TextInput(this.editor.services, 'Replace', { owner: this.editor }));
@@ -80,7 +80,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 		return this.focusedStop === 'find' ? this.findInput.editor : this.focusedStop === 'replace' ? this.replaceInput.editor : undefined;
 	}
 
-	//#region Używane przez kontroler szukania
+	//#region Used by the find controller
 	get lastFocusedInputWasReplace(): boolean {
 		return this.wasReplaceFocused;
 	}
@@ -95,7 +95,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 	focusLastElement(): void {
 		this.focusStop(this.focusedStop ?? (this.wasReplaceFocused ? 'replace' : 'find'));
 	}
-	/** Stan opcji widać w oknie cały czas. */
+	/** The state of the options is visible in the window all the time. */
 	highlightFindOptions(): void {}
 	//#endregion
 
@@ -146,7 +146,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 		};
 	}
 
-	/** Pole, przyciski i opcjonalny tekst z prawej. */
+	/** The field, the buttons and optional text on the right. */
 	private line(
 		width: number,
 		isEditorFocused: boolean,
@@ -196,7 +196,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 		}
 	}
 
-	/** Kolejność klawisza Tab jak w VS Code. */
+	/** The Tab order as in VS Code. */
 	private get stops(): Stop[] {
 		return this.state.isReplaceRevealed
 			? ['find', 'replace', 'matchCase', 'wholeWord', 'isRegex', 'searchScope', 'preserveCase', 'replaceAll']
@@ -218,7 +218,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 		this.editor.services.host.focusEditor();
 	}
 
-	/** Każda zmiana stanu kasuje opcje, które VS Code włącza na chwilę, np. całe słowa przy zaznaczaniu wystąpień. */
+	/** Every state change clears the options that VS Code turns on for a moment, e.g. whole words when selecting occurrences. */
 	private changeState(change: Parameters<FindReplaceState['change']>[0], moveCursor: boolean): void {
 		if (!this.isUpdating) {
 			this.state.change(change, moveCursor);
@@ -238,7 +238,7 @@ export class FindWidget extends Disposable implements EditorHeader {
 	}
 }
 
-/** Zastępuje `findOptionsWidget.ts`: mówi, które opcje są włączone, gdy skrót zmienia je przy zamkniętym oknie szukania. */
+/** Replaces `findOptionsWidget.ts`: says which options are on when a shortcut changes them while the find window is closed. */
 export class FindOptionsWidget extends Disposable {
 	constructor(
 		private readonly editor: ICodeEditor,

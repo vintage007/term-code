@@ -5,11 +5,11 @@ import { toHex, type Theme } from '../theme.js';
 import type { TerminalCodeEditor } from './codeEditor.js';
 
 const INDENT_GUIDE = '│';
-/** Tyle co w VS Code przy `"editor.lineNumbers": "interval"`. */
+/** The same as in VS Code with `"editor.lineNumbers": "interval"`. */
 const LINE_NUMBER_INTERVAL = 10;
 const BRACKET_CLASS = /bracket-highlighting-(\d)/;
 const BRACKET_COLORS = 6;
-/** Zastępuje każdą komórkę hasła. */
+/** Replaces every cell of a password. */
 const PASSWORD_CHARACTER = '•';
 
 type Cell = { -readonly [K in keyof Span]: Span[K] };
@@ -19,22 +19,22 @@ export interface RenderedView {
 	readonly cursor: { readonly x: number; readonly y: number } | undefined;
 }
 
-/** Wyróżnienia porównania plików według klasy CSS z VS Code: całe wiersze, a na nich zmienione fragmenty. */
+/** Highlights of a file comparison by CSS class from VS Code: whole lines, and on them the changed parts. */
 const DIFF_LAYERS = [
 	{ className: 'line-insert', color: 'diffEditor.insertedLineBackground' },
 	{ className: 'line-delete', color: 'diffEditor.removedLineBackground' },
 	{ className: 'char-insert', color: 'diffEditor.insertedTextBackground' },
 	{ className: 'char-delete', color: 'diffEditor.removedTextBackground' },
 ] as const;
-/** Znak przy numerze zmienionego wiersza. Widać go także w terminalu bez kolorów. */
+/** The sign next to the number of a changed line. It is visible also in a terminal without colors. */
 const DIFF_SIGNS = [
 	{ className: 'line-insert', sign: '+' },
 	{ className: 'line-delete', sign: '-' },
 ] as const;
-/** Wypełnia miejsce, w którym druga strona porównania ma wiersze, a ta nie. */
+/** Fills the space where the other side of the comparison has lines and this one does not. */
 const GAP = '╱';
 
-/** Wyróżnienia szukania według klasy CSS z VS Code, od najniższej warstwy. */
+/** Find highlights by CSS class from VS Code, from the lowest layer. */
 const FIND_LAYERS = [
 	{ className: 'findScope', color: 'editor.findRangeHighlightBackground' },
 	{ className: 'rangeHighlight', color: 'editor.rangeHighlightBackground' },
@@ -42,7 +42,7 @@ const FIND_LAYERS = [
 	{ className: 'currentFindMatch', color: 'editor.findMatchBackground' },
 ] as const;
 
-/** Rysuje widoczną część edytora: numery linii, kolorowanie, zaznaczenia, prowadnice wcięć i nawiasy. */
+/** Draws the visible part of the editor: line numbers, highlighting, selections, indent guides and brackets. */
 export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: boolean): RenderedView {
 	const { viewModel, background } = editor,
 		{ width, height, contentLeft, contentWidth, lineNumbersWidth } = editor.getOption(EditorOption.layoutInfo);
@@ -54,7 +54,7 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 		relativeVerticalOffset,
 		bigNumbersDelta,
 	} = viewModel.viewLayout.getLinesViewportData();
-	// Dzięki temu VS Code koloruje najpierw to, co widać.
+	// This makes VS Code highlight first what is visible.
 	viewModel.setViewport(firstLine, lastLine, firstLine);
 	viewModel.visibleLinesStabilized();
 
@@ -95,7 +95,7 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 		for (const { selection } of states) {
 			if (!selection.isEmpty() && selection.startLineNumber <= line && line <= selection.endLineNumber) {
 				const from = line === selection.startLineNumber ? editor.cellOffset(line, selection.startColumn) : 0;
-				// Zaznaczony koniec linii widać jako jedną dodatkową komórkę.
+				// A selected line ending is visible as one extra cell.
 				const to =
 					line === selection.endLineNumber
 						? editor.cellOffset(line, selection.endColumn)
@@ -106,7 +106,7 @@ export function renderEditor(editor: TerminalCodeEditor, theme: Theme, focused: 
 		}
 		paintFindMatches(cells, line, left);
 		for (const { position } of states) {
-			// Terminal ma jeden kursor, więc pozostałe rysujemy sami.
+			// The terminal has one cursor, so we draw the others ourselves.
 			const extra =
 				position !== primary.position && position.lineNumber === line ? cells[editor.cellOffset(line, position.column) - left] : undefined;
 			if (extra) {
@@ -135,7 +135,7 @@ function paint(cells: Cell[], from: number, to: number, bg: string, isSelected: 
 	}
 }
 
-/** Jak w VS Code, znalezione fragmenty przykrywają zaznaczenie, a ono różnice między plikami. */
+/** As in VS Code, found parts cover the selection, and the selection covers the differences between files. */
 function decorationPainter(
 	editor: TerminalCodeEditor,
 	theme: Theme,
@@ -157,14 +157,14 @@ function decorationPainter(
 				}
 				const from = options.isWholeLine || line > range.startLineNumber ? 0 : editor.cellOffset(line, range.startColumn) - left;
 				const to = options.isWholeLine || line < range.endLineNumber ? cells.length : editor.cellOffset(line, range.endColumn) - left;
-				// Bez kolorów widać tylko bieżące trafienie: odwrócenie barw jest jedynym dostępnym wyróżnieniem.
+				// Without colors only the current match is visible: inverted colors are the only highlight available.
 				paint(cells, from, to, theme.color(color, editor.background), isCurrent);
 			}
 		}
 	};
 }
 
-/** Numer w trybie z `editor.lineNumbers`: zwykły, odległość od kursora albo tylko co dziesiąty. */
+/** The number in the mode from `editor.lineNumbers`: ordinary, the distance from the cursor or only every tenth. */
 function lineNumber(editor: TerminalCodeEditor, line: number): string {
 	const { renderType } = editor.getOption(EditorOption.lineNumbers),
 		current = editor.getPosition().lineNumber;
@@ -198,7 +198,7 @@ function gutter(
 	};
 }
 
-/** Zwraca dokładnie `width` komórek. Druga połowa szerokiego znaku ma pusty tekst. */
+/** Returns exactly `width` cells. The second half of a wide character has empty text. */
 function textCells(
 	{ viewModel, isPassword }: TerminalCodeEditor,
 	line: number,
@@ -224,7 +224,7 @@ function textCells(
 	});
 	const cells: Cell[] = [];
 	const push = (x: number, text: string, cellCount: number, style: Omit<Cell, 'text' | 'bg'>): void => {
-		// Szeroki znak przecięty krawędzią zastępują spacje.
+		// Spaces replace a wide character cut by the edge.
 		const whole = x >= left && x + cellCount <= left + width;
 		for (let i = 0; i < cellCount; i++) {
 			if (x + i >= left && x + i < left + width) {
@@ -267,7 +267,7 @@ function textCells(
 	return cells;
 }
 
-/** Szerokość tekstu z tabulatorami, licząc od początku linii. */
+/** The width of text with tabs, counted from the start of the line. */
 export function measure(text: string, tabSize: number): number {
 	let x = 0;
 	text.split('\t').forEach((part, i) => {
@@ -279,7 +279,7 @@ export function measure(text: string, tabSize: number): number {
 	return x;
 }
 
-/** Odwrotność `measure`: kolumna w miejscu komórki `cell`. Dalsza połowa szerokiego znaku należy już do następnej. */
+/** The inverse of `measure`: the column at the cell `cell`. The far half of a wide character already belongs to the next one. */
 export function columnAt(text: string, cell: number, tabSize: number): number {
 	let x = 0,
 		offset = 0;

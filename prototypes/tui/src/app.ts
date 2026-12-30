@@ -11,7 +11,7 @@ export interface Span { readonly text: string; readonly fg: string; readonly bg:
 export type Row = Span[];
 export type Command = 'up' | 'down' | 'left' | 'right' | 'pageUp' | 'pageDown' | 'enter' | 'backspace' | 'toggleSidebar' | 'nextTab' | 'quit';
 
-/** Gotowe do narysowania części ekranu. Każdy wiersz ma dokładnie szerokość swojej części. */
+/** Parts of the screen ready to draw. Every line is exactly as wide as its part. */
 export interface View {
 	readonly activityBar: Row[]; readonly sideBar: Row[]; readonly tabs: Row; readonly breadcrumb: Row;
 	readonly editor: Row[]; readonly statusBar: Row; readonly cursor: { readonly x: number; readonly y: number };
@@ -190,7 +190,7 @@ function expandTabs(text: string, column: number): string {
 
 const displayWidth = (text: string) => cellWidth(expandTabs(text, 0));
 
-/** Przycina lub dopełnia wiersz do podanej liczby komórek, nie dzieląc znaków szerokich. */
+/** Trims or pads a line to the given number of cells without splitting wide characters. */
 function pad(row: Row, width: number, bg: string): Row {
 	const out: Row = [];
 	let used = 0;

@@ -6,19 +6,19 @@ import { keyOfChange, type CommitRange } from './commitList.js';
 import type { GitRepository } from './gitRepository.js';
 import { nameOf } from './messages.js';
 
-/** Wersja pliku: z commita, wybrana do następnego, ta na dysku albo żadna, bo plik dodano lub usunięto. */
+/** A version of the file: from a commit, staged for the next one, the one on disk, or none, because the file was added or deleted. */
 type Version = 'head' | 'index' | 'workingTree' | 'none';
 interface Comparison {
 	readonly original: Version;
 	readonly modified: Version;
-	/** Dopisek do nazwy na karcie, jak w VS Code. */
+	/** An addition to the name on the tab, as in VS Code. */
 	readonly suffix: string;
 }
 const LABELS: Readonly<Record<Version, string>> = { head: 'HEAD', index: 'Index', workingTree: 'Working Tree', none: 'No File' };
 
 /**
- * Co z czym porównać. Bez wyniku, gdy porównywać nie ma z czym: plik jest nowy albo w konflikcie, więc wystarczy go
- * otworzyć. Zmiany wybrane do commita, które dodają lub usuwają plik, VS Code pokazuje jako jedną stronę.
+ * What to compare with what. No result when there is nothing to compare with: the file is new or has a conflict, so it is enough to open
+ * it. Staged changes that add or delete a file are shown by VS Code as one side.
  */
 export function comparisonFor({ group, type }: GitChange): Comparison | undefined {
 	if (group === 'merge') {
@@ -37,7 +37,7 @@ export function comparisonFor({ group, type }: GitChange): Comparison | undefine
 
 export const diffKey = ({ group, path }: GitChange): string => `${group}:${path}`;
 
-/** Porównanie do pokazania na karcie. `openDocument` otwiera plik z dysku; bez wyniku użytkownik zna już powód. */
+/** A comparison to show on a tab. `openDocument` opens a file from disk; without a result the user already knows the reason. */
 export async function createGitDiff(
 	repository: GitRepository,
 	change: GitChange,
@@ -75,7 +75,7 @@ export async function createGitDiff(
 	);
 }
 
-/** Zmiana w pliku między dwoma commitami. Treść w nich jest stała, więc nie ma czego odświeżać. */
+/** A change in a file between two commits. Their content is fixed, so there is nothing to refresh. */
 export async function createCommitDiff(repository: GitRepository, range: CommitRange, change: GitFileChange): Promise<DiffSource> {
 	const { path, originalPath = path, type } = change,
 		original = type === 'added' ? undefined : range.original,
@@ -102,7 +102,7 @@ export async function createCommitDiff(repository: GitRepository, range: CommitR
 const versionUri = (repository: GitRepository, path: string, version: string): URI =>
 	URI.from({ scheme: 'git', path: repository.uriOf(path).path, query: version });
 
-/** Bez wersji tekst jest pusty, bo po tej stronie pliku nie ma. */
+/** Without a version the text is empty, because the file does not exist on this side. */
 async function readVersion(repository: GitRepository, path: string, version: GitVersion | undefined): Promise<string> {
 	const bytes = version && (await repository.content(path, version));
 	return bytes ? decode(bytes).replace(/^\ufeff/, '') : '';

@@ -11,7 +11,7 @@ import {
 	type IKeybindingService,
 } from '../../upstream/quickInput.js';
 
-/** Paleta poleceń. Filtrowanie, kolejność i historia są z VS Code; tu jest tylko lista poleceń. */
+/** The command palette. Filtering, order and history are from VS Code; here is only the list of commands. */
 export class CommandPalette extends AbstractEditorCommandsQuickAccessProvider {
 	constructor(
 		private readonly services: EditorServices,

@@ -11,22 +11,22 @@ import type { TextDocument } from '../editor/document.js';
 
 export interface KeybindingsDocumentHost {
 	readonly files: IFileService;
-	/** `keybindings.json` otwarty na karcie. */
+	/** `keybindings.json` open on a tab. */
 	readonly openedDocument: () => TextDocument | undefined;
-	/** Wczytuje plik bez pokazywania go na karcie. */
+	/** Loads the file without showing it on a tab. */
 	readonly loadDocument: () => Promise<TextDocument>;
 }
 
 /**
- * Zmienia `keybindings.json` kodem VS Code, który zachowuje komentarze i układ pliku. Tu są tylko usługi, których używa:
- * treść, zapis i wykrywanie zmian z zewnątrz daje `TextDocument`. Zmiana w pliku otwartym na karcie jest na niej widoczna.
+ * Changes `keybindings.json` with VS Code code that keeps the file's comments and layout. Here are only the services it uses:
+ * `TextDocument` provides the content, saving and detecting outside changes. A change in a file open on a tab is visible there.
  */
 export function createKeybindingsEditing(
 	resource: URI,
 	keybindings: IKeybindingService,
 	{ files, openedDocument, loadDocument }: KeybindingsDocumentHost,
 ): KeybindingsEditingService {
-	// Usługa wykonuje zmiany po kolei, więc naraz zapisuje jeden dokument.
+	// The service makes changes one after another, so it saves one document at a time.
 	let current: TextDocument | undefined;
 	const models = {
 		createModelReference: async () => {

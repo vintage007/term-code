@@ -2,8 +2,8 @@ import type { GitCommit, GitCommits } from '../../shared/protocol.js';
 import { GIT_HISTORY_PAGE, MAX_GIT_COMMITS } from '../../shared/limits.js';
 
 /**
- * Historia wczytywana po kawałku. Następny kawałek zastępuje cały poprzedni, bo w tym czasie gałąź mogła się przesunąć, i
- * jest dwa razy większy, żeby przewijanie długiej historii nie pytało serwera co chwilę.
+ * History loaded piece by piece. The next piece replaces the whole previous one, because the branch may have moved in the meantime, and is
+ * twice as large, so that scrolling a long history does not keep asking the server.
  */
 export class CommitPages<T extends GitCommit> {
 	private loaded: readonly T[] = [];
@@ -23,15 +23,15 @@ export class CommitPages<T extends GitCommit> {
 	get isLoading(): boolean {
 		return this.latest !== undefined;
 	}
-	/** Powód, dla którego nie udało się wczytać historii. */
+	/** The reason why the history could not be loaded. */
 	get error(): string | undefined {
 		return this.failure;
 	}
-	/** Starszych commitów można jeszcze wczytać. */
+	/** More older commits can be loaded. */
 	get hasMore(): boolean {
 		return this.hasMoreOnServer && this.limit < MAX_GIT_COMMITS;
 	}
-	/** Starsze commity są, ale historia już dalej nie sięga. */
+	/** There are older commits, but the history does not reach any further. */
 	get isCut(): boolean {
 		return this.hasMoreOnServer && !this.hasMore;
 	}
@@ -51,9 +51,9 @@ export class CommitPages<T extends GitCommit> {
 		}
 	}
 
-	/** Wczytuje ponownie tyle commitów, ile widać. Liczy się tylko ostatnie wywołanie. */
+	/** Reloads as many commits as are visible. Only the last call counts. */
 	async reload(): Promise<void> {
-		const request = (this.latest = Symbol('historia'));
+		const request = (this.latest = Symbol('history'));
 		this.didChange();
 		try {
 			const { commits, isIncomplete } = await this.load(this.limit);

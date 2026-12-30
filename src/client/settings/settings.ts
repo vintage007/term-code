@@ -27,14 +27,14 @@ const PROJECT_SETTINGS = '.vscode/settings.json';
 
 export interface SettingsHost {
 	readonly files: IFileService;
-	/** Plik ustawień jest otwarty i ma niezapisane zmiany. */
+	/** The settings file is open and has unsaved changes. */
 	hasUnsavedChanges(resource: URI): boolean;
-	/** Następne klawisze poczekają na wynik zmiany, bo mogą od niej zależeć. */
+	/** The following keys wait for the result of the change, because they may depend on it. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	reportError(message: string): void;
 }
 
-/** Ustawienia z jednego pliku. */
+/** Settings from one file. */
 class SettingsLayer extends Disposable {
 	readonly file: WatchedFile;
 	model = ConfigurationModel.createEmptyModel(new NullLogService());
@@ -63,8 +63,8 @@ class SettingsLayer extends Disposable {
 }
 
 /**
- * Ustawienia programu: domyślne, na nich użytkownika, a na nich otwartego projektu. Łączenie warstw i wartości dla języków
- * są z VS Code. To ta część `IConfigurationService`, której używają wczytane moduły.
+ * The program's settings: the defaults, on top of them the user's, and on top of those the open project's. Merging the layers and values
+ * for languages are from VS Code. This is the part of `IConfigurationService` that the loaded modules use.
  */
 export class Settings extends Disposable {
 	private readonly log = new NullLogService();
@@ -97,7 +97,7 @@ export class Settings extends Disposable {
 			this.log,
 		);
 		this._register(
-			// Wbudowane rozszerzenia podają wartości domyślne dla języków, np. wcięcia w YAML.
+			// The built-in extensions give default values for languages, e.g. indentation in YAML.
 			this.defaults.onDidChangeConfiguration(({ defaults, properties }) =>
 				this.update(ConfigurationTarget.DEFAULT, () => this.configuration.compareAndUpdateDefaultConfiguration(defaults, properties)),
 			),
@@ -109,12 +109,12 @@ export class Settings extends Disposable {
 		);
 	}
 
-	/** Wczytuje ustawienia użytkownika. */
+	/** Loads the user's settings. */
 	load(): Promise<void> {
 		return this.user.file.load();
 	}
 
-	/** Wczytuje ustawienia otwartego katalogu w miejsce poprzedniego. */
+	/** Loads the settings of the open folder in place of the previous one. */
 	async setFolder(folder: URI | undefined): Promise<void> {
 		const layer =
 			folder &&
@@ -126,19 +126,19 @@ export class Settings extends Disposable {
 		await layer?.file.load();
 	}
 
-	/** Wartość ustawienia, także dla plików w podanym języku. Wyniku nie wolno zmieniać. */
+	/** The value of a setting, also for files in the given language. The result must not be changed. */
 	read<K extends keyof SettingValues>(key: K, language?: string): SettingValues[K] {
 		return this.getValue(key, { overrideIdentifier: language }) as SettingValues[K];
 	}
 
-	/** Dla modułów VS Code. Bez sekcji zwraca wszystkie ustawienia. */
+	/** For VS Code modules. Without a section returns all settings. */
 	getValue(section?: string | IConfigurationOverrides, overrides?: IConfigurationOverrides): unknown {
 		return typeof section === 'string'
 			? this.configuration.getValue(section, overrides ?? {}, undefined)
 			: this.configuration.getValue(undefined, section ?? overrides ?? {}, undefined);
 	}
 
-	/** Zmienia ustawienie tam, gdzie zmiana będzie widoczna: w projekcie, jeśli to on je ustawia, a inaczej u użytkownika. */
+	/** Changes a setting where the change will be visible: in the project if the project sets it, and otherwise in the user's file. */
 	updateValue(key: string, value: unknown): Promise<void> {
 		const layer = this.project.value?.model.getValue(key) === undefined ? this.user : this.project.value,
 			write = this.writing.then(() => this.write(layer, key, value));
@@ -146,14 +146,14 @@ export class Settings extends Disposable {
 		return this.host.navigate(write);
 	}
 
-	/** Plik do otwarcia na karcie. Tworzy go, jeśli go nie ma. Bez katalogu nie ma ustawień projektu. */
+	/** The file to open on a tab. Creates it if it does not exist. Without a folder there are no project settings. */
 	async ensureFile(owner: SettingsOwner): Promise<URI | undefined> {
 		const layer = owner === 'user' ? this.user : this.project.value;
 		await layer?.file.ensureExists(EMPTY_SETTINGS_FILE);
 		return layer?.resource;
 	}
 
-	/** Opcje edytora dla plików w podanym języku. */
+	/** Editor options for files in the given language. */
 	editorOptions(language: string): IEditorOptions {
 		return this.getValue('editor', { overrideIdentifier: language }) as IEditorOptions;
 	}
@@ -163,7 +163,7 @@ export class Settings extends Disposable {
 			throw new Error('Unable to write into settings.json because the file has unsaved changes. Please save it and try again.');
 		}
 		const { text, version } = await readTextFile(resource, this.host.files, MAX_SETTINGS_FILE_BYTES);
-		// Wersja chroni przed nadpisaniem zmiany, którą ktoś zapisał między odczytem a zapisem.
+		// The version prevents overwriting a change that someone saved between the read and the write.
 		await this.host.files.writeFile(resource, VSBuffer.fromString(changeSetting(text, key, value)), version);
 		await file.load();
 	}

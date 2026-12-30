@@ -3,33 +3,33 @@ import { folderOf, isWithin, type ExplorerItem } from './explorer.js';
 
 export interface ExplorerMouseHost extends Pick<MouseTarget, 'press' | 'click'> {
 	expand(folder: ExplorerItem): void;
-	/** Odsłania następny wiersz, gdy pozycja jest na krawędzi listy. Zwraca `false`, gdy nie ma czego odsłonić. */
+	/** Reveals the next line when the item is at the edge of the list. Returns `false` when there is nothing to reveal. */
 	scrollAtEdge(item: ExplorerItem): boolean;
-	/** Puszczono przycisk nad katalogiem, do którego można przenieść pozycję. */
+	/** The button was released over a folder to which the item can be moved. */
 	drop(item: ExplorerItem, folder: ExplorerItem): void;
 }
 
-/** Tyle trzeba zatrzymać się nad zwiniętym katalogiem, żeby się rozwinął, jak w VS Code (`abstractTree.ts`). */
+/** How long one must stay over a collapsed folder for it to expand, as in VS Code (`abstractTree.ts`). */
 const EXPAND_DELAY_MS = 500;
 
 /**
- * Mysz na pozycji drzewa plików. Zastępuje `FileDragAndDrop` z `explorerViewer.ts` w VS Code, które działa na elementach
- * DOM. Reguły, dokąd można upuścić pozycję, są stamtąd.
+ * The mouse on an item of the file tree. Replaces `FileDragAndDrop` from `explorerViewer.ts` in VS Code, which works on DOM elements. The
+ * rules for where an item can be dropped are from there.
  */
 export class ExplorerItemMouse implements MouseTarget {
 	private isDragging = false;
 	private folder: ExplorerItem | undefined;
 	private hoveredItem: ExplorerItem | undefined;
-	/** Od tej chwili katalog pod wskaźnikiem może się rozwinąć. Brak oznacza, że już próbował. */
+	/** From this moment the folder under the pointer may expand. None means that it has already tried. */
 	private expandTime: number | undefined;
 
 	constructor(
-		/** Główny katalog reaguje też na nagłówku i pod listą. */
+		/** The root folder also reacts on the header and below the list. */
 		readonly item: ExplorerItem,
 		private readonly host: ExplorerMouseHost,
 	) {}
 
-	/** Tu trafi przeciągana pozycja, gdy użytkownik puści przycisk. */
+	/** The dragged item will go here when the user releases the button. */
 	get dropFolder(): ExplorerItem | undefined {
 		return this.folder;
 	}
@@ -39,7 +39,7 @@ export class ExplorerItemMouse implements MouseTarget {
 	}
 
 	click(event: MouseEvent): void {
-		// Powrót na początek rezygnuje z przeciągania, a nie otwiera plik.
+		// Going back to the start cancels the drag, and does not open the file.
 		if (!this.isDragging) {
 			this.host.click?.(event);
 		}
@@ -66,7 +66,7 @@ export class ExplorerItemMouse implements MouseTarget {
 		}
 	}
 
-	/** Zwraca `true`, dopóki katalog czeka na rozwinięcie. */
+	/** Returns `true` as long as the folder is waiting to expand. */
 	private expandAfterDelay(target: ExplorerItem): boolean {
 		if (target !== this.hoveredItem) {
 			this.hoveredItem = target;
@@ -84,7 +84,7 @@ export class ExplorerItemMouse implements MouseTarget {
 	}
 }
 
-/** Katalog, do którego trafi pozycja upuszczona na `target`. Brak oznacza, że już w nim jest albo nie może tam trafić. */
+/** The folder that an item dropped on `target` will go to. None means that it is already there or cannot go there. */
 function dropFolder(item: ExplorerItem, target: ExplorerItem): ExplorerItem | undefined {
 	const folder = folderOf(target);
 	return folder === item.parent || isWithin(folder, item) ? undefined : folder;

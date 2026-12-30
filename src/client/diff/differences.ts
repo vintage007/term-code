@@ -7,33 +7,33 @@ import {
 } from '../../upstream/diff.js';
 
 /**
- * Porównanie liczy się w tym samym wątku co klawiatura, a VS Code ma na nie osobny i czeka do 5 s. Po tym czasie wynik
- * jest poprawny, ale mniej dokładny: bliskie zmiany są połączone.
+ * The comparison is computed in the same thread as the keyboard, while VS Code has a separate one for it and waits up to 5 s. After this
+ * time the result is correct but less exact: nearby changes are joined.
  */
 const MAX_COMPUTATION_MS = 300;
 
 /**
- * Wyróżnienia według klas CSS z VS Code (`registrations.contribution.ts`), które `renderer.ts` zamienia na kolory: cały
- * wiersz, a na nim ciemniejszy fragment, który się zmienił.
+ * Highlights by CSS class from VS Code (`registrations.contribution.ts`), which `renderer.ts` turns into colors: the whole line, and on it
+ * a darker part that changed.
  */
 const style = (className: string, isWholeLine: boolean): ModelDecorationOptions =>
 	ModelDecorationOptions.register({ description: className, className, isWholeLine });
 const REMOVED = { line: style('line-delete', true), text: style('char-delete', false), wholeText: style('char-delete', true) },
 	ADDED = { line: style('line-insert', true), text: style('char-insert', false), wholeText: style('char-insert', true) };
 
-/** Zmieniony fragment: wiersze przed zmianą i po niej. Pusty zakres oznacza same dodane albo same usunięte wiersze. */
+/** A changed part: the lines before and after the change. An empty range means only added or only deleted lines. */
 export type Difference = DetailedLineRangeMapping;
 
-/** Puste wiersze, które wyrównują obie strony. `afterLine` zero oznacza miejsce nad pierwszym wierszem. */
+/** Empty lines that align both sides. `afterLine` zero means the place above the first line. */
 export interface Gap {
 	readonly afterLine: number;
 	readonly rows: number;
 }
 
-/** Różnice między wierszami, razem z samymi zmianami wcięć i odstępów. */
+/** Differences between lines, including changes in indentation and spacing alone. */
 export function findDifferences(original: string[], modified: string[]): readonly Difference[] {
 	if (isEmpty(original) || isEmpty(modified)) {
-		// Pusty plik ma w edytorze jeden wiersz, a VS Code pokazuje go jako zmieniony.
+		// An empty file has one line in the editor, and VS Code shows it as changed.
 		return isEmpty(original) && isEmpty(modified) ? [] : [new DetailedLineRangeMapping(allLines(original), allLines(modified), undefined)];
 	}
 	return new DefaultLinesDiffComputer().computeDiff(original, modified, {
@@ -46,7 +46,7 @@ export function findDifferences(original: string[], modified: string[]): readonl
 const isEmpty = (lines: readonly string[]): boolean => lines.length === 1 && lines[0] === '';
 const allLines = (lines: readonly string[]): LineRange => new LineRange(1, isEmpty(lines) ? 1 : lines.length + 1);
 
-/** Miejsca, w których jedna strona ma mniej wierszy niż druga. */
+/** Places where one side has fewer lines than the other. */
 export function findGaps(differences: readonly Difference[]): { readonly original: Gap[]; readonly modified: Gap[] } {
 	const gaps = { original: [] as Gap[], modified: [] as Gap[] };
 	for (const { original, modified } of differences) {
@@ -60,7 +60,7 @@ export function findGaps(differences: readonly Difference[]): { readonly origina
 	return gaps;
 }
 
-/** Wyróżnienia obu stron. Co jest czym wyróżnione, wynika z `diffEditorDecorations.ts`. */
+/** Highlights of both sides. What is highlighted with what follows from `diffEditorDecorations.ts`. */
 export function decorate(differences: readonly Difference[]): {
 	readonly original: IModelDeltaDecoration[];
 	readonly modified: IModelDeltaDecoration[];

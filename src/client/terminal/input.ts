@@ -1,9 +1,9 @@
-/** Zamienia bajty z terminala na zdarzenia klawiatury i myszy: klasyczne kody xterm, protokół kitty i `modifyOtherKeys`. */
+/** Turns bytes from the terminal into keyboard and mouse events: classic xterm codes, the kitty protocol and `modifyOtherKeys`. */
 import { decodeMouse, type HoverEvent, type MouseEvent, type WheelEvent } from './mouse.js';
 
 export interface KeyEvent {
 	readonly type: 'key';
-	/** Nazwa klawisza jak w `keybindings.json`, np. `a`, `[`, `pageup`. */
+	/** The key name as in `keybindings.json`, e.g. `a`, `[`, `pageup`. */
 	readonly key: string;
 	readonly ctrl: boolean;
 	readonly shift: boolean;
@@ -16,11 +16,11 @@ export type InputEvent =
 	| WheelEvent
 	| HoverEvent
 	| { readonly type: 'text' | 'paste'; readonly text: string }
-	/** Okno terminala dostało albo straciło fokus. */
+	/** The terminal window got or lost the focus. */
 	| { readonly type: 'focus'; readonly isFocused: boolean }
-	/** Odpowiedź terminala, że zna protokół klawiatury kitty. */
+	/** The terminal's answer that it knows the kitty keyboard protocol. */
 	| { readonly type: 'extendedKeys' }
-	/** Odpowiedź, którą wysyła każdy terminal; oznacza koniec odpowiedzi na wcześniejsze pytania. */
+	/** An answer that every terminal sends; it marks the end of the answers to earlier questions. */
 	| { readonly type: 'deviceAttributes' };
 
 const NO_MODIFIERS = { ctrl: false, shift: false, alt: false, meta: false };
@@ -81,8 +81,8 @@ const CODE_KEYS: Record<number, string> = {
 	57426: 'delete',
 };
 /**
- * Klasyczne bajty sterujące, które nie wynikają z reguły „Ctrl i litera”. `0x1f` to w praktyce `Ctrl+/`.
- * `0x0a` w trybie raw to `Ctrl+J`, bo Enter wysyła wtedy `0x0d`.
+ * Classic control bytes that do not follow from the "Ctrl and a letter" rule. `0x1f` is in practice `Ctrl+/`. `0x0a` in raw mode is
+ * `Ctrl+J`, because Enter then sends `0x0d`.
  */
 const CONTROL_KEYS: Record<number, readonly [string, boolean]> = {
 	0x00: ['space', true],
@@ -95,13 +95,13 @@ const CONTROL_KEYS: Record<number, readonly [string, boolean]> = {
 	0x1f: ['/', true],
 	0x7f: ['backspace', false],
 };
-/** Znaki z Shiftem w układzie US, na którym opierają się skróty VS Code. */
+/** Characters with Shift in the US layout, on which VS Code shortcuts are based. */
 const SHIFTED = new Map(Array.from('~!@#$%^&*()_+{}|:"<>?', (c, i) => [c, "`1234567890-=[]\\;',./"[i]!] as const));
 
-// Pełne i urwane sekwencje. Urwaną zatrzymujemy, bo sieć mogła podzielić ją na porcje.
+// Complete and cut-off sequences. We hold a cut-off one, because the network may have split it into chunks.
 const CSI = /^\x1b\[([<=>?]?)([\d;:]*)([ -/]*)([@-~])/;
 const SS3 = /^\x1bO([A-Za-z])/;
-/** Stary zapis myszy: po kodzie są trzy znaki. Bez rozpoznania trafiłyby do dokumentu jako tekst. */
+/** The old mouse notation: three characters follow the code. If not recognized, they would end up in the document as text. */
 const LEGACY_MOUSE = /^\x1b\[M([^])([^])([^])/;
 const LEGACY_MOUSE_OFFSET = 32;
 const STRING_SEQUENCE = /^\x1b[\]P_^X][^\x07\x1b]*(?:\x07|\x1b\\)/;
@@ -111,10 +111,10 @@ const PRINTABLE = /^[^\x00-\x1f\x7f-\x9f]+/;
 export class InputDecoder {
 	private buffer = '';
 	private pasting = false;
-	/** Terminal odpowiedział na pierwsze pytanie, więc dalsze znaki pochodzą już z trybu raw. */
+	/** The terminal answered the first question, so further characters already come from raw mode. */
 	private hasAnswered = false;
 
-	/** Czekamy na dalszy ciąg sekwencji. */
+	/** We are waiting for the rest of a sequence. */
 	get isIncomplete(): boolean {
 		return this.buffer.length > 0 && !this.pasting;
 	}
@@ -124,7 +124,7 @@ export class InputDecoder {
 		return this.drain(false);
 	}
 
-	/** Dalszy ciąg nie nadszedł, więc zebrane znaki są samodzielnymi klawiszami, np. Escape. */
+	/** The rest did not arrive, so the collected characters are keys on their own, e.g. Escape. */
 	flush(): InputEvent[] {
 		return this.pasting ? [] : this.drain(true);
 	}
@@ -163,7 +163,7 @@ export class InputDecoder {
 			return [{ type: 'text', text: printable[0] }, printable[0].length];
 		}
 		if (input[0] === '\n' && !this.hasAnswered) {
-			// Zanim program włączył tryb raw, system zamieniał Enter na nowy wiersz.
+			// Before the program turned on raw mode, the system converted Enter to a new line.
 			return [key('enter'), 1];
 		}
 		if (input[0] !== '\x1b') {
@@ -191,7 +191,7 @@ export class InputDecoder {
 		if (input.length === 1) {
 			return [key('escape'), 1];
 		}
-		// Escape przed klawiszem oznacza Alt.
+		// Escape before a key means Alt.
 		const [event, length] = input[1] === '\x1b' && input.length > 2 ? this.next(input.slice(1)) : simpleKey(input.slice(1));
 		return [event?.type === 'key' ? { ...event, alt: true } : event, length + 1];
 	}
@@ -212,7 +212,7 @@ function simpleKey(input: string): [KeyEvent | undefined, number] {
 	return [char < ' ' || char === '\x7f' ? controlKey(char.charCodeAt(0)) : characterKey(char, NO_MODIFIERS), char.length];
 }
 
-/** Klawisz, który w układzie US wpisuje podany znak. */
+/** The key that types the given character in the US layout. */
 export function characterKey(char: string, modifiers: Modifiers = NO_MODIFIERS): KeyEvent {
 	const base = SHIFTED.get(char) ?? char.toLowerCase();
 	return key(base === ' ' ? 'space' : base, { ...modifiers, shift: modifiers.shift || base !== char });
@@ -260,7 +260,7 @@ function codeKey(code: number, modifiers: Modifiers): InputEvent | undefined {
 	if (CODE_KEYS[code]) {
 		return key(CODE_KEYS[code], modifiers);
 	}
-	// Pozostałe kody z prywatnego zakresu Unicode to klawisze, których nie obsługujemy, np. sam Shift.
+	// The other codes from the private Unicode range are keys that we do not support, e.g. Shift alone.
 	if (code < 32 || code > 0x10ffff || (code >= 0xe000 && code <= 0xf8ff)) {
 		return undefined;
 	}

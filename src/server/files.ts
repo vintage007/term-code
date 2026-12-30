@@ -21,16 +21,16 @@ import {
 import { deletablePath } from './deletablePath.js';
 import type { RecoveryStore } from './recovery.js';
 
-/** Tyle razy próbujemy usunąć katalog, w którym w tym czasie powstają pliki. Tak samo jak VS Code. */
+/** How many times we try to delete a folder in which files are being created at the same time. The same as VS Code. */
 const DELETE_RETRIES = 3;
-/** `setuid` i `setgid`: program działa z uprawnieniami właściciela albo grupy pliku. */
+/** `setuid` and `setgid`: the program runs with the permissions of the file's owner or group. */
 const SET_ID_BITS = 0o6000,
 	PERMISSION_BITS = 0o777;
 const OUT_OF_SPACE = new Set(['ENOSPC', 'EDQUOT']);
 
 /**
- * Dostęp do dysku z VS Code, uzupełniony o kopię na czas zapisu, bezpieczne kopiowanie oraz przenoszenie i usuwanie bez
- * śladu we wspólnym `/tmp`.
+ * Disk access from VS Code, extended with a copy for the time of saving, safe copying, and moving and deleting without a trace in the
+ * shared `/tmp`.
  */
 export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	private readonly pending = new Set<Promise<void>>();
@@ -38,7 +38,7 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	constructor(
 		log: ILogService,
 		private readonly recovery: RecoveryStore,
-		/** Nowe pliki w tym katalogu może czytać tylko użytkownik. */
+		/** Only the user can read new files in this folder. */
 		private readonly privateDirectory: string,
 	) {
 		super(log);
@@ -49,8 +49,8 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	}
 
 	/**
-	 * Oryginał przenosi katalog do wspólnego `/tmp`, a kasuje go w tle. Treść byłaby tam widoczna dla innych, a po
-	 * zakończeniu programu zostałaby na dysku. Dowiązanie znika samo, bez katalogu, na który wskazuje.
+	 * The original moves a folder to the shared `/tmp` and deletes it in the background. Its content would be visible to others there, and
+	 * after the program ends it would stay on the disk. A link disappears alone, without the folder it points to.
 	 */
 	override delete(resource: URI, options: IFileDeleteOptions): Promise<void> {
 		return options.recursive ? this.track(deleteInPlace(this.toFilePath(resource))) : super.delete(resource, options);
@@ -60,7 +60,7 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 		return this.track(this.move(from, to, options));
 	}
 
-	/** Oryginał zawiesza serwer na nazwanym potoku, a przerwany zostawia niepełną kopię, która wygląda na gotową. */
+	/** The original hangs the server on a named pipe, and when interrupted leaves an incomplete copy that looks finished. */
 	override copy(from: URI, to: URI): Promise<void> {
 		return this.track(copyWhole(this.toFilePath(from), this.toFilePath(to), { preserveTimestamps: false }));
 	}
@@ -71,7 +71,7 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 		}
 	}
 
-	/** Serwer nie skończy pracy przed tą operacją. */
+	/** The server will not finish its work before this operation. */
 	private track(operation: Promise<void>): Promise<void> {
 		const settled = operation.then(
 			() => undefined,
@@ -83,14 +83,13 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	}
 
 	/**
-	 * Oryginał przy przenoszeniu na inny dysk kopiuje to, na co wskazują dowiązania, gubi zerwane, a źródło przenosi do
-	 * wspólnego `/tmp`.
+	 * When moving to another disk, the original copies what links point to, loses broken ones, and moves the source to the shared `/tmp`.
 	 */
 	private async move(from: URI, to: URI, options: IFileOverwriteOptions): Promise<void> {
 		const source = this.toFilePath(from),
 			target = this.toFilePath(to);
 		if (await fs.lstat(target).catch(() => undefined)) {
-			// Zajęte miejsce rozstrzyga oryginał: odmawia, zastępuje albo zmienia tylko wielkość liter w nazwie.
+			// The original settles a taken place: it refuses, replaces or changes only the letter case in the name.
 			await super.rename(from, to, options);
 			return;
 		}
@@ -100,7 +99,7 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 			if (error.code !== 'EXDEV') {
 				throw error;
 			}
-			// Źródło znika dopiero po powstaniu kopii, więc przerwanie niczego nie gubi.
+			// The source disappears only after the copy is made, so an interruption loses nothing.
 			await copyWhole(source, target, { preserveTimestamps: true });
 			await deleteInPlace(source);
 		}
@@ -109,7 +108,7 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 	private async writeWithCopy(resource: URI, content: Uint8Array, options: IFileWriteOptions): Promise<void> {
 		const file = this.toFilePath(resource);
 		const before = await stat(file);
-		// Nowy plik nie ma treści do stracenia.
+		// A new file has no content to lose.
 		if (!before) {
 			await super.writeFile(resource, content, options);
 			if (path.dirname(file) === this.privateDirectory) {
@@ -135,11 +134,11 @@ export class RecoverableFileSystemProvider extends DiskFileSystemProvider {
 		try {
 			return await this.recovery.add(file, content);
 		} catch (error) {
-			// Przy pełnym dysku zapis w miejscu najpierw wyczyściłby plik, a potem się nie udał.
+			// On a full disk, saving in place would first clear the file and then fail.
 			if (OUT_OF_SPACE.has(error.code)) {
 				throw new Error('No space left to save the file safely', { cause: error });
 			}
-			this.logService.warn(`Zapis bez kopii zapasowej, bo nie udało się jej utworzyć: ${error.code ?? 'nieznany błąd'}`);
+			this.logService.warn(`Saving without a backup copy, because it could not be created: ${error.code ?? 'unknown error'}`);
 			return async () => undefined;
 		}
 	}
@@ -149,16 +148,16 @@ async function deleteInPlace(filePath: string): Promise<void> {
 	await fs.rm(deletablePath(filePath), { recursive: true, maxRetries: DELETE_RETRIES });
 }
 
-/** Pod docelową nazwą pojawia się dopiero pełna kopia. Dowiązania kopiuje jako dowiązania, a zajętego miejsca nie zastępuje. */
+/** Only a complete copy appears under the target name. Copies links as links and does not replace a taken place. */
 async function copyWhole(source: string, target: string, { preserveTimestamps }: { readonly preserveTimestamps: boolean }): Promise<void> {
 	await requireFree(target);
-	// Tylko dla użytkownika, bo katalogi w kopii dostają uprawnienia źródła dopiero po skopiowaniu zawartości.
+	// Only for the user, because folders in the copy get the source's permissions only after their contents are copied.
 	const temporary = await fs.mkdtemp(path.join(path.dirname(target), '.term-code-'));
 	try {
 		const copy = path.join(temporary, path.basename(target));
 		await fs.cp(source, copy, { recursive: true, verbatimSymlinks: true, preserveTimestamps });
 		await dropSetId(temporary);
-		// Kopiowanie mogło trwać długo i ktoś mógł w tym czasie zająć miejsce.
+		// Copying may have taken long, and someone may have taken the place in the meantime.
 		await requireFree(target);
 		await fs.rename(copy, target);
 	} finally {
@@ -172,7 +171,7 @@ async function requireFree(target: string): Promise<void> {
 	}
 }
 
-/** Kopia cudzego pliku należy do użytkownika, więc z tymi bitami inni uruchamialiby ją z jego uprawnieniami. */
+/** A copy of someone else's file belongs to the user, so with these bits others would run it with the user's permissions. */
 async function dropSetId(folder: string): Promise<void> {
 	for (const entry of await fs.readdir(folder, { recursive: true, withFileTypes: true })) {
 		const file = path.join(entry.parentPath, entry.name),
@@ -187,7 +186,7 @@ async function stat(file: string): Promise<{ size: number; mtimeMs: number } | u
 	return fs.stat(file).catch(() => undefined);
 }
 
-/** Kanał plików zgodny z klientem VS Code. */
+/** A file channel compatible with the VS Code client. */
 export class FileSystemChannel extends AbstractDiskFileSystemProviderChannel<RemoteAgentConnectionContext> {
 	private readonly transformers = new Map<string, IURITransformer>();
 

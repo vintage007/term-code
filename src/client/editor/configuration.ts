@@ -14,7 +14,7 @@ import {
 	type IEnvironmentalOptions,
 } from '../../upstream/editor.js';
 
-/** Jedna komórka terminala to jeden „piksel” edytora, więc wszystkie wymiary VS Code są liczone w komórkach. */
+/** One terminal cell is one "pixel" of the editor, so all VS Code dimensions are counted in cells. */
 const CELL_FONT = new FontInfo(
 	{
 		pixelRatio: 1,
@@ -37,7 +37,7 @@ const CELL_FONT = new FontInfo(
 	true,
 );
 
-/** Elementy, których terminal nie rysuje, muszą mieć zerowy rozmiar, bo inaczej zabiorą miejsce tekstowi. */
+/** Elements that the terminal does not draw must have zero size, or they would take space from the text. */
 const TERMINAL_OPTIONS: IEditorOptions = {
 	glyphMargin: false,
 	folding: false,
@@ -53,7 +53,7 @@ const TERMINAL_OPTIONS: IEditorOptions = {
 	padding: { top: 0, bottom: 0 },
 };
 
-/** Ustawienia `editor.*` dla edytora w terminalu. `own` to opcje, o których decyduje widok, a nie użytkownik. */
+/** The `editor.*` settings for an editor in the terminal. `own` are options decided by the view, not the user. */
 export const optionsForTerminal = (settings: IEditorOptions, own: IEditorOptions = {}): IEditorOptions => ({
 	...settings,
 	...TERMINAL_OPTIONS,
@@ -67,7 +67,7 @@ class Options implements IComputedEditorOptions {
 	}
 }
 
-/** Opcje edytora VS Code obliczone dla terminala. */
+/** The VS Code editor options computed for the terminal. */
 export class TerminalEditorConfiguration extends Disposable implements IEditorConfiguration {
 	readonly isSimpleWidget = false;
 	readonly contextMenuId = undefined as never;

@@ -1,21 +1,21 @@
 import type { Point } from '../terminal/mouse.js';
 import type { Emulator } from './terminalInstance.js';
 
-/** Domyślne `terminal.integrated.wordSeparators` z VS Code. */
+/** The default `terminal.integrated.wordSeparators` from VS Code. */
 const WORD_SEPARATORS = new Set(' ()[]{}\',"`─‘’“”|');
 
-/** Zakres komórek bufora ponumerowanych wiersz po wierszu, bez `end`. */
+/** A range of buffer cells numbered line by line, excluding `end`. */
 export interface CellRange {
 	readonly start: number;
 	readonly end: number;
 }
 
 /**
- * Zaznaczenie myszą w terminalu. W xterm.js robi to `SelectionService`, ale jest tylko w wersji dla przeglądarki.
- * Pojedyncze kliknięcie zaczyna zaznaczanie znaków, podwójne słów, a potrójne wierszy.
+ * Selecting with the mouse in the terminal. In xterm.js `SelectionService` does this, but only in the browser version. A single click
+ * starts selecting characters, a double click words, and a triple click lines.
  */
 export class TerminalSelection {
-	/** Wiersz, od którego liczone są zakresy. Emulator przesuwa znacznik, gdy usuwa najstarsze wiersze. */
+	/** The line from which ranges are counted. The emulator moves the marker when it removes the oldest lines. */
 	private marker: ReturnType<Emulator['registerMarker']> | undefined;
 	private anchor: CellRange | undefined;
 	private head: CellRange | undefined;
@@ -23,7 +23,7 @@ export class TerminalSelection {
 
 	constructor(private readonly emulator: Emulator) {}
 
-	/** Zaznaczone komórki; bez wartości, gdy nic nie jest zaznaczone. */
+	/** The selected cells; no value when nothing is selected. */
 	get range(): CellRange | undefined {
 		if (!this.anchor || !this.head || !this.marker || this.marker.isDisposed) {
 			return undefined;
@@ -43,14 +43,14 @@ export class TerminalSelection {
 		let text = '';
 		for (let y = Math.floor(range.start / cols); y * cols < range.end; y++) {
 			const line = buffer.active.getLine(y);
-			// Wiersz zawinięty na krawędzi terminala jest dalszym ciągiem poprzedniego.
+			// A line wrapped at the edge of the terminal continues the previous one.
 			text += y * cols > range.start && !line?.isWrapped ? '\n' : '';
 			text += line?.translateToString(true, Math.max(0, range.start - y * cols), Math.min(cols, range.end - y * cols)) ?? '';
 		}
 		return text;
 	}
 
-	/** Zaczyna w miejscu widocznym na ekranie. Samo kliknięcie tylko usuwa poprzednie zaznaczenie. */
+	/** Starts at a place visible on the screen. A click alone only clears the previous selection. */
 	start(point: Point, clicks: number): void {
 		this.clear();
 		const cell = this.cellAt(point);
@@ -60,7 +60,7 @@ export class TerminalSelection {
 		this.head = clicks > 1 ? this.anchor : undefined;
 	}
 
-	/** Rozciąga zaznaczenie do podanego miejsca. */
+	/** Extends the selection to the given place. */
 	extend(point: Point): void {
 		if (this.anchor && this.marker && !this.marker.isDisposed) {
 			this.head = this.relative(this.unitAt(this.cellAt(point)));
@@ -109,13 +109,13 @@ export class TerminalSelection {
 		);
 	}
 
-	/** Szeroki znak zajmuje dwie komórki, a druga z nich ma szerokość zero. */
+	/** A wide character takes two cells, and the second of them has zero width. */
 	private characterAt(cell: number): CellRange {
 		const start = this.widthAt(cell) === 0 ? cell - 1 : cell;
 		return { start, end: start + Math.max(1, this.widthAt(start)) };
 	}
 
-	/** Słowo może być zawinięte do następnego wiersza. Na separatorze zaznacza tylko ten znak. */
+	/** A word may be wrapped to the next line. On a separator only that character is selected. */
 	private wordAt(cell: number): CellRange {
 		const line = this.lineAt(cell);
 		let { start, end } = this.characterAt(cell);
@@ -137,7 +137,7 @@ export class TerminalSelection {
 		return content === undefined || (content.getWidth() > 0 && WORD_SEPARATORS.has(content.getChars() || ' '));
 	}
 
-	/** Cały wiersz razem z zawiniętym dalszym ciągiem. */
+	/** The whole line together with its wrapped continuation. */
 	private lineAt(cell: number): CellRange {
 		const { cols, buffer } = this.emulator;
 		let first = Math.floor(cell / cols),

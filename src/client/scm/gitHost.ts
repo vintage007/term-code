@@ -3,17 +3,17 @@ import type { IQuickInputService } from '../../upstream/quickInput.js';
 import type { GitRepository } from './gitRepository.js';
 import * as messages from './messages.js';
 
-/** To, czego działania Gita potrzebują od okna programu. */
+/** What the Git actions need from the program window. */
 export interface GitHost {
 	readonly quickInput: IQuickInputService;
-	/** Sprawdza bieżącą gałąź. Gdy Git nie działa, pokazuje widok, który mówi dlaczego. */
+	/** Checks the current branch. When Git does not work, shows the view that says why. */
 	requireHead(): Promise<GitHead | undefined>;
 	ask(question: messages.Question): Promise<string | undefined>;
 	notify(message: string): void;
 	showStatus(message: string): void;
 }
 
-/** Zwraca bieżącą gałąź, o ile Git działa i nie robi właśnie czegoś innego. */
+/** Returns the current branch if Git works and is not busy with something else. */
 export async function startAction({ activity }: GitRepository, host: GitHost): Promise<GitHead | undefined> {
 	if (activity) {
 		host.showStatus(messages.ACTIVITIES[activity]);

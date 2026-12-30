@@ -1,4 +1,4 @@
-/** Menu „Edit” z paska: otwieranie, przechodzenie z „File” i to, czego dotyczą jego pozycje. */
+/** The "Edit" menu from the bar: opening, moving over from "File" and what its items concern. */
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { describe, it } from 'node:test';
@@ -8,14 +8,14 @@ const files = { 'a.ts': 'raz\ndwa\n', 'kat/b.ts': 'raz\n' };
 const PROMPT = /│\$ +$/;
 const FILE = { x: 2, y: 0 },
 	EDIT = { x: 8, y: 0 };
-/** Pozycje, których nie ma w innych menu ani nigdzie indziej na ekranie. */
+/** Items that are not in other menus or anywhere else on the screen. */
 const IN_FILE = 'New Text File',
 	IN_EDIT = 'Toggle Line Comment';
 const text = (app: App): string => app.screen.join('\n');
 const hasOnly = (app: App, shown: string, hidden: string) => (): boolean => text(app).includes(shown) && !text(app).includes(hidden);
 const isClosed = (app: App) => (): boolean => !text(app).includes(IN_FILE) && !text(app).includes(IN_EDIT);
 
-/** Wybiera pozycję menu i czeka, aż menu zniknie, bo zasłania treść. */
+/** Chooses a menu item and waits until the menu disappears, because it covers the content. */
 async function choose(app: App, item: string): Promise<void> {
 	await app.press(MOUSE.click(EDIT), IN_EDIT);
 	await app.press(MOUSE.click(app.find(`│ ${item} `, 2)), isClosed(app));
@@ -27,8 +27,8 @@ async function openFile(app: App, name = 'a.ts'): Promise<void> {
 	await app.until(() => !text(app).includes('┌─'));
 }
 
-describe('menu Edit', { concurrency: 4 }, () => {
-	it('otwiera się z klawiatury, pokazuje skróty i mieści w 80×24', () =>
+describe('Edit menu', { concurrency: 4 }, () => {
+	it('opens from the keyboard, shows shortcuts and fits in 80×24', () =>
 		withApp(
 			files,
 			async app => {
@@ -53,7 +53,7 @@ describe('menu Edit', { concurrency: 4 }, () => {
 					assert.match(text(app), line);
 				}
 				await app.press(KEY.left, hasOnly(app, IN_FILE, IN_EDIT));
-				await app.press(KEY.left, 'Shrink Selection', 'z pierwszego menu do ostatniego');
+				await app.press(KEY.left, 'Shrink Selection', 'from the first menu to the last');
 				await app.press(KEY.left, hasOnly(app, IN_EDIT, 'Shrink Selection'));
 				await app.press(KEY.escape, isClosed(app));
 				await app.press(KEY.alt('e'), IN_EDIT, 'Alt+E');
@@ -62,19 +62,19 @@ describe('menu Edit', { concurrency: 4 }, () => {
 			{ cols: 80, rows: 24 },
 		));
 
-	it('mysz przechodzi z jednego menu do drugiego jednym kliknięciem', () =>
+	it('the mouse moves from one menu to another with a single click', () =>
 		withApp(files, async app => {
 			await app.until('kat');
 			await app.press(MOUSE.click(FILE), IN_FILE);
 			await app.press(MOUSE.click(EDIT), hasOnly(app, IN_EDIT, IN_FILE));
-			await app.press(MOUSE.click(EDIT), isClosed(app), 'drugie kliknięcie zamyka');
+			await app.press(MOUSE.click(EDIT), isClosed(app), 'the second click closes it');
 			await app.press(MOUSE.click(EDIT), IN_EDIT);
-			await app.press(MOUSE.click({ x: 70, y: 0 }), isClosed(app), 'pasek obok nazw tylko zamyka');
+			await app.press(MOUSE.click({ x: 70, y: 0 }), isClosed(app), 'the bar next to the names only closes');
 			await app.press(MOUSE.rightClick(app.find('a.ts')), 'Copy Path');
 			await app.press(MOUSE.click(FILE), hasOnly(app, IN_FILE, 'Copy Path'));
 		}));
 
-	it('działa na pliku w edytorze', () =>
+	it('works on the file in the editor', () =>
 		withApp(files, async app => {
 			await openFile(app);
 			await choose(app, 'Toggle Line Comment');
@@ -92,9 +92,9 @@ describe('menu Edit', { concurrency: 4 }, () => {
 			await choose(app, 'Cut');
 			await app.until(() => copied(app).at(-1) === 'raz' && !text(app).includes('raz'));
 			await choose(app, 'Paste');
-			await app.press('!', 'raz!', 'fokus wrócił do edytora');
+			await app.press('!', 'raz!', 'the focus returned to the editor');
 			await choose(app, 'Find');
-			await app.press('dwa', '1 of 1', 'fokus jest w polu szukania');
+			await app.press('dwa', '1 of 1', 'the focus is in the find field');
 			await app.press(KEY.escape, () => !text(app).includes('of 1'));
 			await choose(app, 'Replace');
 			await app.until('Replace');
@@ -104,15 +104,15 @@ describe('menu Edit', { concurrency: 4 }, () => {
 			assert.match(text(app), /Replace/);
 		}));
 
-	it('w eksploratorze kopiuje i wycina pliki, a nie tekst z edytora', () =>
+	it('in the Explorer copies and cuts files, not the text from the editor', () =>
 		withApp(files, async (app, { file }) => {
 			await openFile(app);
-			// Nazwa pliku jest też na pasku tytułu, więc wiersz wskazuje katalog nad nim.
+			// The file name is also on the title bar, so the line points to the folder above it.
 			const folder = app.find('› kat');
 			app.send(MOUSE.click({ x: folder.x, y: folder.y + 1 }));
 			await app.press(MOUSE.click(EDIT), IN_EDIT);
 			const paste = app.find('│ Paste ', 2);
-			assert.ok(app.isDim(paste.x, paste.y), 'nie ma jeszcze czego wkleić');
+			assert.ok(app.isDim(paste.x, paste.y), 'there is nothing to paste yet');
 			await app.press(KEY.escape, isClosed(app));
 			await choose(app, 'Copy');
 			await choose(app, 'Paste');
@@ -122,12 +122,12 @@ describe('menu Edit', { concurrency: 4 }, () => {
 			await choose(app, 'Cut');
 			await app.press(MOUSE.click(folder), 'b.ts');
 			await choose(app, 'Paste');
-			await app.until(() => fs.existsSync(file('kat/a copy.ts')) && !fs.existsSync(file('a copy.ts')), 'plik jest w katalogu');
+			await app.until(() => fs.existsSync(file('kat/a copy.ts')) && !fs.existsSync(file('a copy.ts')), 'the file is in the folder');
 			assert.deepEqual(copied(app), []);
 			assert.equal(fs.readFileSync(file('a.ts'), 'utf8'), files['a.ts']);
 		}));
 
-	it('w terminalu wkleja do powłoki, a skrót Alt+E zostawia jej', () =>
+	it('in the terminal pastes into the shell, and leaves the Alt+E shortcut to it', () =>
 		withApp(files, async app => {
 			await openFile(app);
 			await app.press(KEY.shiftRight.repeat(3), '(3 selected)');
@@ -144,7 +144,7 @@ describe('menu Edit', { concurrency: 4 }, () => {
 			assert.ok(isClosed(app)());
 		}));
 
-	it('bez otwartego pliku nie da się szukać w pliku ani niczego wyciąć', () =>
+	it('without an open file it is impossible to find in a file or cut anything', () =>
 		withApp({ 'kat/b.ts': '' }, async app => {
 			await app.until('kat');
 			await app.press(MOUSE.click({ x: 60, y: 15 }) + KEY.alt('e'), IN_EDIT);

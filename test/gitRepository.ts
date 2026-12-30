@@ -3,21 +3,21 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-/** Ustawienia osoby uruchamiającej testy, np. podpisywanie commitów, nie mogą zmienić ich wyniku. */
+/** The settings of the person running the tests, e.g. commit signing, must not change their result. */
 const ENVIRONMENT = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
 
-/** Repozytorium Gita na potrzeby testu. */
+/** A Git repository for a test. */
 export interface TestRepository {
 	readonly git: (...args: string[]) => string;
 	readonly write: (name: string, content: string | Buffer) => void;
 	readonly read: (name: string) => string;
-	/** Skrócony wynik `git status`, np. `M  a.txt`. */
+	/** The short output of `git status`, e.g. `M  a.txt`. */
 	readonly status: () => string[];
 }
 
 /**
- * Skrypt, który uruchamia Git, np. zaczep. Leży w katalogu tymczasowym, bo dysk w pamięci, na którym działają testy całego
- * programu, w kontenerze nie pozwala niczego uruchamiać. Nazwa pliku to nazwa zaczepu.
+ * A script run by Git, e.g. a hook. It is in a temporary folder, because the in-memory disk used by the whole-program tests does not allow
+ * running anything in a container. The file name is the name of the hook.
  */
 export function createScript(
 	name: string,
@@ -29,13 +29,13 @@ export function createScript(
 	return { folder, file, remove: () => fs.rmSync(folder, { recursive: true, force: true }) };
 }
 
-/** Zakłada repozytorium w katalogu i zatwierdza w nim wszystko, co już tam jest. */
+/** Creates a repository in the folder and commits everything that is already there. */
 export function createRepository(folder: string): TestRepository {
 	const git = (...args: string[]): string => execFileSync('git', args, { cwd: folder, encoding: 'utf8', env: ENVIRONMENT, stdio: 'pipe' });
 	git('init', '-q', '-b', 'main');
 	git('config', 'user.name', 'Tester');
 	git('config', 'user.email', 'tester@example.com');
-	// Git z Xcode dołącza pęk kluczy mimo wyłączonych ustawień. Test zapisałby w nim hasło albo otworzył okno systemowe.
+	// Git from Xcode adds the keychain despite the disabled settings. The test would save a password in it or open a system window.
 	git('config', 'credential.helper', '');
 	if (fs.readdirSync(folder).length > 1) {
 		git('add', '-A');

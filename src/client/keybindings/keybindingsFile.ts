@@ -9,16 +9,16 @@ import {
 } from '../../upstream/keybindings.js';
 import { resolveKeybinding } from '../workbench/keybindings.js';
 
-/** Treść nowego pliku, taka jak w VS Code. */
+/** The content of a new file, the same as in VS Code. */
 export const EMPTY_KEYBINDINGS_FILE = '// Place your key bindings in this file to override the defaults\n[\n]';
 
 export interface ParsedKeybindings {
 	readonly items: readonly IUserKeybindingItem[];
-	/** Opisy błędów. Poprawne wpisy działają mimo nich, tak jak w VS Code. */
+	/** Descriptions of the errors. Valid entries work despite them, as in VS Code. */
 	readonly problems: readonly string[];
 }
 
-/** Czyta `keybindings.json`. VS Code podkreśla błędy w edytorze JSON; u nas opisuje je lista `problems`. */
+/** Reads `keybindings.json`. VS Code underlines errors in the JSON editor; here the `problems` list describes them. */
 export function parseKeybindings(text: string): ParsedKeybindings {
 	const errors: ParseError[] = [],
 		content: unknown = parseJson(text, errors, { allowTrailingComma: true, allowEmptyContent: true });
@@ -58,7 +58,7 @@ function isKnownKey(key: string): boolean {
 	return chords.length > 0 && !chords.includes(null);
 }
 
-/** Opis pierwszego błędu warunku `when`. */
+/** A description of the first error in a `when` condition. */
 export function findWhenError(when: string): string | undefined {
 	const [errors] = validateWhenClauses([when]) as { readonly errorMessage: string }[][];
 	return errors?.[0]?.errorMessage;

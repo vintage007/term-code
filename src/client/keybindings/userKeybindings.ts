@@ -6,7 +6,7 @@ import { EMPTY_KEYBINDINGS_FILE, parseKeybindings } from './keybindingsFile.js';
 
 const FILE_NAME = 'keybindings.json';
 
-/** Skróty użytkownika z `keybindings.json`. */
+/** The user's shortcuts from `keybindings.json`. */
 export class UserKeybindings extends Disposable {
 	private readonly didChange = this._register(new Emitter<readonly IUserKeybindingItem[]>());
 	readonly onDidChange = this.didChange.event;
@@ -35,7 +35,7 @@ export class UserKeybindings extends Disposable {
 		return this.file.load();
 	}
 
-	/** Tworzy plik, jeśli go nie ma. */
+	/** Creates the file if it does not exist. */
 	ensureFile(): Promise<void> {
 		return this.file.ensureExists(EMPTY_KEYBINDINGS_FILE);
 	}

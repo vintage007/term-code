@@ -25,7 +25,7 @@ export const toFolderOptions = (scope: SearchScope): FolderOptions => ({
 	ignoreSymlinks: !scope.followSymlinks,
 });
 
-/** Wczytuje listę plików przez ripgrep. Oryginał nie ma limitów, gdy wyniki są sortowane. */
+/** Loads the list of files with ripgrep. The original has no limits when the results are sorted. */
 class BoundedFileSearchEngine extends FileSearchEngine {
 	constructor(
 		query: IFileQuery,
@@ -54,10 +54,10 @@ class BoundedFileSearchEngine extends FileSearchEngine {
 	}
 }
 
-/** Wyszukiwanie plików po nazwie: dopasowanie, kolejność i pamięć podręczna są z VS Code. */
+/** Searching for files by name: matching, order and the cache are from VS Code. */
 export class FileSearch {
 	private readonly service = new SearchService();
-	/** Klucze list plików w pamięci, od najstarszego. */
+	/** Keys of the file lists in memory, oldest first. */
 	private readonly lists = new Map<string, { isIncomplete: boolean }>();
 
 	async search({ folder, pattern, cacheKey, excludes, ...scope }: FileSearchQuery, token: CancellationToken): Promise<FileSearchResult> {

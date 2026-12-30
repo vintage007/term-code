@@ -4,24 +4,24 @@ import { ListViewport, type ListView } from './list.js';
 import { evaluateExcludeTreeEntry, type parseExcludeExpression } from '../../upstream/settings.js';
 import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
 
-/** Reguły, które mówią, czego drzewo nie pokazuje. */
+/** Rules that say what the tree does not show. */
 export type ExplorerExcludes = ReturnType<typeof parseExcludeExpression>;
 
 export interface ExplorerItem {
 	readonly uri: URI;
 	readonly name: string;
-	/** Także dowiązanie do katalogu. */
+	/** Also a link to a folder. */
 	readonly isDirectory: boolean;
 	readonly isSymbolicLink: boolean;
 	readonly depth: number;
 	readonly parent: ExplorerItem | undefined;
 	children: ExplorerItem[] | undefined;
 	isExpanded: boolean;
-	/** Wykluczony katalog, który widać tylko dlatego, że może w nim leżeć wyjątek od wykluczeń. */
+	/** An excluded folder that is visible only because it may contain an exception to the exclusions. */
 	leadsToException: boolean;
 }
 
-/** Drzewo plików. Zawartość katalogu wczytuje i obserwuje dopiero po rozwinięciu. */
+/** The file tree. It loads and watches the contents of a folder only after it is expanded. */
 export class Explorer extends Disposable implements ListView {
 	readonly root: ExplorerItem;
 	private readonly watchers = new Map<ExplorerItem, IDisposable>();
@@ -29,7 +29,7 @@ export class Explorer extends Disposable implements ListView {
 	readonly onDidChange = this.didChange.event;
 	private focusedItem: ExplorerItem | undefined;
 	private nameEdit: NameEdit | undefined;
-	/** Ustawia okno, gdy zna wysokość listy. */
+	/** The window sets it, because it knows the height of the list. */
 	pageSize = 1;
 	readonly viewport = new ListViewport();
 
@@ -63,7 +63,7 @@ export class Explorer extends Disposable implements ListView {
 		});
 	}
 
-	/** Widoczne pozycje od góry do dołu, razem z miejscem na nową. */
+	/** The visible items from top to bottom, together with the place for a new one. */
 	get items(): ExplorerItem[] {
 		const added = this.nameEdit?.isNew ? this.nameEdit.item : undefined;
 		const collect = (item: ExplorerItem): ExplorerItem[] =>
@@ -76,12 +76,12 @@ export class Explorer extends Disposable implements ListView {
 		return collect(this.root);
 	}
 
-	/** Zaznaczona pozycja albo cały katalog, czyli `root`. */
+	/** The selected item or the whole folder, i.e. `root`. */
 	get focused(): ExplorerItem | undefined {
 		return this.focusedItem ?? this.items[0];
 	}
 
-	/** Pole z nazwą nowej albo zmienianej pozycji. */
+	/** The field with the name of a new or changed item. */
 	get edit(): NameEdit | undefined {
 		return this.nameEdit;
 	}
@@ -107,8 +107,7 @@ export class Explorer extends Disposable implements ListView {
 	}
 
 	/**
-	 * Odsłania następny wiersz, gdy przeciągana pozycja jest nad skrajnym widocznym. Zwraca `false`, gdy nie ma czego
-	 * odsłonić.
+	 * Reveals the next line when the dragged item is over the outermost visible one. Returns `false` when there is nothing to reveal.
 	 */
 	scrollAtEdge(item: ExplorerItem): boolean {
 		const { items } = this,
@@ -128,7 +127,7 @@ export class Explorer extends Disposable implements ListView {
 	move(delta: number): void {
 		const items = this.items,
 			index = items.indexOf(this.focused!);
-		// Nad pierwszą pozycją jest nazwa katalogu. Można ją wybrać, żeby utworzyć w nim plik.
+		// Above the first item is the folder name. It can be selected to create a file in it.
 		if (delta === -1 && index <= 0) {
 			this.focus(this.root);
 		} else {
@@ -158,7 +157,7 @@ export class Explorer extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Strzałka w lewo: zwija katalog albo przechodzi do nadrzędnego. */
+	/** The left arrow: collapses a folder or goes to its parent. */
 	collapseOrFocusParent(): void {
 		const item = this.focused;
 		if (item === this.root) {
@@ -171,7 +170,7 @@ export class Explorer extends Disposable implements ListView {
 		}
 	}
 
-	/** Strzałka w prawo: rozwija katalog albo przechodzi do pierwszego elementu. */
+	/** The right arrow: expands a folder or goes to its first element. */
 	async expandOrFocusChild(): Promise<void> {
 		const item = this.focused;
 		if (item?.isExpanded) {
@@ -185,7 +184,7 @@ export class Explorer extends Disposable implements ListView {
 		return isInFolder(uri, this.root.uri);
 	}
 
-	/** Rozwija katalogi prowadzące do pliku i go zaznacza. Nie ma wyniku, gdy eksplorator go nie pokazuje. */
+	/** Expands the folders leading to a file and selects it. There is no result when the Explorer does not show it. */
 	async reveal(uri: URI): Promise<ExplorerItem | undefined> {
 		if (!this.contains(uri)) {
 			return undefined;
@@ -196,7 +195,7 @@ export class Explorer extends Disposable implements ListView {
 				wasExpanded = item.isExpanded;
 			await this.expand(item);
 			if (wasExpanded && !find()) {
-				// Plik mógł powstać przed chwilą, a zdarzenie z dysku jeszcze nie przyszło.
+				// The file may have been created a moment ago, and the event from disk has not arrived yet.
 				await this.load(item);
 			}
 			const child = find();
@@ -209,7 +208,7 @@ export class Explorer extends Disposable implements ListView {
 		return item;
 	}
 
-	/** Wczytuje zawartość rozwiniętego katalogu, bez czekania na zdarzenie z dysku. */
+	/** Loads the contents of an expanded folder, without waiting for an event from disk. */
 	async load(item: ExplorerItem): Promise<void> {
 		try {
 			const { children = [] } = await this.files.resolve(item.uri);
@@ -250,7 +249,7 @@ export class Explorer extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Po zmianie ustawień. Katalogi są w kolejności rozwijania, więc nadrzędne przed swoimi podkatalogami. */
+	/** After a settings change. Folders are in the order of expanding, so parents come before their subfolders. */
 	async setExcludes(excludes: ExplorerExcludes): Promise<void> {
 		this.excludes = excludes;
 		for (const item of [...this.watchers.keys()]) {
@@ -288,10 +287,10 @@ export const createItem = (item: NewItem): ExplorerItem => ({
 
 const folderPrefix = ({ path }: URI): string => path.replace(/\/?$/, '/');
 
-/** Adres pliku, który leży w katalogu, na dowolnym poziomie. */
+/** The address of a file that is in the folder, at any level. */
 export const isInFolder = (uri: URI, folder: URI): boolean => uri.scheme === folder.scheme && uri.path.startsWith(folderPrefix(folder));
 
-/** Ta sama pozycja albo leżąca w niej na dowolnym poziomie. */
+/** The same item or one inside it at any level. */
 export function isWithin(item: ExplorerItem | undefined, ancestor: ExplorerItem): boolean {
 	for (let current = item; current; current = current.parent) {
 		if (current === ancestor) {
@@ -301,10 +300,10 @@ export function isWithin(item: ExplorerItem | undefined, ancestor: ExplorerItem)
 	return false;
 }
 
-/** Katalog, którego dotyczy pozycja: on sam, a przy pliku ten, w którym leży. */
+/** The folder that an item concerns: the folder itself, and for a file the one that contains it. */
 export const folderOf = (item: ExplorerItem): ExplorerItem => (item.isDirectory ? item : item.parent!);
 
-/** Nowa pozycja stoi pierwsza wśród swoich: katalog na początku, plik za katalogami. */
+/** A new item goes first among its kind: a folder at the start, a file after the folders. */
 function withPlaceholder(children: readonly ExplorerItem[], added: ExplorerItem): ExplorerItem[] {
 	const folders = added.isDirectory ? 0 : children.filter(child => child.isDirectory).length;
 	return [...children.slice(0, folders), added, ...children.slice(folders)];

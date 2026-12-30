@@ -1,4 +1,4 @@
-/** Teksty widoku wyszukiwania, takie jak w VS Code. */
+/** Texts of the search view, the same as in VS Code. */
 
 const amount = (count: number, name: string): string => `${count} ${name}${count === 1 ? '' : 's'}`;
 

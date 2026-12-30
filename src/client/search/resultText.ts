@@ -2,7 +2,7 @@ import { Match, type ResultItem } from './searchResults.js';
 
 const MATCH_INDENT = '  ';
 
-/** Tekst do schowka w formacie z VS Code. Jego `searchActionsCopy.ts` wczytuje warstwę `browser`. */
+/** Text for the clipboard in the format from VS Code. Its `searchActionsCopy.ts` loads the `browser` layer. */
 export function resultText(item: ResultItem): string {
 	return item instanceof Match
 		? matchText(item)
@@ -11,7 +11,7 @@ export function resultText(item: ResultItem): string {
 
 export const resultsText = (items: readonly ResultItem[]): string => items.map(resultText).join('\n\n');
 
-/** Przed pierwszym wierszem jest jego numer i kolumna, a przed następnymi sam numer. */
+/** The first line is preceded by its number and column, and the following ones by the number alone. */
 function matchText(match: Match, indent = ''): string {
 	const { startLineNumber, startColumn } = match.range(),
 		lines = match.matchedLines.map(line => line.replace(/\r$/, '')),

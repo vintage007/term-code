@@ -1,4 +1,4 @@
-/** Ustawienia użytkownika i projektu: spis z wartościami domyślnymi, warstwy, sprawdzanie wartości i zmiana pliku. */
+/** The user's and project's settings: the list with default values, the layers, checking values and changing the file. */
 export { applyEdits, setProperty } from 'vs/base/common/jsonEdit.js';
 export { evaluateExcludeTreeEntry, parseExcludeExpression, type IExpression } from 'vs/base/common/glob.js';
 export { ResourceMap } from 'vs/base/common/map.js';
@@ -27,5 +27,5 @@ export { DefaultConfiguration } from 'vs/platform/configuration/common/configura
 export { Registry } from 'vs/platform/registry/common/platform.js';
 export { createValidator, getInvalidTypeError } from 'vs/workbench/services/preferences/common/preferencesValidation.js';
 export { migrateThemeSettingsId } from 'vs/workbench/services/themes/common/workbenchThemeService.js';
-// Rejestruje ustawienia `editor.*` razem z wartościami domyślnymi.
+// Registers the `editor.*` settings together with their default values.
 import 'vs/editor/common/config/editorConfigurationSchema.js';

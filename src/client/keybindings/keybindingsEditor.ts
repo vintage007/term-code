@@ -25,14 +25,14 @@ import { findWhenError } from './keybindingsFile.js';
 import * as renderer from './renderer.js';
 import type { UserKeybindings } from './userKeybindings.js';
 
-/** Miejsce, na którym może być fokus. */
+/** A place that can have the focus. */
 type Stop = 'search' | 'record' | 'sort' | 'list';
 
 const BACKGROUND = 'editor.background',
 	FOREGROUND = 'foreground';
-/** Wiersz szukania i nagłówek tabeli. */
+/** The search line and the table header. */
 const HEADER_ROWS = 2;
-/** W niższym oknie opis wybranego skrótu i podpowiedzi zabrałyby całą listę. */
+/** In a lower window the description of the selected shortcut and the hints would take up the whole list. */
 const MIN_ROWS_WITH_FOOTER = 12;
 const SEARCH_PLACEHOLDER = 'Type to search in keybindings',
 	RECORDING_PLACEHOLDER = 'Recording Keys. Press Escape to exit',
@@ -41,11 +41,11 @@ const SEARCH_PLACEHOLDER = 'Type to search in keybindings',
 export interface KeybindingsEditorHost {
 	copy(text: string): void;
 	reportError(message: string): void;
-	/** Następne klawisze czekają na wynik, bo dotyczą już zmienionych skrótów. */
+	/** The following keys wait for the result, because they already concern the changed shortcuts. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 }
 
-/** Nagrywanie nowego skrótu w oknie nad listą. */
+/** Recording a new shortcut in a window above the list. */
 interface Recording {
 	readonly recorder: KeyRecorder;
 	warning: string | undefined;
@@ -53,9 +53,8 @@ interface Recording {
 }
 
 /**
- * Karta „Keyboard Shortcuts”. Odpowiada `keybindingsEditor.ts` z VS Code: lista, filtrowanie i zapis są oryginalne,
- * a tu jest obsługa klawiatury i myszy oraz rysowanie. Menu pod prawym przyciskiem myszy zastępuje lista działań, którą
- * otwiera też spacja.
+ * The "Keyboard Shortcuts" tab. Corresponds to `keybindingsEditor.ts` from VS Code: the list, filtering and saving are original, and here
+ * is the keyboard and mouse handling and drawing. The right-click menu is replaced by a list of actions, which the space bar opens too.
  */
 export class KeybindingsEditor extends Disposable implements ListView {
 	readonly name = 'Keyboard Shortcuts';
@@ -101,11 +100,11 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.refreshing = this.refresh();
 	}
 
-	//#region Lista
+	//#region List
 	get pageSize(): number {
 		return this.listRows;
 	}
-	/** Pole, do którego trafia pisanie. */
+	/** The field that receives typing. */
 	get focusedInput(): TerminalCodeEditor | undefined {
 		return this.stop === 'search' ? this.search.editor : undefined;
 	}
@@ -113,7 +112,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		return this.entries[this.focusedIndex];
 	}
 
-	/** Strzałka w górę z pierwszego wiersza wraca do pola szukania, tak jak w wyszukiwaniu w projekcie. */
+	/** The up arrow from the first line goes back to the search field, as in project search. */
 	move(delta: number): void {
 		if (delta === -1 && this.focusedIndex === 0) {
 			this.focusSearch();
@@ -131,10 +130,10 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 	collapseOrFocusParent(): void {
-		// Lista nie ma pozycji podrzędnych.
+		// The list has no child items.
 	}
 	expandOrFocusChild(): void {
-		// Jak wyżej.
+		// As above.
 	}
 
 	focusSearch(): void {
@@ -158,7 +157,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	private buttonTarget(stop: 'record' | 'sort'): MouseTarget {
 		return { press: () => this.focusClicked(stop), click: () => this.press(stop) };
 	}
-	/** Jak w VS Code: podwójne kliknięcie zmienia skrót, a prawy przycisk pokazuje wszystkie działania. */
+	/** As in VS Code: a double click changes the shortcut, and the right button shows all actions. */
 	private entryTarget(index: number): MouseTarget {
 		return {
 			press: ({ button, clicks }) => {
@@ -182,7 +181,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		}
 	}
 
-	/** Bez `focusedId` albo gdy tej pozycji już nie ma, wybór zostaje w tym samym miejscu listy. */
+	/** Without `focusedId`, or when that item no longer exists, the selection stays at the same place on the list. */
 	private filter(focusedId?: string): void {
 		this.entries = this.model.fetch(this.search.value, this.isSortedByPrecedence);
 		const index = focusedId === undefined ? -1 : this.entries.findIndex(({ id }) => id === focusedId);
@@ -194,7 +193,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Szukanie
+	//#region Search
 	clearSearch(): void {
 		this.search.value = '';
 	}
@@ -202,7 +201,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.isSortedByPrecedence = !this.isSortedByPrecedence;
 		this.filter(this.focused?.id);
 	}
-	/** Zamiast pisać nazwę skrótu, wystarczy go nacisnąć. */
+	/** Instead of typing the name of a shortcut, it is enough to press it. */
 	toggleSearchRecording(): void {
 		const isRecording = !this.isRecordingSearch;
 		this.focusStop('search');
@@ -227,8 +226,8 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Zmiana skrótów
-	/** Pyta o klawisze i zmienia wybrany skrót. `isAdded` dodaje kolejny skrót do tego samego polecenia. */
+	//#region Changing shortcuts
+	/** Asks for keys and changes the selected shortcut. `isAdded` adds another shortcut to the same command. */
 	define(isAdded: boolean): void {
 		const entry = this.focused;
 		if (entry) {
@@ -241,7 +240,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		}
 	}
 
-	/** Pyta o warunek i nie przyjmuje błędnego. */
+	/** Asks for a condition and does not accept an invalid one. */
 	defineWhen(): void {
 		const entry = this.focused,
 			key = entry && keyOf(entry);
@@ -272,7 +271,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		}
 	}
 
-	/** Przywraca domyślne skróty polecenia. */
+	/** Restores the command's default shortcuts. */
 	async reset(): Promise<void> {
 		const item = this.focused?.keybindingItem;
 		if (item && !item.keybindingItem.isDefault && (await this.edit(() => this.editing.resetKeybinding(item.keybindingItem)))) {
@@ -294,7 +293,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		}
 	}
 
-	/** Zwraca `true`, gdy zmiana jest w pliku i już działa. */
+	/** Returns `true` when the change is in the file and already works. */
 	private edit(change: () => Promise<void>): Promise<boolean> {
 		const apply = async (): Promise<boolean> => {
 			try {
@@ -310,7 +309,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		return this.host.navigate(apply());
 	}
 
-	/** Po zmianie wiersz trafia w inne miejsce listy, więc wybór idzie za nim. */
+	/** After a change the line moves to another place on the list, so the selection follows it. */
 	private focusEntry(command: string, key?: string): void {
 		const index = this.entries.findIndex(entry => entry.keybindingItem.command === command && (!key || keyOf(entry) === key));
 		if (index >= 0) {
@@ -333,7 +332,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.host.copy(this.focused?.keybindingItem.commandLabel ?? '');
 	}
 
-	/** Wszystko, co można zrobić z wybranym skrótem. */
+	/** Everything that can be done with the selected shortcut. */
 	async showActions(): Promise<void> {
 		const item = this.focused?.keybindingItem;
 		if (!item) {
@@ -378,7 +377,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		}
 	}
 
-	/** Zwraca `true`, gdy zdarzenie zostało obsłużone i nie trafia do skrótów ani do pola szukania. */
+	/** Returns `true` when the event was handled and goes neither to the shortcuts nor to the search field. */
 	handleInput(event: InputEvent): boolean {
 		if (this.recording) {
 			this.recordKeys(this.recording, event);
@@ -415,7 +414,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	//#region Rysowanie
+	//#region Drawing
 	render(width: number, rows: number, hasFocus: boolean): RenderedView {
 		const { theme } = this.services,
 			footer = rows >= MIN_ROWS_WITH_FOOTER ? this.footerRows(width) : [];
@@ -449,7 +448,7 @@ export class KeybindingsEditor extends Disposable implements ListView {
 		};
 	}
 
-	/** Okno nagrywania skrótu; bez wartości, gdy nic nie jest nagrywane. */
+	/** The shortcut recording window; no value when nothing is being recorded. */
 	renderRecorder(width: number): { rows: Row[]; cursor: { x: number; y: number } } | undefined {
 		if (!this.recording) {
 			return undefined;
@@ -519,12 +518,12 @@ export class KeybindingsEditor extends Disposable implements ListView {
 	}
 }
 
-/** Skrót w zapisie z `keybindings.json`; pusty, gdy polecenie go nie ma, czego typ z VS Code nie mówi. */
+/** The shortcut as written in `keybindings.json`; empty when the command has none, which the type from VS Code does not say. */
 function keyOf({ keybindingItem: { keybinding } }: IKeybindingItemEntry): string {
 	return (keybinding as ResolvedKeybinding | undefined)?.getUserSettingsLabel() ?? '';
 }
 
-/** Klucze kontekstu z VS Code. Bez karty ze skrótami albo bez jej fokusu wszystkie są wyłączone. */
+/** Context keys from VS Code. Without the shortcuts tab, or without its focus, all of them are off. */
 export function updateKeybindingsContextKeys(contextKeys: ContextKeyService, editor: KeybindingsEditor | undefined): void {
 	CONTEXT_KEYBINDINGS_EDITOR.bindTo(contextKeys).set(editor !== undefined);
 	CONTEXT_KEYBINDINGS_SEARCH_FOCUS.bindTo(contextKeys).set(editor?.isSearchFocused ?? false);
@@ -532,7 +531,7 @@ export function updateKeybindingsContextKeys(contextKeys: ContextKeyService, edi
 	CONTEXT_KEYBINDING_FOCUS.bindTo(contextKeys).set(editor?.isListFocused ?? false);
 }
 
-/** Nazwy poleceń z tych samych źródeł co w VS Code: akcje edytora i paleta poleceń. */
+/** Command names from the same sources as in VS Code: the editor actions and the command palette. */
 function commandLabels(): Map<string, string> {
 	const labels = new Map(Array.from(EditorExtensionsRegistry.getEditorActions(), ({ id, label }) => [id, label]));
 	for (const item of MenuRegistry.getMenuItems(MenuId.CommandPalette)) {

@@ -8,12 +8,12 @@ import { MAX_SOCKET_PATH_BYTES, SERVER_START_TIMEOUT_MS } from '../shared/limits
 export interface LocalServer {
 	readonly socketPath: string;
 	readonly token: string;
-	/** Spełnia się, gdy proces serwera się zakończy. */
+	/** Resolves when the server process exits. */
 	readonly exited: Promise<void>;
 	stop(): Promise<void>;
 }
 
-/** Uruchamia serwer dla jednego klienta: prywatny katalog, gniazdo Unix i jednorazowy token. */
+/** Starts a server for one client: a private folder, a Unix socket and a one-time token. */
 export async function startLocalServer(serverFile: string, dataDirectory: string): Promise<LocalServer> {
 	const directory = createRuntimeDirectory();
 	const socketPath = path.join(directory, 's'),
@@ -40,7 +40,7 @@ export async function startLocalServer(serverFile: string, dataDirectory: string
 		cleanup();
 		throw error;
 	}
-	// Token był potrzebny tylko przy starcie serwera.
+	// The token was needed only while the server was starting.
 	fs.rmSync(tokenFile, { force: true });
 	return {
 		socketPath,
@@ -62,7 +62,7 @@ function createRuntimeDirectory(): string {
 		try {
 			return fs.mkdtempSync(path.join(base, 'term-code-'));
 		} catch {
-			// Katalog może nie istnieć albo być tylko do odczytu; próbujemy następnego.
+			// The folder may not exist or be read-only; we try the next one.
 		}
 	}
 	throw new Error(`Cannot create a private directory in: ${candidates.join(', ')}`);

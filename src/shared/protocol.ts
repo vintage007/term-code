@@ -1,70 +1,70 @@
-/** Umowa między klientem a serwerem. Kanał plików pochodzi z VS Code, tu jest tylko to, czego VS Code nie ma. */
+/** The contract between the client and the server. The file channel comes from VS Code; here is only what VS Code does not have. */
 
-/** Nazwa serwera w adresach `vscode-remote://`. Klient używa ich także lokalnie, żeby tryb zdalny nie wymagał zmian. */
+/** The server name in `vscode-remote://` addresses. The client uses them locally too, so that remote mode needs no changes. */
 export const REMOTE_AUTHORITY = 'local';
 
 export const RECOVERY_CHANNEL = 'termCodeRecovery';
 
-/** Kopia treści, która nie trafiła do pliku: przerwany zapis albo zmiany niezapisane przed nagłym końcem programu. */
+/** A copy of content that did not reach the file: an interrupted save or changes not saved before the program ended suddenly. */
 export interface RecoveredFile {
 	readonly file: string;
 	readonly copy: string;
 }
 
 export interface RecoveryChannelCommands {
-	/** Zwraca kopie z poprzednich uruchomień i oznacza je jako pokazane. */
+	/** Returns the copies from previous runs and marks them as shown. */
 	take: { args: undefined; result: RecoveredFile[] };
-	/** Zachowuje niezapisaną treść pliku. */
+	/** Keeps the unsaved content of a file. */
 	preserve: { args: { readonly file: string; readonly content: string }; result: void };
 }
 
 export const ENVIRONMENT_CHANNEL = 'termCodeEnvironment';
 
 export interface EnvironmentChannelCommands {
-	/** Katalog domowy użytkownika na serwerze. */
+	/** The user's home folder on the server. */
 	userHome: { args: undefined; result: string };
 }
 
 export const SEARCH_CHANNEL = 'termCodeSearch';
 
 /**
- * Wzorce wykluczeń w składni `glob` z VS Code. `when` wyklucza plik tylko wtedy, gdy obok leży inny, a wzorzec
- * z wykrzyknikiem na początku jest wyjątkiem od pozostałych.
+ * Exclusion patterns in the `glob` syntax from VS Code. `when` excludes a file only when there is another one next to it, and a pattern
+ * with an exclamation mark at the start is an exception to the others.
  */
 export type ExcludeGlobs = Readonly<Record<string, boolean | { readonly when: string }>>;
 
-/** Ustawienia `search.*`, które mówią, co przeszukiwać. */
+/** The `search.*` settings that say what to search. */
 export interface SearchScope {
-	/** Pomija pliki wymienione w `.gitignore` i `.ignore`. */
+	/** Skips files listed in `.gitignore` and `.ignore`. */
 	readonly useIgnoreFiles: boolean;
-	/** Uwzględnia też ustawienia Gita całego konta i pliki z katalogów nadrzędnych. */
+	/** Also respects the Git settings of the whole account and the files from parent folders. */
 	readonly useGlobalIgnoreFiles: boolean;
 	readonly useParentIgnoreFiles: boolean;
 	readonly followSymlinks: boolean;
 }
 
 export interface FileSearchQuery extends SearchScope {
-	/** Bezwzględna ścieżka przeszukiwanego katalogu. */
+	/** The absolute path of the searched folder. */
 	readonly folder: string;
-	/** Przybliżona nazwa lub ścieżka. Pusta tylko wczytuje listę plików. */
+	/** An approximate name or path. An empty one only loads the list of files. */
 	readonly pattern: string;
-	/** Zapytania z tym samym kluczem korzystają z raz wczytanej listy plików. */
+	/** Queries with the same key use a file list loaded once. */
 	readonly cacheKey: string;
 	readonly excludes: ExcludeGlobs;
 }
 
 export interface FileSearchResult {
-	/** Ścieżki względem katalogu, od najlepiej pasującej. */
+	/** Paths relative to the folder, best match first. */
 	readonly paths: string[];
-	/** Katalog ma więcej plików, niż obejmuje lista. */
+	/** The folder has more files than the list covers. */
 	readonly isIncomplete: boolean;
 }
 
-/** Przeszukiwany katalog i ograniczenia, które dotyczą tylko jego. Wzorce mają składnię `glob` z VS Code. */
+/** The searched folder and restrictions that concern only it. Patterns have the `glob` syntax from VS Code. */
 export interface TextSearchFolder {
-	/** Bezwzględna ścieżka katalogu. */
+	/** The absolute path of the folder. */
 	readonly path: string;
-	/** Brak oznacza wszystkie pliki. */
+	/** None means all files. */
 	readonly includes?: readonly string[];
 	readonly excludes: ExcludeGlobs;
 }
@@ -76,96 +76,96 @@ export interface TextSearchQuery extends SearchScope {
 	readonly isWordMatch: boolean;
 	readonly isMultiline: boolean;
 	readonly folders: readonly TextSearchFolder[];
-	/** Brak oznacza wszystkie pliki. */
+	/** None means all files. */
 	readonly includes?: readonly string[];
 	readonly excludes: ExcludeGlobs;
 	readonly ignoreGlobCase: boolean;
-	/** Tyle znaków za początkiem trafienia zawiera podgląd wiersza. */
+	/** How many characters after the start of a match the line preview contains. */
 	readonly charsPerLine: number;
 }
 
 export interface TextRange {
-	/** Wiersze i kolumny liczone od zera. */
+	/** Lines and columns counted from zero. */
 	readonly startLineNumber: number;
 	readonly startColumn: number;
 	readonly endLineNumber: number;
 	readonly endColumn: number;
 }
 
-/** Trafienia w jednym fragmencie pliku: `source` to miejsce w pliku, a `preview` w tekście podglądu. */
+/** Matches in one part of a file: `source` is the place in the file, and `preview` in the preview text. */
 export interface TextSearchMatches {
 	readonly previewText: string;
 	readonly rangeLocations: { readonly source: TextRange; readonly preview: TextRange }[];
 }
 
 export interface TextSearchFile {
-	/** Bezwzględna ścieżka pliku. */
+	/** The absolute path of the file. */
 	readonly path: string;
 	readonly results: TextSearchMatches[];
 }
 
-/** Ostatnim zdarzeniem jest zawsze `done` albo `error`. */
+/** The last event is always `done` or `error`. */
 export type TextSearchEvent =
 	| { readonly type: 'files'; readonly files: readonly TextSearchFile[] }
 	| {
 			readonly type: 'done';
-			/** Jest więcej trafień, niż obejmuje limit. */
+			/** There are more matches than the limit covers. */
 			readonly limitHit: boolean;
 			readonly timedOut: boolean;
-			/** Ostrzeżenia, np. o zapętlonych dowiązaniach. */
+			/** Warnings, e.g. about looped links. */
 			readonly warnings: readonly string[];
 	  }
 	| { readonly type: 'error'; readonly message: string };
 
 export interface SearchChannelEvents {
-	/** Szuka w treści plików. Szukanie trwa, dopóki klient nasłuchuje; wyrejestrowanie je przerywa. */
+	/** Searches the content of files. The search lasts as long as the client listens; unregistering interrupts it. */
 	text: { args: TextSearchQuery; event: TextSearchEvent };
 }
 
 export interface SearchChannelCommands {
 	files: { args: FileSearchQuery; result: FileSearchResult };
-	/** Zwalnia listę plików o podanym kluczu. */
+	/** Releases the file list with the given key. */
 	forgetFiles: { args: string; result: void };
 }
 
 export const TERMINAL_CHANNEL = 'termCodeTerminal';
 
 export interface TerminalLaunch {
-	/** Numer nadany przez klienta, niepowtarzalny w tym połączeniu. */
+	/** A number assigned by the client, unique within this connection. */
 	readonly id: number;
-	/** Bezwzględna ścieżka; bez niej powłoka startuje w katalogu domowym. */
+	/** An absolute path; without it the shell starts in the home folder. */
 	readonly cwd: string | undefined;
 	readonly columns: number;
 	readonly rows: number;
 }
 
-/** Ostatnim zdarzeniem jest zawsze `exit` albo `error`. */
+/** The last event is always `exit` or `error`. */
 export type TerminalEvent =
 	| { readonly type: 'data'; readonly data: string }
-	/** Nazwa programu na pierwszym planie. */
+	/** The name of the program in the foreground. */
 	| { readonly type: 'title'; readonly title: string }
 	| { readonly type: 'exit'; readonly code: number }
-	/** Powłoki nie udało się uruchomić. */
+	/** The shell could not be started. */
 	| { readonly type: 'error'; readonly message: string };
 
 export interface TerminalChannelEvents {
-	/** Uruchamia powłokę. Działa ona, dopóki klient nasłuchuje. */
+	/** Starts a shell. It runs as long as the client listens. */
 	run: { args: TerminalLaunch; event: TerminalEvent };
 }
 
 export interface TerminalChannelCommands {
 	input: { args: { readonly id: number; readonly data: string }; result: void };
 	resize: { args: { readonly id: number; readonly columns: number; readonly rows: number }; result: void };
-	/** Klient przetworzył tyle znaków. Bez potwierdzeń serwer wstrzymuje program, który pisze za szybko. */
+	/** The client has processed this many characters. Without confirmations the server holds up a program that writes too fast. */
 	acknowledge: { args: { readonly id: number; readonly characters: number }; result: void };
 }
 
 export const GIT_CHANNEL = 'termCodeGit';
 
-/** Grupa na liście zmian: konflikty, zmiany wybrane do commita i pozostałe. */
+/** A group on the list of changes: conflicts, staged changes and the others. */
 export type GitChangeGroup = 'merge' | 'index' | 'workingTree';
 
-/** Rodzaj zmiany. Odpowiada wyliczeniu `Status` z rozszerzenia Git w VS Code, bez powtarzania w nim grupy. */
+/** The kind of change. Corresponds to the `Status` enum from the Git extension in VS Code, without repeating the group in it. */
 export type GitChangeType =
 	| 'modified'
 	| 'added'
@@ -186,46 +186,46 @@ export type GitChangeType =
 
 export interface GitFileChange {
 	readonly type: GitChangeType;
-	/** Ścieżka względem katalogu repozytorium. */
+	/** The path relative to the repository folder. */
 	readonly path: string;
-	/** Poprzednia ścieżka pliku o zmienionej nazwie albo ścieżka pierwowzoru kopii. */
+	/** The previous path of a renamed file or the path of the original of a copy. */
 	readonly originalPath: string | undefined;
 }
-/** Zmiana, której nie ma jeszcze w żadnym commicie. */
+/** A change that is not in any commit yet. */
 export interface GitChange extends GitFileChange {
 	readonly group: GitChangeGroup;
 }
 
-/** Gałąź na innym serwerze, z którą połączona jest bieżąca. */
+/** The branch on another server that the current one is connected to. */
 export interface GitUpstream {
 	readonly remote: string;
 	readonly name: string;
-	/** Commity, których nie ma jeszcze na serwerze. */
+	/** Commits that are not on the server yet. */
 	readonly ahead: number;
-	/** Commity z serwera, których nie ma jeszcze tutaj. Liczba dotyczy stanu z ostatniego pobrania. */
+	/** Commits from the server that are not here yet. The number concerns the state from the last fetch. */
 	readonly behind: number;
 }
 
 export interface GitRemote {
 	readonly name: string;
 	readonly url: string | undefined;
-	/** Można z niego tylko pobierać. */
+	/** It only allows pulling. */
 	readonly isReadOnly: boolean;
 }
 
-/** Działanie, które Git zaczął i nie skończył, bo trafił na konflikt. */
+/** An operation that Git started and did not finish, because it hit a conflict. */
 export type GitOperation = 'merge' | 'rebase' | 'cherryPick' | 'revert';
 
-/** Miejsce w historii, na którym pracuje użytkownik. */
+/** The place in the history where the user works. */
 export interface GitHead {
 	readonly kind: 'ready';
-	/** Bezwzględna ścieżka katalogu repozytorium. Może być nadrzędny wobec otwartego. */
+	/** The absolute path of the repository folder. It may be a parent of the open one. */
 	readonly root: string;
-	/** Nie ma jej, gdy zamiast gałęzi wybrano konkretny commit. */
+	/** There is none when a specific commit was chosen instead of a branch. */
 	readonly branch: string | undefined;
-	/** Wybrany tag, o ile nie wybrano gałęzi. */
+	/** The chosen tag, unless a branch was chosen. */
 	readonly tag: string | undefined;
-	/** Nie ma go w repozytorium bez commitów. */
+	/** There is none in a repository without commits. */
 	readonly commit: string | undefined;
 	readonly upstream: GitUpstream | undefined;
 	readonly remotes: readonly GitRemote[];
@@ -234,208 +234,210 @@ export interface GitHead {
 
 export interface GitRepositoryStatus extends GitHead {
 	readonly changes: readonly GitChange[];
-	/** Zmian jest więcej, niż obejmuje lista. */
+	/** There are more changes than the list covers. */
 	readonly isIncomplete: boolean;
-	/** Inna wartość oznacza, że zmienił się commit albo wybrane do niego zmiany. */
+	/** A different value means that the commit or the changes staged for it have changed. */
 	readonly version: string;
-	/** Inna wartość oznacza, że zmieniły się gałęzie lub tagi, więc historia też mogła. */
+	/** A different value means that branches or tags have changed, so the history may have too. */
 	readonly refsVersion: string;
 }
 
-/** Powód, dla którego nie ma danych z repozytorium. */
+/** The reason why there is no data from the repository. */
 export type GitUnavailable =
-	/** Na serwerze nie ma programu `git`. */
+	/** There is no `git` program on the server. */
 	| { readonly kind: 'missing' }
-	/** Katalog nie należy do żadnego repozytorium. */
+	/** The folder does not belong to any repository. */
 	| { readonly kind: 'none' }
-	/** Konfiguracja repozytorium może uruchamiać programy, więc Git czeka na zgodę użytkownika. */
+	/** The repository configuration may run programs, so Git waits for the user's approval. */
 	| { readonly kind: 'untrusted'; readonly root: string };
 
 export type GitState = GitUnavailable | GitRepositoryStatus;
 
 export interface GitRefName {
 	readonly type: 'branch' | 'remoteBranch' | 'tag';
-	/** Bez przedrostka `refs/…/`. Gałąź z innego serwera ma na początku jego nazwę, np. `origin/main`. */
+	/** Without the `refs/…/` prefix. A branch from another server has the server's name at the start, e.g. `origin/main`. */
 	readonly name: string;
 }
 
-/** Miejsce w historii: gałąź, tag albo sam commit. */
+/** A place in the history: a branch, a tag or a commit alone. */
 export type GitRevision = GitRefName | { readonly type: 'commit'; readonly name: string };
 
 export interface GitRef extends GitRefName {
 	readonly commit: string | undefined;
-	/** Ostatni commit: czas w milisekundach i pierwszy wiersz opisu. */
+	/** The last commit: the time in milliseconds and the first line of the message. */
 	readonly date: number | undefined;
 	readonly message: string | undefined;
-	/** Tylko dla gałęzi połączonej z gałęzią na innym serwerze. */
+	/** Only for a branch connected to a branch on another server. */
 	readonly ahead: number | undefined;
 	readonly behind: number | undefined;
 }
 
 /**
- * Co zrobić z niezatwierdzonymi zmianami, które przełączenie nadpisałoby: nic (wtedy się nie uda), schować, przenieść na
- * drugą gałąź albo odrzucić na stałe.
+ * What to do with uncommitted changes that the switch would overwrite: nothing (it then fails), stash them, move them to the other branch
+ * or discard them permanently.
  */
 export type GitLocalChanges = 'keep' | 'stash' | 'migrate' | 'discard';
 
 export interface GitCheckout {
 	readonly folder: string;
-	/** Bez niego obowiązuje bieżące miejsce w historii. */
+	/** Without it the current place in the history applies. */
 	readonly ref: GitRevision | undefined;
-	/** Nazwa gałęzi do utworzenia w miejscu `ref`. */
+	/** The name of the branch to create at `ref`. */
 	readonly newBranch: string | undefined;
 	readonly localChanges: GitLocalChanges;
 }
 
 export interface GitCommitRequest {
 	readonly folder: string;
-	/** Bez niego poprawiany commit zachowuje swój opis, a nowy nie powstanie. */
+	/** Without it an amended commit keeps its message, and a new one is not made. */
 	readonly message: string | undefined;
-	/** Dodaje przedtem wszystkie zmiany. */
+	/** First stages all changes. */
 	readonly all: boolean;
-	/** Poprawia ostatni commit, zamiast tworzyć następny. */
+	/** Amends the last commit instead of creating another. */
 	readonly amend?: boolean;
 }
 
 export interface GitPull {
 	readonly folder: string;
-	/** Jak połączyć commity stąd i z serwera. `default` oznacza ustawienia Gita. */
+	/** How to join the commits from here and from the server. `default` means the Git settings. */
 	readonly mode: 'default' | 'merge' | 'rebase';
-	/** Pobiera także wtedy, gdy na serwerze są te same zmiany w innych commitach. */
+	/** Pulls also when the server has the same changes in different commits. */
 	readonly evenIfRebased: boolean;
 }
 
 /**
- * Pytanie, które zadaje Git albo SSH, np. o hasło. Tekst pochodzi od nich, a częściowo z innego serwera. `end` oznacza, że
- * odpowiedź nie jest już potrzebna.
+ * A question asked by Git or SSH, e.g. about a password. The text comes from them, and partly from another server. `end` means that the
+ * answer is no longer needed.
  */
 export type GitPromptEvent =
 	{ readonly type: 'ask'; readonly id: number; readonly text: string } | { readonly type: 'end'; readonly id: number };
 
 export interface GitChannelEvents {
-	/** Bez nasłuchu na wszystkie pytania odpowiedzią jest odmowa. */
+	/** Without a listener, all questions are answered with a refusal. */
 	prompt: { args: undefined; event: GitPromptEvent };
 }
 
-/** Wersja pliku z ostatniego commita, wybrana do następnego albo z podanego. */
+/** The version of a file from the last commit, staged for the next one, or from the given commit. */
 export type GitVersion = 'head' | 'index' | { readonly commit: string };
 
 export interface GitCommit {
-	/** Pełny identyfikator. */
+	/** The full identifier. */
 	readonly id: string;
-	/** Pierwszy commit w repozytorium nie ma żadnego, a scalający ma co najmniej dwa. */
+	/** The first commit in a repository has none, and a merge commit has at least two. */
 	readonly parents: readonly string[];
 	readonly message: string;
 	readonly author: string;
-	/** Czas w milisekundach. */
+	/** The time in milliseconds. */
 	readonly date: number | undefined;
-	/** Gałęzie i tagi, które wskazują ten commit. */
+	/** The branches and tags that point to this commit. */
 	readonly refs: readonly GitRefName[];
 }
-/** Commit, który zmienił plik. */
+/** A commit that changed the file. */
 export interface GitFileCommit extends GitCommit {
-	/** Ścieżka pliku w tym commicie. Później plik mógł zmienić nazwę. */
+	/** The path of the file in this commit. The file may have been renamed later. */
 	readonly path: string;
 }
-/** Od najnowszych. */
+/** Newest first. */
 export interface GitCommits<T extends GitCommit = GitCommit> {
 	readonly commits: readonly T[];
-	/** Starszych commitów jest więcej. */
+	/** There are more older commits. */
 	readonly isIncomplete: boolean;
 }
-/** Czyja historia: bieżącej gałęzi razem z jej odpowiednikiem na serwerze, wszystkich gałęzi i tagów albo jednej wybranej. */
+/**
+ * Whose history: of the current branch together with its counterpart on the server, of all branches and tags, or of a single chosen one.
+ */
 export type GitHistoryScope = 'auto' | 'all' | GitRefName;
 
-/** Commit, na którym wykonuje się działanie. */
+/** The commit on which an action is performed. */
 export interface GitCommitTarget {
 	readonly folder: string;
-	/** Identyfikator commita, pełny albo skrócony. */
+	/** The identifier of the commit, full or abbreviated. */
 	readonly commit: string;
 }
 export interface GitCommitCopy extends GitCommitTarget {
-	/** Commit scalający działa tylko z tą zgodą, a liczą się wtedy wszystkie zmiany, które wniósł do gałęzi. */
+	/** A merge commit works only with this approval, and then all changes that it brought into the branch count. */
 	readonly evenIfMerge: boolean;
 }
 
 export interface GitPaths {
-	/** Katalog otwarty w programie. */
+	/** The folder open in the program. */
 	readonly folder: string;
-	/** Ścieżki względem katalogu repozytorium. */
+	/** Paths relative to the repository folder. */
 	readonly paths: readonly string[];
 }
 
 export interface GitChannelCommands {
 	status: { args: { readonly folder: string }; result: GitState };
-	/** To samo bez listy zmian, więc szybko także w dużym repozytorium. */
+	/** The same without the list of changes, so it is fast also in a large repository. */
 	head: { args: { readonly folder: string }; result: GitUnavailable | GitHead };
-	/** Użytkownik ufa repozytorium, do którego należy katalog. `root` pochodzi z odpowiedzi, którą widział. */
+	/** The user trusts the repository that the folder belongs to. `root` comes from the answer that the user saw. */
 	trust: { args: { readonly folder: string; readonly root: string }; result: void };
-	/** Treść pliku w podanej wersji. Bez wyniku, gdy w tej wersji go nie ma. */
+	/** The content of a file in the given version. No result when it does not exist in this version. */
 	content: {
 		args: { readonly folder: string; readonly path: string; readonly version: GitVersion };
 		result: { readonly buffer: Uint8Array } | undefined;
 	};
-	/** Wybiera zmiany do następnego commita. */
+	/** Stages changes for the next commit. */
 	stage: { args: GitPaths; result: void };
-	/** Przeciwieństwo `stage`; pliki na dysku zostają bez zmian. */
+	/** The opposite of `stage`; files on disk stay unchanged. */
 	unstage: { args: GitPaths; result: void };
-	/** Usuwa pliki z dysku i z repozytorium. Dotyczy konfliktu, w którym jedna strona usunęła plik. */
+	/** Deletes files from the disk and from the repository. Concerns a conflict in which one side deleted the file. */
 	remove: { args: GitPaths; result: void };
-	/** Przywraca pliki do wersji wybranej do commita. */
+	/** Restores files to the staged version. */
 	restore: { args: GitPaths; result: void };
-	/** Usuwa z dysku pliki, których Git nie śledzi. */
+	/** Deletes from the disk files that Git does not track. */
 	clean: { args: GitPaths; result: void };
 	commit: { args: GitCommitRequest; result: void };
-	/** Gałęzie i tagi, od ostatnio zmienionych. */
+	/** Branches and tags, most recently changed first. */
 	refs: { args: { readonly folder: string }; result: { readonly refs: readonly GitRef[]; readonly isIncomplete: boolean } };
-	/** `blocked` oznacza, że przełączenie nadpisałoby niezatwierdzone zmiany. */
+	/** `blocked` means that the switch would overwrite uncommitted changes. */
 	checkout: { args: GitCheckout; result: 'done' | 'blocked' };
-	/** `notMerged` oznacza, że z gałęzią zniknęłyby commity, których nie ma nigdzie indziej. */
+	/** `notMerged` means that commits that exist nowhere else would disappear with the branch. */
 	deleteBranch: { args: { readonly folder: string; readonly name: string; readonly force: boolean }; result: 'done' | 'notMerged' };
-	/** Przywraca ostatnio schowane zmiany. */
+	/** Restores the most recently stashed changes. */
 	popStash: { args: { readonly folder: string }; result: void };
-	/** Bez `remote` pobiera z domyślnego serwera, a z `all` ze wszystkich. */
+	/** Without `remote` fetches from the default server, and with `all` from all of them. */
 	fetch: { args: { readonly folder: string; readonly remote: string | undefined; readonly all: boolean }; result: void };
 	/**
-	 * `maybeRebased`: na serwerze są te same zmiany w innych commitach. `diverged`: commity są po obu stronach, a Git nie wie,
-	 * jak je połączyć.
+	 * `maybeRebased`: the server has the same changes in different commits. `diverged`: there are commits on both sides, and Git does not
+	 * know how to join them.
 	 */
 	pull: { args: GitPull; result: 'done' | 'maybeRebased' | 'diverged' };
 	/**
-	 * Wysyła bieżącą gałąź tam, skąd się ją pobiera. `overwriteBranch` to nazwa bieżącej gałęzi, którą użytkownik zgodził się
-	 * zastąpić na serwerze. Bez niej, a także gdy są tam commity, których ta gałąź nie widziała, serwer odmawia.
+	 * Pushes the current branch to where it is pulled from. `overwriteBranch` is the name of the current branch that the user agreed to
+	 * replace on the server. Without it, and also when there are commits there that this branch has not seen, the server refuses.
 	 */
 	push: { args: { readonly folder: string; readonly overwriteBranch?: string }; result: void };
-	/** Tworzy bieżącą gałąź na innym serwerze i ją z nią łączy. */
+	/** Creates the current branch on another server and connects it to that one. */
 	publish: { args: { readonly folder: string; readonly remote: string }; result: void };
 	history: { args: { readonly folder: string; readonly scope: GitHistoryScope; readonly limit: number }; result: GitCommits };
-	/** Commity, które zmieniły plik, także pod wcześniejszą nazwą. */
+	/** The commits that changed the file, also under an earlier name. */
 	fileHistory: { args: { readonly folder: string; readonly path: string; readonly limit: number }; result: GitCommits<GitFileCommit> };
-	/** Pliki, którymi różnią się dwa commity. Bez `original` są to wszystkie pliki z `modified`. */
+	/** The files in which two commits differ. Without `original` these are all files from `modified`. */
 	compare: {
 		args: { readonly folder: string; readonly original: string | undefined; readonly modified: string };
 		result: { readonly changes: readonly GitFileChange[]; readonly isIncomplete: boolean };
 	};
-	/** Tworzy commit, który odwraca zmiany z podanego. `merge` oznacza, że to commit scalający i potrzebna jest zgoda. */
+	/** Creates a commit that reverses the changes from the given one. `merge` means that it is a merge commit and approval is needed. */
 	revert: { args: GitCommitCopy; result: 'done' | 'merge' };
-	/** Powtarza zmiany z podanego commita na bieżącej gałęzi. */
+	/** Repeats the changes from the given commit on the current branch. */
 	cherryPick: { args: GitCommitCopy; result: 'done' | 'merge' };
 	/**
-	 * Przesuwa bieżącą gałąź na podany commit. Z `keepChanges` zmiany z pominiętych commitów zostają w plikach, wybrane do
-	 * następnego. Niezatwierdzonych zmian nie rusza: gdy musiałoby je nadpisać, kończy się błędem.
+	 * Moves the current branch to the given commit. With `keepChanges` the changes from the skipped commits stay in the files, staged for
+	 * the next one. Does not touch uncommitted changes: when it would have to overwrite them, it ends with an error.
 	 */
 	reset: { args: GitCommitTarget & { readonly keepChanges: boolean }; result: void };
-	/** Usuwa ostatni commit, a jego zmiany zostawia wybrane do następnego. Zwraca opis usuniętego. */
+	/** Removes the last commit and leaves its changes staged for the next one. Returns the message of the removed one. */
 	undoCommit: { args: { readonly folder: string; readonly evenIfMerge: boolean }; result: { readonly message: string } | 'merge' };
-	/** Bez `commit` tag wskazuje bieżące miejsce w historii. */
+	/** Without `commit` the tag points to the current place in the history. */
 	createTag: {
 		args: { readonly folder: string; readonly name: string; readonly message: string | undefined; readonly commit: string | undefined };
 		result: void;
 	};
-	/** Kontynuuje rebase, cherry-pick albo revert po rozwiązaniu konfliktów. */
+	/** Continues a rebase, cherry-pick or revert after conflicts are resolved. */
 	continueOperation: { args: { readonly folder: string }; result: void };
-	/** Rezygnuje z działania wstrzymanego przez konflikt i wraca do stanu sprzed niego. */
+	/** Abandons an operation held up by a conflict and goes back to the state before it. */
 	abort: { args: { readonly folder: string }; result: void };
-	/** Bez `answer` jest to odmowa, która przerywa polecenie. */
+	/** Without `answer` this is a refusal, which stops the command. */
 	answer: { args: { readonly id: number; readonly answer: string | undefined }; result: void };
 }

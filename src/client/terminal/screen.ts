@@ -11,9 +11,9 @@ export interface Span {
 	readonly italic?: boolean;
 	readonly underline?: boolean;
 	readonly strikethrough?: boolean;
-	/** Zaznaczenie: w terminalu bez kolorów pokazuje je odwrócenie barw. */
+	/** A selection: in a terminal without colors, inverted colors show it. */
 	readonly selected?: boolean;
-	/** Reaguje na mysz w miejscu tego tekstu. */
+	/** Reacts to the mouse at the place of this text. */
 	readonly target?: MouseTarget;
 }
 export type Row = readonly Span[];
@@ -49,11 +49,11 @@ const same = (a: Cell | undefined, b: Cell): boolean =>
 	a !== undefined && a.text === b.text && a.fg === b.fg && a.bg === b.bg && a.attributes === b.attributes;
 const isSimple = (text: string): boolean => text.length === 1 && text < '\u0300';
 
-/** Siatka komórek. Porównuje nową klatkę z poprzednią i wysyła tylko różnice. */
+/** A cell grid. Compares the new frame with the previous one and sends only the differences. */
 export class Screen {
 	private previous: Cell[][] = [];
 	private next: Cell[][] = [];
-	/** Lewe górne rogi miejsc reagujących na mysz w poprzedniej i w nowej klatce. */
+	/** The top left corners of places that react to the mouse in the previous and the new frame. */
 	private origins = new Map<MouseTarget, Point>();
 	private nextOrigins = new Map<MouseTarget, Point>();
 
@@ -63,7 +63,7 @@ export class Screen {
 		private rows: number,
 	) {}
 
-	/** Po zmianie rozmiaru zawartość ekranu jest nieznana, więc następna klatka rysuje wszystko. */
+	/** After a resize the screen content is unknown, so the next frame draws everything. */
 	resize(columns: number, rows: number): void {
 		this.columns = columns;
 		this.rows = rows;
@@ -88,14 +88,14 @@ export class Screen {
 				(span.underline ? UNDERLINE : 0) |
 				(span.strikethrough ? STRIKETHROUGH : 0) |
 				(this.mode === 'none' && span.selected ? REVERSE : 0);
-			// Motyw dobiera kolory tekstu do zwykłego tła, a na zaznaczeniu mogłyby się z nim zlać.
+			// The theme matches text colors to the ordinary background, and on a selection they could blend into it.
 			const fg = span.selected ? readableOn(span.bg, span.fg) : span.fg;
 			for (const { text, width } of graphemes(span.text)) {
 				if (width === 0 || x + width > this.columns) {
 					continue;
 				}
 				this.breakWideCell(line, x);
-				// Kolor tekstu spacji jest niewidoczny; pominięcie go zmniejsza liczbę różnic.
+				// The text color of a space is invisible; leaving it out reduces the number of differences.
 				line[x++] = { text, fg: text === ' ' ? '' : fg, bg: span.bg, attributes, target };
 				if (width === 2) {
 					line[x++] = { text: CONTINUATION, fg, bg: span.bg, attributes, target };
@@ -104,7 +104,7 @@ export class Screen {
 		}
 	}
 
-	/** Nakładka może zakryć tylko drugą połowę szerokiego znaku; pierwsza musi wtedy zniknąć. */
+	/** An overlay may cover only the second half of a wide character; the first one must then disappear. */
 	private breakWideCell(line: Cell[], x: number): void {
 		const covered = line[x];
 		if (covered?.text === CONTINUATION && line[x - 1]) {
@@ -116,13 +116,13 @@ export class Screen {
 		}
 	}
 
-	/** Miejsce reagujące na mysz w klatce, którą widzi użytkownik. */
+	/** The place that reacts to the mouse in the frame that the user sees. */
 	targetAt({ x, y }: Point): MouseHit | undefined {
 		const target = this.previous[y]?.[x]?.target;
 		return target && { target, origin: this.origins.get(target)! };
 	}
 
-	/** Zwraca dane do wysłania i zapamiętuje klatkę. Bez kursora ekran nie ma miejsca wprowadzania tekstu. */
+	/** Returns the data to send and remembers the frame. Without a cursor the screen has no place for typing text. */
 	flush(cursor: { readonly x: number; readonly y: number } | undefined): string {
 		let out = `${BEGIN_FRAME}\x1b[0m`,
 			fg = '',
@@ -162,7 +162,7 @@ export class Screen {
 					out += `\x1b[${style}m`;
 				}
 				out += cell.text;
-				// Terminale różnie liczą szerokość emoji i znaków łączonych, więc po nich ustawiamy kursor jawnie.
+				// Terminals count the width of emoji and combining characters differently, so after them we set the cursor explicitly.
 				atX = isSimple(cell.text) ? x + 1 : -1;
 				atY = y;
 			}),
@@ -177,10 +177,10 @@ export class Screen {
 
 export const rowWidth = (row: Row): number => row.reduce((sum, { text }) => sum + cellWidth(text), 0);
 
-/** Cały wiersz reaguje na mysz, oprócz części, które mają już własne miejsce, np. przycisków. */
+/** The whole line reacts to the mouse, except for parts that already have their own place, e.g. buttons. */
 export const withTarget = (row: Row, target: MouseTarget): Row => row.map(span => (span.target ? span : { ...span, target }));
 
-/** Przycina lub dopełnia wiersz do dokładnie `width` komórek. */
+/** Trims or pads a line to exactly `width` cells. */
 export function fit(row: Row, width: number, bg: string): Row {
 	const out: Span[] = [];
 	let used = 0;

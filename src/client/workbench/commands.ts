@@ -45,17 +45,17 @@ const PAGE_DOWN = [KeyCode.PageDown, KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Bra
 
 type Definition = readonly [
 	id: string,
-	/** Nazwa w palecie poleceń; bez niej polecenie jest dostępne tylko przez skrót. */
+	/** The name in the command palette; without it the command is available only through a shortcut. */
 	title: string | undefined,
-	/** `context` to karta, na której otwarto menu, albo `args` ze skrótu; z palety go nie ma. */
+	/** `context` is the tab on which the menu was opened, or `args` from the shortcut; from the palette there is none. */
 	run: (workbench: Workbench, context: unknown) => unknown,
 	keys?: readonly number[],
 	when?: ContextKeyExpression,
 ];
 
-/** Polecenia okna. Identyfikatory, nazwy i skróty są z VS Code; odstępstwa opisuje `docs/differences.md`. */
+/** The window's commands. Identifiers, names and shortcuts are from VS Code; `docs/differences.md` describes the deviations. */
 const COMMANDS: readonly Definition[] = [
-	// `Alt+F` zajmuje w VS Code litera menu. Oba skróty dostaje w terminalu powłoka, więc `mc` i `htop` mają swój `F10`.
+	// In VS Code a menu letter takes `Alt+F`. In the terminal the shell gets both shortcuts, so `mc` and `htop` have their `F10`.
 	[
 		FOCUS_MENU_BAR,
 		'Focus Application Menu',
@@ -63,7 +63,7 @@ const COMMANDS: readonly Definition[] = [
 		[KeyCode.F10, KeyMod.Alt | KeyCode.KeyF, KeyMod.Alt | KeyCode.F10],
 	],
 	['workbench.action.files.newUntitledFile', 'File: New Untitled Text File', w => w.newUntitledFile(), [KeyMod.CtrlCmd | KeyCode.KeyN]],
-	// VS Code nie ma skrótów do tych dwóch poleceń. Zaczynają się od `Ctrl+K`, więc działają wszędzie, także z terminala.
+	// VS Code has no shortcuts for these two commands. They start with `Ctrl+K`, so they work everywhere, also from the terminal.
 	[
 		'explorer.newFile',
 		'File: New File...',
@@ -76,7 +76,7 @@ const COMMANDS: readonly Definition[] = [
 		w => w.navigate(w.fileOperations.create(true)),
 		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.Shift | KeyCode.KeyN)],
 	],
-	// Jedno okno dla plików i katalogów, jak w VS Code na macOS.
+	// One window for files and folders, as in VS Code on macOS.
 	['workbench.action.files.openFileFolder', 'File: Open...', w => w.openFileOrFolderDialog(), [KeyMod.CtrlCmd | KeyCode.KeyO]],
 	[
 		'workbench.action.files.openFolder',
@@ -97,7 +97,7 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyS],
 	],
 	['renameFile', 'File: Rename...', w => w.navigate(w.fileOperations.rename()), [KeyCode.F2], inExplorer],
-	// Klawiatura Apple nie ma osobnego Delete.
+	// An Apple keyboard has no separate Delete.
 	[
 		'deleteFile',
 		'File: Delete Permanently',
@@ -180,7 +180,7 @@ const COMMANDS: readonly Definition[] = [
 		w => w.switchEditor(-1),
 		[KeyMod.CtrlCmd | KeyCode.PageUp, KeyMod.CtrlCmd | KeyCode.BracketLeft],
 	],
-	// Skrót z `Ctrl+K` jest pierwszy, bo działa w każdym terminalu, a listy pokazują pierwszy. Drugi jest z VS Code.
+	// The shortcut with `Ctrl+K` comes first, because it works in every terminal, and lists show the first one. The second is from VS Code.
 	[
 		'workbench.action.moveEditorLeftInGroup',
 		'View: Move Editor Left',
@@ -205,10 +205,10 @@ const COMMANDS: readonly Definition[] = [
 		w => w.toggleSideBar(),
 		[KeyMod.CtrlCmd | KeyCode.KeyB],
 	],
-	// Jak w VS Code, z eksploratora ten sam skrót wraca do edytora.
+	// As in VS Code, from the Explorer the same shortcut goes back to the editor.
 	['workbench.view.explorer', 'View: Show Explorer', w => w.toggleExplorerFocus(), [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE]],
 	['workbench.view.search', 'View: Show Search', w => w.showSearch()],
-	// Skrót z `Ctrl+K` jest pierwszy, bo działa w każdym terminalu, a listy pokazują pierwszy. Drugi jest z VS Code.
+	// The shortcut with `Ctrl+K` comes first, because it works in every terminal, and lists show the first one. The second is from VS Code.
 	[
 		'workbench.view.scm',
 		'View: Show Source Control',
@@ -225,7 +225,7 @@ const COMMANDS: readonly Definition[] = [
 	['workbench.action.quit', undefined, w => w.quit(), [KeyMod.CtrlCmd | KeyCode.KeyQ]],
 	['notifications.hideToasts', undefined, w => w.hideNotification(), [KeyCode.Escape], hasNotification],
 
-	// `F1` jest pierwszy, bo `Ctrl+Shift+P` dociera tylko z terminali z rozszerzonymi klawiszami, a listy pokazują pierwszy skrót.
+	// `F1` comes first, because `Ctrl+Shift+P` arrives only from terminals with extended keys, and lists show the first shortcut.
 	[
 		'workbench.action.showCommands',
 		'Show All Commands',
@@ -244,7 +244,7 @@ const COMMANDS: readonly Definition[] = [
 	['editor.action.clipboardPasteAction', 'Paste', w => w.paste(), [KeyMod.CtrlCmd | KeyCode.KeyV], inTextInput],
 	[TOGGLE_MULTI_CURSOR_MODIFIER, 'Toggle Multi-Cursor Modifier', w => w.toggleMultiCursorModifier()],
 
-	// `Ctrl+J` działa w każdym terminalu, a klasyczny wysyła Ctrl z akcentem tak samo jak `Ctrl+Spacja`.
+	// `Ctrl+J` works in every terminal, and a classic one sends Ctrl with a backtick the same way as `Ctrl+Space`.
 	[
 		'workbench.action.terminal.toggleTerminal',
 		'View: Toggle Terminal',
@@ -257,7 +257,7 @@ const COMMANDS: readonly Definition[] = [
 		w => w.createTerminal(),
 		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Backquote],
 	],
-	// VS Code ma to polecenie tylko w menu.
+	// VS Code has this command only in the menu.
 	['openInIntegratedTerminal', 'Terminal: Open in Integrated Terminal', w => w.openInTerminal()],
 	['workbench.action.terminal.focus', 'Terminal: Focus Terminal', w => w.showPanel()],
 	[
@@ -296,7 +296,8 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyC],
 		inTerminalSelection,
 	],
-	// W VS Code to skrót z Windows. Klasyczny terminal nie odróżnia `Ctrl+Shift+C`, a bez zaznaczenia `Ctrl+C` ma powłoka.
+	// In VS Code this is the Windows shortcut. A classic terminal does not tell `Ctrl+Shift+C` apart, and without a selection the shell has
+	// `Ctrl+C`.
 	[
 		'workbench.action.terminal.copyAndClearSelection',
 		'Terminal: Copy and Clear Selection',
@@ -386,7 +387,7 @@ const COMMANDS: readonly Definition[] = [
 		[KeyCode.Escape],
 		ContextKeyExpr.and(inSearchView, SearchStateKey.isEqualTo(SearchUIState.Idle).negate()),
 	],
-	// Zwykłe strzałki, bo pola mają jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS.
+	// Ordinary arrows, because the fields have one line, and macOS captures `Ctrl` with arrows.
 	[
 		'search.focus.nextInputBox',
 		undefined,
@@ -409,7 +410,7 @@ const COMMANDS: readonly Definition[] = [
 		SearchContext.FirstMatchFocusKey,
 	],
 	['search.action.openResult', undefined, w => w.openSearchItem(true), [KeyCode.Enter], SearchContext.FileMatchOrMatchFocusKey],
-	// Klawiatura Apple nie ma osobnego Delete.
+	// An Apple keyboard has no separate Delete.
 	[
 		'search.action.remove',
 		'Search: Dismiss',
@@ -458,8 +459,8 @@ const COMMANDS: readonly Definition[] = [
 	['git.refresh', 'Git: Refresh', w => w.git.refresh()],
 	['git.openChange', 'Git: Open Changes', w => w.openChange(), [KeyCode.Enter], inChangeList],
 	['git.openFile', 'Git: Open File', w => w.openChangedFile()],
-	// VS Code ma te działania tylko pod myszą. Plus i minus działają na liście zmian, gdzie nic się nie wpisuje. Plus działa
-	// też bez `Shift`.
+	// VS Code has these actions only under the mouse. Plus and minus work on the list of changes, where nothing is typed. Plus also
+	// works without `Shift`.
 	[
 		'git.stage',
 		'Git: Stage Changes',
@@ -468,7 +469,7 @@ const COMMANDS: readonly Definition[] = [
 		ContextKeyExpr.or(inMergeGroup, inChangesGroup),
 	],
 	['git.unstage', 'Git: Unstage Changes', w => w.changeInGit('unstage'), [KeyCode.Minus], inStagedGroup],
-	// Klawiatura Apple nie ma osobnego Delete.
+	// An Apple keyboard has no separate Delete.
 	['git.clean', 'Git: Discard Changes', w => w.changeInGit('discard'), [KeyCode.Delete, KeyCode.Backspace], inChangesGroup],
 	['git.stageAll', 'Git: Stage All Changes', w => w.changeAllInGit('stage')],
 	['git.unstageAll', 'Git: Unstage All Changes', w => w.changeAllInGit('unstage')],
@@ -477,8 +478,9 @@ const COMMANDS: readonly Definition[] = [
 	['git.commitStaged', 'Git: Commit Staged', w => w.commit({ scope: 'staged' })],
 	['git.commitAll', 'Git: Commit All', w => w.commit({ scope: 'all' })],
 	['git.commitAmend', 'Git: Commit (Amend)', w => w.commit({ scope: 'smart', isAmend: true })],
-	// Lista przy przycisku „Commit”. VS Code wysyła commit przez `git.commit` z argumentem, a pozostałych trzech działań nie ma,
-	// więc te polecenia są nasze. W palecie wyprzedzałyby „Git: Push”, a wymuszone wysłanie także zwykłe.
+	// The list next to the "Commit" button. VS Code pushes a commit through `git.commit` with an argument, and it does not have the other
+	// three actions,
+	// so these commands are ours. In the palette they would come before "Git: Push", and the force push also before the ordinary one.
 	['git.commitAndPush', undefined, w => w.commitAndPush({ scope: 'smart' })],
 	['git.commitToNewBranch', undefined, w => w.commit({ scope: 'smart', onNewBranch: true })],
 	['git.commitAndForcePush', undefined, w => w.commitAndPush({ scope: 'smart' }, true)],
@@ -491,7 +493,7 @@ const COMMANDS: readonly Definition[] = [
 	['git.mergeAbort', 'Git: Abort Merge', w => w.branches.abort('merge')],
 	['git.rebaseAbort', 'Git: Abort Rebase', w => w.branches.abort('rebase')],
 	['git.cherryPickAbort', 'Git: Abort Cherry Pick', w => w.branches.abort('cherryPick')],
-	// VS Code nie odwraca commitów ani nie resetuje do nich gałęzi, więc te polecenia są nasze.
+	// VS Code does not revert commits or reset a branch to them, so these commands are ours.
 	['git.revertAbort', 'Git: Abort Revert', w => w.branches.abort('revert')],
 	['git.graph.revert', 'Git: Revert Commit...', (w, context) => w.changeCommit(context, 'revert')],
 	['git.graph.reset', 'Git: Reset to Commit...', (w, context) => w.changeCommit(context, 'reset')],
@@ -504,7 +506,7 @@ const COMMANDS: readonly Definition[] = [
 	['git.graph.compareWithRemote', undefined, (w, context) => w.compareCommitWithRemote(context)],
 	['git.copyCommitId', undefined, (w, context) => w.copyCommit(context, 'id')],
 	['git.copyCommitMessage', undefined, (w, context) => w.copyCommit(context, 'message')],
-	// W VS Code historia nie ma skrótu. Ten zaczyna się od `Ctrl+K`, więc działa w każdym terminalu.
+	// In VS Code the history has no shortcut. This one starts with `Ctrl+K`, so it works in every terminal.
 	[
 		'workbench.scm.history.focus',
 		'Source Control: Focus on Graph View',
@@ -515,7 +517,7 @@ const COMMANDS: readonly Definition[] = [
 	['workbench.scm.action.graph.openFile', undefined, w => w.openFileFromHistory()],
 	['timeline.focus', 'Explorer: Focus on Timeline View', w => w.openTimeline()],
 	['files.openTimeline', undefined, w => w.openTimeline()],
-	// Klawiatura Apple nie ma osobnego Delete.
+	// An Apple keyboard has no separate Delete.
 	[
 		'workbench.scm.action.graph.closeComparison',
 		undefined,
@@ -530,7 +532,7 @@ const COMMANDS: readonly Definition[] = [
 	['git.sync', 'Git: Sync', w => w.remotes.sync()],
 	['git.publish', 'Git: Publish Branch...', w => w.remotes.publish()],
 	[ACCEPT_COMMIT, undefined, w => w.commit({ scope: 'smart' }), [KeyMod.CtrlCmd | KeyCode.Enter], ContextKeyExpr.has('scmRepository')],
-	// `F7` jest pierwszy, bo `Alt+F5` na klawiaturze Apple to cztery klawisze naraz. W VS Code `F7` robi to samo w podglądzie zmian.
+	// `F7` comes first, because on an Apple keyboard `Alt+F5` is four keys at once. In VS Code `F7` does the same in the change view.
 	[
 		'workbench.action.compareEditor.nextChange',
 		'Go to Next Change',
@@ -545,7 +547,7 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.Shift | KeyCode.F7, KeyMod.Alt | KeyMod.Shift | KeyCode.F5],
 		isInComparison,
 	],
-	// W VS Code to polecenie nie ma nazwy w palecie, a bez myszy inaczej nie da się przejść na drugą stronę.
+	// In VS Code this command has no name in the palette, and without a mouse there is no other way to go to the other side.
 	['workbench.action.compareEditor.focusOtherSide', 'View: Focus Other Side of Comparison', w => w.diffEditor?.focusOtherSide()],
 
 	[
@@ -554,7 +556,7 @@ const COMMANDS: readonly Definition[] = [
 		w => w.openKeybindings(),
 		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyS)],
 	],
-	// VS Code pod tym skrótem otwiera ekran ustawień, a tego jeszcze nie ma.
+	// Under this shortcut VS Code opens the settings screen, which does not exist here yet.
 	[
 		'workbench.action.openSettingsJson',
 		'Preferences: Open User Settings (JSON)',
@@ -585,7 +587,7 @@ const COMMANDS: readonly Definition[] = [
 		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyCode.KeyE)],
 		inKeybindingsList,
 	],
-	// Klawiatura Apple nie ma osobnego Delete.
+	// An Apple keyboard has no separate Delete.
 	[
 		'keybindings.editor.removeKeybinding',
 		undefined,
@@ -625,7 +627,7 @@ const COMMANDS: readonly Definition[] = [
 		[KeyMod.Alt | KeyCode.KeyP],
 		inKeybindings,
 	],
-	// Zwykła strzałka, bo pole ma jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS.
+	// An ordinary arrow, because the field has one line, and macOS captures `Ctrl` with arrows.
 	[
 		'keybindings.editor.focusKeybindings',
 		undefined,
@@ -676,7 +678,10 @@ const COMMANDS: readonly Definition[] = [
 	],
 ];
 
-/** Tych poleceń nie ma w palecie, dopóki nie trwa to, co przerywają. Warunki i nazwy są z VS Code, oprócz ostatniego. */
+/**
+ * These commands are not in the palette unless what they abort is in progress. Conditions and names are from VS Code, except for the last
+ * one.
+ */
 const PALETTE_CONDITIONS: Readonly<Record<string, ContextKeyExpression>> = {
 	'workbench.action.openWorkspaceSettingsFile': MenuContext.hasFolder,
 	'git.mergeAbort': ContextKeyExpr.has('gitMergeInProgress'),
@@ -687,9 +692,9 @@ const PALETTE_CONDITIONS: Readonly<Record<string, ContextKeyExpression>> = {
 
 const ADD_NEXT_OCCURRENCE = 'editor.action.addSelectionToNextFindMatch';
 
-/** Dodatkowe skróty, które działają tylko w jednym miejscu okna. */
+/** Extra shortcuts that work only in one place of the window. */
 const LOCAL_KEYS: readonly (readonly [id: string, primary: number, when: ContextKeyExpression])[] = [
-	// W widoku wyszukiwania ten skrót pokazuje pola z wzorcami plików.
+	// In the search view this shortcut shows the fields with file patterns.
 	['workbench.action.terminal.new', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyJ, inSearchView.toNegated()],
 	['copyFilePath', KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyC), EditorContextKeys.focus],
 	[
@@ -697,29 +702,32 @@ const LOCAL_KEYS: readonly (readonly [id: string, primary: number, when: Context
 		KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyMod.CtrlCmd | KeyMod.Shift | KeyMod.Alt | KeyCode.KeyC),
 		EditorContextKeys.focus,
 	],
-	// Zamiast `Ctrl+D`, które usuwa u nas wiersz.
+	// Instead of `Ctrl+D`, which deletes a line here.
 	[ADD_NEXT_OCCURRENCE, KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyD), EditorContextKeys.focus],
 ];
 
-/** Nasze skróty poleceń edytora VS Code. Działają tylko w pliku, a nie w polach tekstowych. */
+/** Our shortcuts for VS Code editor commands. They work only in a file, not in text fields. */
 const EDITOR_KEYS = [
-	// Strony dla klawiatur bez PageUp i PageDown, zamiast zwijania i rozwijania kodu.
+	// Pages for keyboards without PageUp and PageDown, instead of folding and unfolding code.
 	['cursorPageUp', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.BracketLeft],
 	['cursorPageDown', KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.BracketRight],
-	// W VS Code zaznacza następne wystąpienie. `Ctrl+Shift+K` do usuwania wiersza nie dociera z klasycznych terminali.
+	// In VS Code it selects the next occurrence. `Ctrl+Shift+K` for deleting a line does not arrive from classic terminals.
 	['editor.action.deleteLines', KeyMod.CtrlCmd | KeyCode.KeyD],
 ] as const;
 
-/** Litery menu na pasku. Skrót jest dodatkowy, żeby listy nadal pokazywały przy poleceniu menu `F10`. */
+/** The letters of the menus on the bar. The shortcut is an extra one, so that lists still show `F10` next to the menu command. */
 const MENU_KEYS = [
 	['Edit', KeyMod.Alt | KeyCode.KeyE],
 	['Selection', KeyMod.Alt | KeyCode.KeyS],
 ] as const;
 
-/** Wyższa niż przejście do edytora aktywnej karty, które VS Code robi, gdy fokusu nie ma żaden edytor. */
+/** Higher than going to the editor of the active tab, which VS Code does when no editor has the focus. */
 const SELECT_ALL_PRIORITY = 1;
 
-/** Te polecenia działają w terminalu, zamiast trafić do powłoki. Lista jest z VS Code; zakończenie programu obsługuje tam system. */
+/**
+ * These commands work in the terminal instead of going to the shell. The list is from VS Code; there the system handles quitting the
+ * program.
+ */
 export const COMMANDS_SKIPPING_SHELL: ReadonlySet<string> = new Set([...DEFAULT_COMMANDS_TO_SKIP_SHELL, 'workbench.action.quit']);
 
 export function registerWorkbenchCommands(workbench: Workbench): void {
@@ -752,8 +760,8 @@ export function registerWorkbenchCommands(workbench: Workbench): void {
 			args: name,
 		});
 	}
-	// Minus usuwa skrót domyślny, tak jak w `keybindings.json`. `Ctrl+D` usuwa u nas wiersz, więc menu i paleta nie mogą
-	// pokazywać go przy zaznaczaniu następnego wystąpienia.
+	// A minus removes a default shortcut, as in `keybindings.json`. Here `Ctrl+D` deletes a line, so the menu and the palette must not
+	// show it next to selecting the next occurrence.
 	KeybindingsRegistry.registerKeybindingRule({
 		id: `-${ADD_NEXT_OCCURRENCE}`,
 		weight: KeybindingWeight.WorkbenchContrib,

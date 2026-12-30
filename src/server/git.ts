@@ -39,22 +39,22 @@ import * as history from './gitHistory.js';
 import type { TrustStore } from './trust.js';
 
 /**
- * Pusta wartość usuwa zmienną. `GIT_DIR` i pokrewne ustawia Git, gdy program działa jako jego edytor; wskazywałyby wtedy
- * jedno repozytorium niezależnie od otwartego katalogu.
+ * An empty value removes the variable. Git sets `GIT_DIR` and related ones when the program runs as its editor; they would then point to
+ * one repository regardless of the open folder.
  */
 const ENVIRONMENT: NodeJS.ProcessEnv = {
 	GIT_DIR: undefined,
 	GIT_WORK_TREE: undefined,
 	GIT_PREFIX: undefined,
-	// O hasło Git i `gpg` pytałyby wprost na ekranie, który zajmuje program. Git i SSH pytają przez `Askpass`.
+	// Git and `gpg` would ask for a password directly on the screen that the program occupies. Git and SSH ask through `Askpass`.
 	GIT_TERMINAL_PROMPT: '0',
 	GPG_TTY: undefined,
 };
-/** Nazwa pliku to tylko nazwa. Bez tego odrzucenie zmian w `a*.txt` objęłoby też `ab.txt`. */
+/** A file name is just a name. Without this, discarding changes in `a*.txt` would also cover `ab.txt`. */
 const LITERAL_PATHS: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
 /**
- * Tym poleceniom nie podajemy nazw plików, a uruchamiają zaczepy i inne polecenia Gita, które używają wzorców. `stash`
- * zostawiałby wtedy na miejscu nowe pliki, bo sprząta je przez `git clean :/`.
+ * We do not pass file names to these commands, and they run hooks and other Git commands that use patterns. `stash` would then leave new
+ * files in place, because it cleans them up with `git clean :/`.
  */
 const COMMANDS_WITHOUT_PATHS: ReadonlySet<string> = new Set([
 	'cherry-pick',
@@ -69,8 +69,8 @@ const COMMANDS_WITHOUT_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Te polecenia tylko czytają repozytorium, więc nie pytają o hasła: część z nich program wykonuje sam co kilka sekund.
- * Pozostałe mogą trwać dłużej, np. przez testy uruchamiane przy commicie.
+ * These commands only read the repository, so they do not ask for passwords: the program runs some of them itself every few seconds. The
+ * others may take longer, e.g. because of tests run on a commit.
  */
 const READING_COMMANDS: ReadonlySet<string> = new Set([
 	'cat-file',
@@ -87,10 +87,10 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
 	'symbolic-ref',
 ]);
 
-/** Nazwa polecenia. VS Code poprzedza niektóre ustawieniem, np. `-c user.useConfigOnly=true commit`. */
+/** The name of the command. VS Code puts a setting before some of them, e.g. `-c user.useConfigOnly=true commit`. */
 const commandOf = ([first = '', , ...rest]: readonly string[]): string => (first === '-c' ? commandOf(rest) : first);
 
-/** Git z VS Code, który nie może sięgnąć do terminala użytkownika i nie działa bez końca. */
+/** Git from VS Code that cannot reach the user's terminal and does not run forever. */
 class TerminalSafeGit extends Git {
 	constructor(
 		options: IGitOptions,
@@ -107,7 +107,7 @@ class TerminalSafeGit extends Git {
 			child.kill();
 		};
 		const questions = isReading ? undefined : this.askpass.open(() => stop(new CancellationError()));
-		// Osobna sesja nie ma terminala, więc ani Git, ani uruchomiony przez niego program nie zapyta o nic na ekranie.
+		// A separate session has no terminal, so neither Git nor a program run by it can ask for anything on the screen.
 		const child = super.spawn(args, {
 			...options,
 			detached: true,
@@ -127,7 +127,7 @@ class TerminalSafeGit extends Git {
 		child.once('error', finish);
 		child.prependOnceListener('exit', (_code, signal) => {
 			finish();
-			// VS Code patrzy tylko na kod wyjścia, a proces przerwany z zewnątrz go nie ma i uchodziłby za udany.
+			// VS Code looks only at the exit code, and a process stopped from outside has none and would pass for a successful one.
 			if (signal && !child.killed) {
 				child.emit('error', fail(`was stopped by ${signal}`));
 			}
@@ -161,9 +161,9 @@ const WORKING_TREE_CHANGES: Readonly<Record<string, GitChangeType>> = {
 	T: 'typeChanged',
 };
 
-/** Dzieli wynik `git status` na grupy tak samo jak VS Code (`repository.ts`). Plik może być w dwóch grupach naraz. */
+/** Divides the result of `git status` into groups the same way as VS Code (`repository.ts`). A file may be in two groups at once. */
 export function toChanges({ x, y, path: first, rename }: IFileStatus): GitChange[] {
-	// Parser VS Code nazywa pierwszą ścieżkę `rename`, choć przy zmianie nazwy Git podaje najpierw nową.
+	// The VS Code parser calls the first path `rename`, although for a rename Git gives the new one first.
 	const file = rename ?? first,
 		originalPath = rename === undefined ? undefined : first;
 	const conflict = CONFLICTS[x + y];
@@ -177,29 +177,29 @@ export function toChanges({ x, y, path: first, rename }: IFileStatus): GitChange
 		workingTree = WORKING_TREE_CHANGES[y];
 	return [
 		...(index ? [{ group: 'index', type: index, path: file, originalPath } as const] : []),
-		// Zmiana nazwy wybrana już do commita nie jest częścią późniejszych zmian w pliku.
+		// A rename that is already staged is not part of later changes in the file.
 		...(workingTree
 			? [{ group: 'workingTree', type: workingTree, path: file, originalPath: y === 'R' ? originalPath : undefined } as const]
 			: []),
 	];
 }
 
-/** Zapis wersji pliku w poleceniach Gita. */
+/** The notation of a file version in Git commands. */
 const REVISIONS = { head: 'HEAD', index: ':0' } as const;
 const SUBMODULE_MODE = '160000';
 
-/** Komunikaty warstwy Gita z VS Code opisują zwykłe stany, np. brak innego serwera, i trafiałyby do dziennika co kilka sekund. */
+/** Messages of the Git layer from VS Code describe ordinary states, e.g. no other server, and would go to the log every few seconds. */
 const SILENT_LOG = { trace: () => undefined, info: () => undefined, warn: () => undefined };
 
-/** Gdy inny proces zajmuje repozytorium, VS Code próbuje najwyżej tyle razy, za każdym razem po dłuższej przerwie. */
+/** When another process occupies the repository, VS Code tries at most this many times, each time after a longer pause. */
 const MAX_LOCK_ATTEMPTS = 10,
 	LOCK_DELAY_MS = 50;
 
-/** Repozytorium, do którego należy katalog otwarty w programie. Każde wywołanie sprawdza najpierw, czy użytkownik mu ufa. */
+/** The repository that the folder open in the program belongs to. Every call first checks whether the user trusts it. */
 export class GitRepositories {
 	private git: Promise<Git> | undefined;
 	private opened: { readonly root: string; readonly repository: Promise<Repository> } | undefined;
-	/** Zmiany w repozytorium wykonują się po kolei. */
+	/** Changes in the repository run one after another. */
 	private writing: Promise<unknown> = Promise.resolve();
 
 	constructor(
@@ -215,7 +215,7 @@ export class GitRepositories {
 		return this.inspect(folder, branches.readHead);
 	}
 
-	/** Czyta repozytorium albo mówi, dlaczego się nie da. */
+	/** Reads the repository or says why it is not possible. */
 	private async inspect<T>(folder: string, read: (root: string, repository: Repository) => Promise<T>): Promise<GitUnavailable | T> {
 		const root = await findRoot(folder);
 		if (root === undefined) {
@@ -224,7 +224,7 @@ export class GitRepositories {
 		if (!(await this.trusted.isTrusted(root))) {
 			return { kind: 'untrusted', root };
 		}
-		// Po instalacji Gita program ma go znaleźć bez ponownego uruchomienia.
+		// After Git is installed, the program should find it without a restart.
 		if (!(await this.findGit().catch(() => undefined))) {
 			return { kind: 'missing' };
 		}
@@ -232,7 +232,7 @@ export class GitRepositories {
 			return await read(root, await this.open(root));
 		} catch (error) {
 			if (error instanceof GitError && error.gitErrorCode === GitErrorCodes.NotAGitRepository) {
-				// Np. pusty katalog o nazwie `.git`.
+				// E.g. an empty folder named `.git`.
 				return { kind: 'none' };
 			}
 			throw readableError(error);
@@ -358,7 +358,7 @@ export class GitRepositories {
 		this.writing = change.catch(() => undefined);
 		return change;
 	}
-	/** Inny serwer może długo nie odpowiadać albo czekać na hasło, więc pozostałe zmiany na to nie czekają. */
+	/** Another server may not respond for a long time or wait for a password, so other changes do not wait for it. */
 	private async transfer<T>(folder: string, action: (repository: Repository) => Promise<T>): Promise<T> {
 		const repository = await this.trustedRepository(folder);
 		return run(() => action(repository));
@@ -379,7 +379,7 @@ export class GitRepositories {
 		if (this.opened?.root !== root) {
 			const repository = this.load(root);
 			this.opened = { root, repository };
-			// Nieudanej próby nie pamiętamy, bo użytkownik mógł w tym czasie naprawić repozytorium.
+			// We do not remember a failed attempt, because the user may have repaired the repository in the meantime.
 			repository.catch(() => (this.opened = undefined));
 		}
 		return this.opened.repository;
@@ -388,7 +388,7 @@ export class GitRepositories {
 	private async load(root: string): Promise<Repository> {
 		const git = await this.findGit(),
 			realRoot = await fs.realpath(root);
-		// Gdy `.git` jest uszkodzony, Git szuka wyżej i trafiłby do repozytorium, o którego zaufanie nikt nie pytał.
+		// When `.git` is damaged, Git searches higher up and would reach a repository that nobody asked about trusting.
 		if ((await fs.realpath(await git.getRepositoryRoot(root))) !== realRoot) {
 			throw new GitError({ message: 'Not a git repository', gitErrorCode: GitErrorCodes.NotAGitRepository });
 		}
@@ -404,7 +404,7 @@ export class GitRepositories {
 	}
 }
 
-/** Szuka `.git` bez uruchamiania Gita, bo nie wiadomo jeszcze, czy użytkownik ufa repozytorium. */
+/** Looks for `.git` without running Git, because it is not known yet whether the user trusts the repository. */
 async function findRoot(folder: string): Promise<string | undefined> {
 	for (let current = path.resolve(folder); ; current = path.dirname(current)) {
 		const exists = await fs.stat(path.join(current, '.git')).then(
@@ -435,7 +435,7 @@ async function readStatus(root: string, repository: Repository, cancellationToke
 	};
 }
 
-/** Wykonuje działanie, a gdy inny proces zajmuje repozytorium, czeka na nie. Błąd opisuje słowami Gita. */
+/** Performs an operation, and when another process occupies the repository, waits for it. Describes an error in Git's words. */
 async function run<T>(action: () => Promise<T>): Promise<T> {
 	for (let attempt = 1; ; attempt++) {
 		try {

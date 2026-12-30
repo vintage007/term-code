@@ -15,7 +15,7 @@ import { FileOperationError, FileOperationResult, VSBuffer } from '../../src/ups
 
 const SERVER = path.resolve('out/server.mjs');
 const mode = (file: string): number => fs.statSync(file).mode & 0o777;
-/** Katalog na innym dysku niż tymczasowy. Na macOS zwykle go nie ma. */
+/** A folder on a disk other than the temporary one. On macOS there usually is none. */
 const otherDisk = ['/dev/shm', '/var/tmp', os.homedir()].find(folder => {
 	try {
 		fs.accessSync(folder, fs.constants.W_OK);
@@ -25,7 +25,7 @@ const otherDisk = ['/dev/shm', '/var/tmp', os.homedir()].find(folder => {
 	}
 });
 
-describe('serwer', () => {
+describe('server', () => {
 	let root: string, data: string, work: string, server: LocalServer, connection: ServerConnection;
 	const file = (name: string): string => path.join(work, name);
 
@@ -43,7 +43,7 @@ describe('serwer', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
-	it('czyta i zapisuje pliki przez protokół VS Code', async () => {
+	it('reads and writes files through the VS Code protocol', async () => {
 		fs.writeFileSync(file('a.txt'), 'stara');
 		const read = await connection.files.readFile(serverUri(file('a.txt')));
 		assert.equal(read.value.toString(), 'stara');
@@ -51,7 +51,7 @@ describe('serwer', () => {
 		assert.equal(fs.readFileSync(file('a.txt'), 'utf8'), 'nowa');
 	});
 
-	it('zapis zachowuje uprawnienia, i-węzeł i dowiązanie', async () => {
+	it('saving keeps the permissions, inode and link', async () => {
 		fs.writeFileSync(file('b.sh'), 'x', { mode: 0o750 });
 		fs.symlinkSync('b.sh', file('link'));
 		const inode = fs.statSync(file('b.sh')).ino;
@@ -62,23 +62,23 @@ describe('serwer', () => {
 		assert.ok(fs.lstatSync(file('link')).isSymbolicLink());
 	});
 
-	it('nowy plik respektuje umask użytkownika', async () => {
+	it("a new file respects the user's umask", async () => {
 		await connection.files.writeFile(serverUri(file('nowy.txt')), VSBuffer.fromString('z'));
 		fs.writeFileSync(file('wzor.txt'), '');
 		assert.equal(mode(file('nowy.txt')), mode(file('wzor.txt')));
 	});
 
-	it('nowy plik ustawień może czytać tylko użytkownik', async () => {
+	it('only the user can read a new settings file', async () => {
 		const settings = path.join(data, 'User/keybindings.json');
 		await connection.files.writeFile(serverUri(settings), VSBuffer.fromString('[]'));
 		assert.equal(mode(settings), 0o600);
 		assert.equal(mode(path.dirname(settings)), 0o700);
 		fs.chmodSync(settings, 0o640);
 		await connection.files.writeFile(serverUri(settings), VSBuffer.fromString('[ ]'));
-		assert.equal(mode(settings), 0o640, 'późniejszy wybór użytkownika zostaje');
+		assert.equal(mode(settings), 0o640, 'a later choice by the user stays');
 	});
 
-	it('odmawia nadpisania pliku zmienionego na dysku', async () => {
+	it('refuses to overwrite a file changed on disk', async () => {
 		fs.writeFileSync(file('c.txt'), 'pierwsza');
 		const { etag, mtime } = await connection.files.readFile(serverUri(file('c.txt')));
 		fs.writeFileSync(file('c.txt'), 'zmieniona przez kogoś innego');
@@ -90,7 +90,7 @@ describe('serwer', () => {
 		assert.equal(fs.readFileSync(file('c.txt'), 'utf8'), 'zmieniona przez kogoś innego');
 	});
 
-	it('odmowa zapisu nie zmienia pliku i nie zostawia kopii', { skip: process.getuid?.() === 0 }, async () => {
+	it('a refused save does not change the file and leaves no copy', { skip: process.getuid?.() === 0 }, async () => {
 		fs.writeFileSync(file('ro.txt'), 'tylko odczyt', { mode: 0o444 });
 		await assert.rejects(connection.files.writeFile(serverUri(file('ro.txt')), VSBuffer.fromString('nie')));
 		assert.equal(fs.readFileSync(file('ro.txt'), 'utf8'), 'tylko odczyt');
@@ -99,20 +99,20 @@ describe('serwer', () => {
 
 	const remove = (name: string): Promise<void> => connection.files.del(serverUri(file(name)), { recursive: true });
 
-	it('usuwa katalog od razu, bez przenoszenia go do wspólnego katalogu', async () => {
+	it('deletes a folder right away, without moving it to a shared folder', async () => {
 		fs.mkdirSync(file('usuwany/w/srodku'), { recursive: true });
 		fs.writeFileSync(file('usuwany/w/srodku/tajne.txt'), 'tajne');
 		const handle = fs.openSync(file('usuwany/w/srodku/tajne.txt'), 'r');
 		try {
 			await remove('usuwany');
-			assert.equal(fs.fstatSync(handle).nlink, 0, 'pliku nie ma pod żadną nazwą');
+			assert.equal(fs.fstatSync(handle).nlink, 0, 'the file does not exist under any name');
 		} finally {
 			fs.closeSync(handle);
 		}
 		assert.ok(!fs.existsSync(file('usuwany')));
 	});
 
-	it('usuwa dowiązanie, a nie katalog, na który wskazuje', async () => {
+	it('deletes a link, not the folder it points to', async () => {
 		fs.mkdirSync(file('cel'));
 		fs.writeFileSync(file('cel/a.txt'), 'zostaje');
 		for (const name of ['do-celu', 'do-celu2']) {
@@ -127,7 +127,7 @@ describe('serwer', () => {
 		assert.equal(fs.readFileSync(file('cel/a.txt'), 'utf8'), 'zostaje');
 	});
 
-	it('zgłasza błąd, gdy nie może usunąć', { skip: process.getuid?.() === 0 }, async () => {
+	it('reports an error when it cannot delete', { skip: process.getuid?.() === 0 }, async () => {
 		await assert.rejects(remove('nie-ma-takiego'));
 		fs.mkdirSync(file('chroniony'));
 		fs.writeFileSync(file('chroniony/a.txt'), '');
@@ -146,7 +146,7 @@ describe('serwer', () => {
 	const isMoveConflict = (error: unknown): boolean =>
 		error instanceof FileOperationError && error.fileOperationResult === FileOperationResult.FILE_MOVE_CONFLICT;
 
-	it('przenosi plik, katalog i samo dowiązanie', async () => {
+	it('moves a file, a folder and a link alone', async () => {
 		fs.mkdirSync(file('skad/w'), { recursive: true });
 		fs.mkdirSync(file('dokad'));
 		fs.writeFileSync(file('skad/w/a.txt'), 'raz', { mode: 0o640 });
@@ -159,7 +159,7 @@ describe('serwer', () => {
 		assert.equal(fs.readlinkSync(file('dokad/zerwane')), 'nie-ma');
 	});
 
-	it('zajęte miejsce zastępuje tylko na polecenie', async () => {
+	it('replaces a taken place only when told to', async () => {
 		fs.writeFileSync(file('nowy-m.txt'), 'nowy');
 		fs.writeFileSync(file('stary-m.txt'), 'stary');
 		await assert.rejects(move('nowy-m.txt', 'stary-m.txt'), isMoveConflict);
@@ -169,7 +169,7 @@ describe('serwer', () => {
 		assert.ok(!fs.existsSync(file('nowy-m.txt')));
 	});
 
-	it('zmienia samą wielkość liter w nazwie', async () => {
+	it('changes only the letter case in a name', async () => {
 		fs.writeFileSync(file('Litery.txt'), 'x');
 		const insensitive = await connect({ ...server, pathCaseSensitive: !fs.existsSync(file('litery.TXT')) });
 		try {
@@ -180,7 +180,7 @@ describe('serwer', () => {
 		assert.ok(fs.readdirSync(work).includes('litery.txt'));
 	});
 
-	it('odmowa przeniesienia zostawia plik na miejscu', { skip: process.getuid?.() === 0 }, async () => {
+	it('a refused move leaves the file in place', { skip: process.getuid?.() === 0 }, async () => {
 		fs.mkdirSync(file('tylko-odczyt'), { mode: 0o500 });
 		fs.writeFileSync(file('zostaje.txt'), 'raz');
 		await assert.rejects(move('zostaje.txt', 'tylko-odczyt/zostaje.txt'), /EACCES|permission/i);
@@ -190,10 +190,10 @@ describe('serwer', () => {
 	const copy = async (from: string, to: string): Promise<void> => {
 		await connection.files.copy(serverUri(file(from)), serverUri(file(to)));
 	};
-	/** Uprawnienia razem z bitami `setuid` i `setgid`. */
+	/** The permissions together with the `setuid` and `setgid` bits. */
 	const fullMode = (path: string): number => fs.statSync(path).mode & 0o7777;
 
-	it('kopiuje katalog z uprawnieniami i dowiązaniami, ale bez setuid', async () => {
+	it('copies a folder with permissions and links, but without setuid', async () => {
 		fs.mkdirSync(file('wzor/w'), { recursive: true });
 		fs.mkdirSync(file('obok'));
 		fs.chmodSync(file('wzor/w'), 0o700);
@@ -206,21 +206,21 @@ describe('serwer', () => {
 		await copy('wzor', 'kopia');
 		assert.equal(fs.readFileSync(file('kopia/w/a.sh'), 'utf8'), 'raz');
 		assert.equal(fullMode(file('kopia/w')), 0o700);
-		assert.equal(fullMode(file('kopia/w/a.sh')), 0o750, 'nikt nie uruchomi kopii z uprawnieniami użytkownika');
+		assert.equal(fullMode(file('kopia/w/a.sh')), 0o750, "nobody will run the copy with the user's permissions");
 		assert.equal(fs.readlinkSync(file('kopia/link')), '../obok');
 		assert.equal(fs.readlinkSync(file('kopia/zerwane')), 'nie-ma');
-		assert.equal(fullMode(file('obok/program')), 0o4750, 'plik za dowiązaniem jest bez zmian');
+		assert.equal(fullMode(file('obok/program')), 0o4750, 'the file behind the link is unchanged');
 		assert.equal(fullMode(file('wzor/w/a.sh')), 0o4750);
 	});
 
-	it('kopia nie zajmuje cudzego miejsca', async () => {
+	it("a copy does not take someone else's place", async () => {
 		fs.writeFileSync(file('k1.txt'), 'nowy');
 		fs.writeFileSync(file('k2.txt'), 'stary');
 		await assert.rejects(copy('k1.txt', 'k2.txt'), isMoveConflict);
 		assert.equal(fs.readFileSync(file('k2.txt'), 'utf8'), 'stary');
 	});
 
-	it('potok w katalogu przerywa kopiowanie, zamiast zawiesić serwer, i nie zostawia niepełnej kopii', async () => {
+	it('a pipe in a folder stops copying instead of hanging the server, and leaves no incomplete copy', async () => {
 		fs.mkdirSync(file('z-potokiem'));
 		fs.writeFileSync(file('z-potokiem/a.txt'), 'raz');
 		execFileSync('mkfifo', [file('z-potokiem/potok')]);
@@ -231,7 +231,7 @@ describe('serwer', () => {
 		);
 	});
 
-	describe('przenoszenie na inny dysk', { skip: otherDisk ? false : 'ten system nie ma drugiego dysku do zapisu' }, () => {
+	describe('moving to another disk', { skip: otherDisk ? false : 'this system has no second writable disk' }, () => {
 		let outside: string;
 		before(() => {
 			outside = fs.mkdtempSync(path.join(otherDisk!, 'tc-disk-'));
@@ -239,7 +239,7 @@ describe('serwer', () => {
 		});
 		after(() => fs.rmSync(outside, { recursive: true, force: true }));
 
-		it('zachowuje dowiązania i uprawnienia, a źródło usuwa na miejscu', async () => {
+		it('keeps links and permissions, and removes the source in place', async () => {
 			fs.mkdirSync(file('duzy/w'), { recursive: true });
 			fs.writeFileSync(file('duzy/w/tajne.sh'), 'tajne', { mode: 0o750 });
 			fs.writeFileSync(file('duzy/setuid'), '');
@@ -249,7 +249,7 @@ describe('serwer', () => {
 			const handle = fs.openSync(file('duzy/w/tajne.sh'), 'r');
 			try {
 				await move('duzy', 'inny-dysk/duzy');
-				assert.equal(fs.fstatSync(handle).nlink, 0, 'źródła nie ma pod żadną nazwą');
+				assert.equal(fs.fstatSync(handle).nlink, 0, 'the source does not exist under any name');
 			} finally {
 				fs.closeSync(handle);
 			}
@@ -258,11 +258,11 @@ describe('serwer', () => {
 			assert.equal(fullMode(path.join(outside, 'duzy/setuid')), 0o755);
 			assert.equal(fs.readlinkSync(path.join(outside, 'duzy/link')), 'w/tajne.sh');
 			assert.equal(fs.readlinkSync(path.join(outside, 'duzy/zerwane')), 'nie-ma');
-			assert.deepEqual(fs.readdirSync(outside), ['duzy'], 'bez pliku tymczasowego');
+			assert.deepEqual(fs.readdirSync(outside), ['duzy'], 'without a temporary file');
 			assert.ok(!fs.existsSync(file('duzy')));
 		});
 
-		it('nieudana kopia znika, a źródło zostaje', { skip: process.getuid?.() === 0 }, async () => {
+		it('a failed copy disappears and the source stays', { skip: process.getuid?.() === 0 }, async () => {
 			fs.mkdirSync(file('czesciowy'));
 			fs.writeFileSync(file('czesciowy/a.txt'), 'raz');
 			fs.writeFileSync(file('czesciowy/b.txt'), 'dwa', { mode: 0o000 });
@@ -272,24 +272,24 @@ describe('serwer', () => {
 		});
 	});
 
-	it('podaje katalog domowy, a nieznane polecenie odrzuca', async () => {
+	it('gives the home folder and rejects an unknown command', async () => {
 		assert.equal(await connection.environment('userHome', undefined), os.homedir());
-		await assert.rejects(connection.environment('env' as 'userHome', undefined), /Nieznane polecenie/);
+		await assert.rejects(connection.environment('env' as 'userHome', undefined), /Unknown command/);
 	});
 
-	it('gniazdo, token i dane są dostępne tylko dla użytkownika', () => {
+	it('the socket, token and data are accessible only to the user', () => {
 		const directory = path.dirname(server.socketPath);
 		assert.equal(mode(directory), 0o700);
 		assert.equal(mode(server.socketPath), 0o600);
-		// `a` to gniazdo, przez które pyta o hasła Git.
-		assert.deepEqual(fs.readdirSync(directory).sort(), ['a', 's'], 'plik tokenu powinien zniknąć po starcie');
+		// `a` is the socket through which Git asks for passwords.
+		assert.deepEqual(fs.readdirSync(directory).sort(), ['a', 's'], 'the token file should disappear after startup');
 		assert.equal(mode(data), 0o700);
 		for (const log of fs.readdirSync(path.join(data, 'logs'))) {
 			assert.equal(mode(path.join(data, 'logs', log)), 0o600);
 		}
 	});
 
-	it('zniekształcone dane nie zatrzymują serwera', async () => {
+	it('malformed data does not stop the server', async () => {
 		for (const payload of [
 			Buffer.alloc(0),
 			Buffer.from('GET'),
@@ -310,9 +310,9 @@ describe('serwer', () => {
 		assert.ok(await connection.files.exists(serverUri(work)));
 	});
 
-	it('zachowuje niezapisaną treść dopiero dla następnego uruchomienia', async () => {
+	it('keeps unsaved content only for the next run', async () => {
 		await connection.recovery('preserve', { file: file('d.txt'), content: 'niezapisane' });
-		assert.deepEqual(await connection.recovery('take', undefined), [], 'wpis działającego serwera nie jest pozostałością');
+		assert.deepEqual(await connection.recovery('take', undefined), [], 'an entry of a running server is not a leftover');
 		const next = await startLocalServer(SERVER, path.join(root, 'data2'));
 		await next.stop();
 		fs.cpSync(path.join(data, 'recovery'), path.join(root, 'data2/recovery'), { recursive: true });
@@ -330,7 +330,7 @@ describe('serwer', () => {
 		await second.stop();
 	});
 
-	describe('wyszukiwanie plików', () => {
+	describe('file search', () => {
 		const folder = (): string => file('szukane');
 		let nextList = 1;
 		const SCOPE = {
@@ -346,7 +346,7 @@ describe('serwer', () => {
 			scope: Partial<Omit<FileSearchQuery, 'pattern' | 'cacheKey'>> = {},
 		): Promise<string[]> => {
 			const query = { folder: folder(), ...SCOPE, ...scope, cacheKey };
-			// Pierwsze zapytanie tylko wczytuje listę, tak jak szybkie otwieranie.
+			// The first query only loads the list, like quick open does.
 			await connection.search('files', { ...query, pattern: '' });
 			return (await connection.search('files', { ...query, pattern })).paths;
 		};
@@ -368,16 +368,16 @@ describe('serwer', () => {
 			fs.symlinkSync('..', path.join(folder(), 'src/petla'));
 		});
 
-		it('dopasowuje w przybliżeniu, zaczyna od najlepszych i pomija wykluczone', async () => {
+		it('matches approximately, starts with the best ones and skips excluded ones', async () => {
 			assert.deepEqual(await find('panel'), ['src/panel.ts', 'src/panele/lista.ts']);
 			assert.deepEqual(await find('pnl'), ['src/panel.ts', 'src/panele/lista.ts']);
 			assert.deepEqual(await find('doku/plan'), ['dokumentacja/plan.md']);
 			assert.deepEqual(await find('nie ma takiego'), []);
 		});
 
-		it('przekazuje nazwę ze znakami sterującymi bez zmian', async () => assert.deepEqual(await find('zły'), ['src/zły\x1b[2J.ts']));
+		it('passes on a name with control characters unchanged', async () => assert.deepEqual(await find('zły'), ['src/zły\x1b[2J.ts']));
 
-		it('wykluczenia pochodzą z zapytania: warunek z sąsiednim plikiem, wyjątek i pliki ignorowane', async () => {
+		it('exclusions come from the query: a condition with a neighboring file, an exception and ignored files', async () => {
 			const lista = 'src/panele/lista.ts',
 				panel = 'src/panel.ts',
 				ignored = 'wynik/panel.ts',
@@ -398,7 +398,7 @@ describe('serwer', () => {
 			}
 		});
 
-		it('zakres obejmuje pliki ignorowane w katalogu nadrzędnym i dowiązania', async () => {
+		it('the scope covers files ignored in a parent folder and links', async () => {
 			const parent = file('zakres'),
 				inner = path.join(parent, 'projekt');
 			fs.mkdirSync(path.join(inner, '.git'), { recursive: true });
@@ -414,7 +414,7 @@ describe('serwer', () => {
 			assert.deepEqual(await search({ followSymlinks: false }), ['panel-a.ts']);
 		});
 
-		it('korzysta z wczytanej listy, dopóki klient jej nie zwolni', async () => {
+		it('uses the loaded list until the client releases it', async () => {
 			assert.deepEqual(await find('nowszy', 'lista'), []);
 			fs.writeFileSync(path.join(folder(), 'nowszy.txt'), '');
 			assert.deepEqual(await find('nowszy', 'lista'), []);
@@ -422,7 +422,7 @@ describe('serwer', () => {
 			assert.deepEqual(await find('nowszy', 'lista'), ['nowszy.txt']);
 		});
 
-		it('pomija katalog bez prawa odczytu', { skip: process.getuid?.() === 0 }, async () => {
+		it('skips a folder without read permission', { skip: process.getuid?.() === 0 }, async () => {
 			const locked = path.join(folder(), 'zamkniety');
 			fs.mkdirSync(locked, { mode: 0o000 });
 			try {
@@ -433,21 +433,24 @@ describe('serwer', () => {
 		});
 
 		for (const [name, query] of [
-			['względny katalog', { folder: 'src', pattern: '', cacheKey: 'a' }],
-			['za długi wzorzec', { folder: '/', pattern: 'x'.repeat(5000), cacheKey: 'a' }],
-			['niepoprawny klucz', { folder: '/', pattern: '', ...SCOPE, cacheKey: '../a' }],
-			['brak zakresu', { folder: '/', pattern: '', cacheKey: 'a', excludes: {} }],
-			['wykluczenia jako lista', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: ['a'] }],
-			['wykluczenie z warunkiem innego typu', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: { a: { when: 1 } } }],
-			['wykluczenie bez wartości', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: { a: null } }],
-			['brak pól', {}],
-			['brak danych', undefined],
+			['relative folder', { folder: 'src', pattern: '', cacheKey: 'a' }],
+			['pattern too long', { folder: '/', pattern: 'x'.repeat(5000), cacheKey: 'a' }],
+			['invalid key', { folder: '/', pattern: '', ...SCOPE, cacheKey: '../a' }],
+			['missing scope', { folder: '/', pattern: '', cacheKey: 'a', excludes: {} }],
+			['exclusions as a list', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: ['a'] }],
+			[
+				'exclusion with a condition of a different type',
+				{ folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: { a: { when: 1 } } },
+			],
+			['exclusion without a value', { folder: '/', pattern: '', cacheKey: 'a', ...SCOPE, excludes: { a: null } }],
+			['missing fields', {}],
+			['no data', undefined],
 		] as const) {
-			it(`odrzuca zapytanie: ${name}`, () => assert.rejects(connection.search('files', query as unknown as FileSearchQuery), /Niepoprawn/));
+			it(`rejects a query: ${name}`, () => assert.rejects(connection.search('files', query as unknown as FileSearchQuery), /Invalid/));
 		}
 	});
 
-	describe('wyszukiwanie w treści', () => {
+	describe('content search', () => {
 		const folder = (): string => file('tresc');
 		const query = (changes: Partial<TextSearchQuery> = {}): TextSearchQuery => ({
 			pattern: 'kot',
@@ -479,7 +482,7 @@ describe('serwer', () => {
 					}
 				});
 			});
-		/** Trafienia jako `plik:wiersz:kolumna`, posortowane. */
+		/** Matches as `file:line:column`, sorted. */
 		const find = async (changes: Partial<TextSearchQuery> = {}): Promise<string[]> => {
 			const events = await run(query(changes));
 			assert.equal(events.at(-1)?.type, 'done', JSON.stringify(events.at(-1)));
@@ -513,27 +516,27 @@ describe('serwer', () => {
 			B = ['src/b.ts:0:6', 'src/b.ts:1:13'],
 			CONTROL = 'src/zły\x1b[2J.ts:0:0';
 		for (const [name, changes, expected] of [
-			['tekst bez względu na wielkość liter', {}, [...A, ...B, CONTROL]],
-			['wielkość liter', { isCaseSensitive: true, pattern: 'Kot' }, ['a.txt:0:7']],
-			['całe słowa', { isWordMatch: true }, [...A.slice(0, 2), ...B, CONTROL]],
-			['wyrażenie regularne', { isRegExp: true, pattern: '^k.t' }, ['a.txt:1:0', CONTROL]],
-			['wyrażenie z wyprzedzeniem', { isRegExp: true, pattern: 'kot(?=ek)' }, ['a.txt:1:0']],
-			['kilka wierszy', { isRegExp: true, isMultiline: true, pattern: 'kot\\nkotek' }, ['a.txt:0:13']],
-			['tekst podobny do argumentu', { pattern: '--files' }, []],
-			['znaki wyrażenia w zwykłym tekście', { pattern: 'k.t' }, []],
-			['pliki włączone', { includes: ['**/*.ts', '**/*.ts/**'] }, [...B, CONTROL]],
-			['pliki wykluczone', { excludes: { '**/*.ts': true } }, A],
-			['wyjątek od wykluczonych', { excludes: { '**/*.ts': true, '!src/zły*': true } }, [...A, CONTROL]],
-			['pliki ignorowane', { useIgnoreFiles: false }, [...A, ...B, CONTROL, 'wynik/c.txt:0:0']],
+			['text regardless of letter case', {}, [...A, ...B, CONTROL]],
+			['letter case', { isCaseSensitive: true, pattern: 'Kot' }, ['a.txt:0:7']],
+			['whole words', { isWordMatch: true }, [...A.slice(0, 2), ...B, CONTROL]],
+			['regular expression', { isRegExp: true, pattern: '^k.t' }, ['a.txt:1:0', CONTROL]],
+			['expression with a lookahead', { isRegExp: true, pattern: 'kot(?=ek)' }, ['a.txt:1:0']],
+			['several lines', { isRegExp: true, isMultiline: true, pattern: 'kot\\nkotek' }, ['a.txt:0:13']],
+			['text similar to an argument', { pattern: '--files' }, []],
+			['expression characters in ordinary text', { pattern: 'k.t' }, []],
+			['included files', { includes: ['**/*.ts', '**/*.ts/**'] }, [...B, CONTROL]],
+			['excluded files', { excludes: { '**/*.ts': true } }, A],
+			['exception to the excluded ones', { excludes: { '**/*.ts': true, '!src/zły*': true } }, [...A, CONTROL]],
+			['ignored files', { useIgnoreFiles: false }, [...A, ...B, CONTROL, 'wynik/c.txt:0:0']],
 		] as const) {
-			it(`znajduje: ${name}`, async () => assert.deepEqual(await find(changes), [...expected].sort()));
+			it(`finds: ${name}`, async () => assert.deepEqual(await find(changes), [...expected].sort()));
 		}
 
-		it('przeszukuje tylko podany katalog i jego wzorce', async () => {
+		it('searches only the given folder and its patterns', async () => {
 			assert.deepEqual(await find({ folders: [{ path: folder(), includes: ['src', 'src/**'], excludes: { 'src/zły*': true } }] }), B);
 		});
 
-		it('skraca podgląd długiego wiersza i wskazuje w nim trafienie', async () => {
+		it('shortens the preview of a long line and points to the match in it', async () => {
 			fs.mkdirSync(file('dlugi'));
 			fs.writeFileSync(file('dlugi/a.txt'), `${'x'.repeat(5000)}kot${'y'.repeat(5000)}`);
 			const [event] = await run(query({ folders: [{ path: file('dlugi'), excludes: {} }], charsPerLine: 100 }));
@@ -543,7 +546,7 @@ describe('serwer', () => {
 			assert.equal(previewText.slice(rangeLocations[0]!.preview.startColumn, rangeLocations[0]!.preview.endColumn), 'kot');
 		});
 
-		it('kończy na limicie trafień i mówi o tym', async () => {
+		it('ends at the match limit and says so', async () => {
 			fs.mkdirSync(file('duzo'));
 			fs.writeFileSync(file('duzo/a.txt'), 'kot\n'.repeat(MAX_TEXT_MATCHES + 1));
 			const events = await run(query({ folders: [{ path: file('duzo'), excludes: {} }] }));
@@ -552,7 +555,7 @@ describe('serwer', () => {
 			assert.equal(count, MAX_TEXT_MATCHES);
 		});
 
-		it('przekazuje błąd wyrażenia, a następne zapytanie działa', async () => {
+		it('passes on an expression error, and the next query works', async () => {
 			const [event] = await run(query({ isRegExp: true, pattern: '(' }));
 			assert.ok(event?.type === 'error');
 			assert.match(event.message, /^Regex parse error/);
@@ -560,32 +563,32 @@ describe('serwer', () => {
 		});
 
 		for (const [name, changes] of [
-			['względny katalog', { folders: [{ path: 'src', excludes: {} }] }],
-			['katalog bez wykluczeń', { folders: [{ path: '/' }] }],
-			['pusty tekst', { pattern: '' }],
-			['za długi tekst', { pattern: 'x'.repeat(40_000) }],
-			['wzorzec innego typu', { includes: [1] }],
-			['za dużo wzorców', { excludes: Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`a${i}`, true])) }],
-			['zakres innego typu', { followSymlinks: 'tak' }],
-			['opcja innego typu', { isRegExp: 'tak' }],
-			['za długi podgląd', { charsPerLine: 1e9 }],
-			['ujemny podgląd', { charsPerLine: -1 }],
+			['relative folder', { folders: [{ path: 'src', excludes: {} }] }],
+			['folder without exclusions', { folders: [{ path: '/' }] }],
+			['empty text', { pattern: '' }],
+			['text too long', { pattern: 'x'.repeat(40_000) }],
+			['pattern of a different type', { includes: [1] }],
+			['too many patterns', { excludes: Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`a${i}`, true])) }],
+			['scope of a different type', { followSymlinks: 'tak' }],
+			['option of a different type', { isRegExp: 'tak' }],
+			['preview too long', { charsPerLine: 1e9 }],
+			['negative preview', { charsPerLine: -1 }],
 		] as const) {
-			it(`odrzuca zapytanie: ${name}`, async () => {
+			it(`rejects a query: ${name}`, async () => {
 				const events = await run({ ...query(), ...changes } as unknown as TextSearchQuery);
 				assert.equal(events.length, 1);
-				assert.ok(events[0]?.type === 'error' && events[0].message.startsWith('Niepoprawn'));
+				assert.ok(events[0]?.type === 'error' && events[0].message.startsWith('Invalid'));
 			});
 		}
 
-		it('przerywa program szukający, gdy klient przestaje nasłuchiwać', async () => {
-			// Losowy, bo `ps` pokazuje także polecenia, które uruchomiły ten test.
+		it('stops the searching program when the client stops listening', async () => {
+			// Random, because `ps` also shows the commands that started this test.
 			const pattern = `brak-${randomUUID()}`;
 			const isSearching = (): boolean => execFileSync('ps', ['-axo', 'args'], { encoding: 'utf8' }).includes(pattern);
 			const until = async (condition: () => boolean): Promise<void> => {
 				const deadline = Date.now() + 5_000;
 				while (!condition()) {
-					assert.ok(Date.now() < deadline, 'nie doczekano się zmiany');
+					assert.ok(Date.now() < deadline, 'timed out waiting for a change');
 					await new Promise(resolve => setTimeout(resolve, 5));
 				}
 			};
@@ -600,7 +603,7 @@ describe('serwer', () => {
 		});
 	});
 
-	it('kończy pracę i sprząta, gdy klient zniknie', async () => {
+	it('exits and cleans up when the client is gone', async () => {
 		const other = await startLocalServer(SERVER, path.join(root, 'data3'));
 		assert.ok(fs.existsSync(other.socketPath));
 		await other.stop();

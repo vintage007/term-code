@@ -8,27 +8,27 @@ import { comparisonFor, createCommitDiff, createGitDiff, diffKey } from './gitDi
 import type { GitRepository } from './gitRepository.js';
 import * as messages from './messages.js';
 
-/** Znaczniki nierozwiązanego konfliktu, jak w VS Code. */
+/** Markers of an unresolved conflict, as in VS Code. */
 const CONFLICT_MARKER = /^(?:<{7}\s|={7}$|>{7}\s)/m;
 
 const COMPLETED = { rebase: 'Rebase completed', cherryPick: 'Cherry pick completed', revert: 'Revert completed' } as const;
 
-/** Które zmiany zatwierdzić. `smart` bierze wybrane, a gdy żadnych nie wybrano, pyta o wszystkie. */
+/** Which changes to commit. `smart` takes the staged ones, and when none are staged, asks about all of them. */
 export type CommitScope = 'smart' | 'staged' | 'all';
 
 export interface CommitOptions {
 	readonly scope: CommitScope;
-	/** Poprawia ostatni commit, zamiast tworzyć następny. */
+	/** Amends the last commit instead of creating another. */
 	readonly isAmend?: boolean;
-	/** Pyta o nazwę gałęzi i tworzy ją tuż przed commitem. */
+	/** Asks for a branch name and creates the branch right before the commit. */
 	readonly onNewBranch?: boolean;
 }
 
-/** Opis commita wpisany w widoku. */
+/** The commit message typed in the view. */
 export interface CommitDescription {
-	/** Może być pusty. */
+	/** May be empty. */
 	read(): string;
-	/** Gdy opis jest pusty, prosi o niego i nic nie zwraca. */
+	/** When the message is empty, asks for one and returns nothing. */
 	require(): string | undefined;
 }
 
@@ -37,21 +37,21 @@ export interface GitActionsHost {
 	documents(): readonly TextDocument[];
 	save(document: TextDocument): Promise<boolean>;
 	openFile(uri: URI, moveFocus: boolean): Promise<unknown>;
-	/** Wczytuje plik na potrzeby porównania, bez własnej karty. */
+	/** Loads a file for a comparison, without a tab of its own. */
 	openDocument(uri: URI): Promise<TextDocument | undefined>;
-	/** Przechodzi do karty z porównaniem, o ile jest otwarta. */
+	/** Goes to the tab with the comparison, if it is open. */
 	showDiff(key: string, moveFocus: boolean): boolean;
 	openDiff(source: DiffSource, moveFocus: boolean): Promise<void>;
 	ask(question: messages.Question): Promise<string | undefined>;
-	/** Pyta o nazwę i tworzy gałąź w bieżącym miejscu. Zwraca `false`, gdy użytkownik zrezygnował. */
+	/** Asks for a name and creates a branch at the current place. Returns `false` when the user canceled. */
 	createBranch(): Promise<boolean>;
-	/** Następne klawisze czekają na wynik, bo dotyczą już zmienionej listy. */
+	/** The following keys wait for the result, because they already concern the changed list. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	notify(message: string): void;
 	showStatus(message: string): void;
 }
 
-/** Działania na zmianach. Pytania i kolejność kroków są takie jak w `commands.ts` z rozszerzenia Git w VS Code. */
+/** Actions on changes. The questions and the order of steps are as in `commands.ts` from the Git extension in VS Code. */
 export class GitActions {
 	constructor(
 		private readonly repository: GitRepository,
@@ -73,7 +73,7 @@ export class GitActions {
 		}
 	}
 
-	/** Pokazuje, co w pliku zmienił commit z historii. */
+	/** Shows what a commit from the history changed in the file. */
 	async openCommitChange(range: CommitRange, change: GitFileChange, moveFocus: boolean): Promise<void> {
 		if (!this.host.showDiff(keyOfChange(range, change), moveFocus)) {
 			await this.host.openDiff(await createCommitDiff(this.repository, range, change), moveFocus);
@@ -130,18 +130,18 @@ export class GitActions {
 	}
 
 	/**
-	 * Zwraca `true`, gdy commit powstał. Rebase, cherry-pick i revert wstrzymane przez konflikt kończy z opisem, który ma już
-	 * dany commit, jak VS Code przy rebase.
+	 * Returns `true` when the commit was made. Finishes a rebase, cherry-pick or revert held up by a conflict with the message that the
+	 * commit already has, as VS Code does for a rebase.
 	 */
 	async commit({ scope, isAmend = false, onNewBranch = false }: CommitOptions, description: CommitDescription): Promise<boolean> {
-		// Lista na ekranie mogła powstać, zanim ktoś zmienił pliki.
+		// The list on the screen may have been made before someone changed the files.
 		await this.repository.refresh();
 		if (!this.repository.status) {
 			return false;
 		}
 		const { operation } = this.repository.status;
 		if (operation && (isAmend || onNewBranch)) {
-			// Przy tworzeniu gałęzi Git po cichu zapomina o scalaniu, a w trakcie rebase poprawiłby inny commit.
+			// When creating a branch, Git silently forgets about a merge, and during a rebase it would amend a different commit.
 			this.host.notify(messages.finishFirst(operation));
 			return false;
 		}
@@ -157,7 +157,7 @@ export class GitActions {
 		if (!included) {
 			return false;
 		}
-		// Poprawiany commit ma już opis, więc pusty tekst go zostawia. Bez żadnych zmian nie byłoby wtedy czego poprawiać.
+		// The amended commit already has a message, so empty text keeps it. Without any changes there would then be nothing to amend.
 		const message = isAmend && included !== 'none' ? description.read() : description.require();
 		if (message === undefined || (onNewBranch && !(await this.host.createBranch()))) {
 			return false;
@@ -167,7 +167,7 @@ export class GitActions {
 		return true;
 	}
 
-	/** Co obejmie nowy commit. Bez wyniku nie ma czego zatwierdzić albo użytkownik zrezygnował. */
+	/** What the new commit will include. Without a result there is nothing to commit or the user canceled. */
 	private async changesToCommit(scope: CommitScope): Promise<'staged' | 'all' | undefined> {
 		const isReady = this.hasChanges('index') || this.repository.status?.operation === 'merge';
 		if (!isReady && (scope === 'staged' || !this.hasChanges('workingTree'))) {
@@ -179,7 +179,7 @@ export class GitActions {
 		}
 		return isReady ? 'staged' : (await this.host.ask(messages.COMMIT_ALL_QUESTION)) ? 'all' : undefined;
 	}
-	/** Co dołączy do ostatniego commita. `none` oznacza zmianę samego opisu, a brak wyniku rezygnację. */
+	/** What will be added to the last commit. `none` means changing only the message, and no result means that the user canceled. */
 	private async changesToAmend(hasMessage: boolean): Promise<'staged' | 'all' | 'none' | undefined> {
 		if (this.hasChanges('index')) {
 			return 'staged';
@@ -194,7 +194,7 @@ export class GitActions {
 		return this.repository.status?.changes.some(change => change.group === group) ?? false;
 	}
 
-	/** Pyta o niezapisane pliki, bo Git zatwierdza to, co jest na dysku. Zwraca `false`, gdy użytkownik zrezygnował. */
+	/** Asks about unsaved files, because Git commits what is on disk. Returns `false` when the user canceled. */
 	private async saveBeforeCommit(scope: CommitScope): Promise<boolean> {
 		const isStaged = (document: TextDocument): boolean => this.repository.changesIn(document.uri).some(({ group }) => group === 'index');
 		const root = `${this.repository.uriOf('').path.replace(/\/$/, '')}/`,
@@ -215,7 +215,7 @@ export class GitActions {
 				return false;
 			}
 		}
-		// Plik wybrany już do commita trzeba wybrać jeszcze raz, żeby commit objął to, co właśnie zapisano.
+		// A file that is already staged must be staged again, so that the commit includes what was just saved.
 		await this.repository.stage(unsaved.filter(isStaged).flatMap(({ uri }) => this.repository.changesIn(uri).slice(0, 1)));
 		await this.repository.refresh();
 		return true;

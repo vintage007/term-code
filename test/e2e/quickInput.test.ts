@@ -6,7 +6,7 @@ import { KEY, withApp, type App } from './harness.js';
 const FILES = 'Search files by name';
 const isOpen = (app: App): boolean => app.screen[0]!.includes('┌');
 const closed = (app: App) => (): boolean => !isOpen(app);
-/** Tekst wierszy listy bez ramki i pola tekstowego. */
+/** The text of the list lines without the frame and the text field. */
 const list = (app: App): string[] => {
 	const end = app.screen.findIndex(line => line.includes('└'));
 	return app.screen.slice(2, end).map(line => line.replace(/^.*?│ /, '').replace(/ │.*$/, ''));
@@ -19,22 +19,22 @@ const project = {
 	'wynik/panel.log': 'dziennik\n',
 };
 
-describe('paleta poleceń', { concurrency: 4 }, () => {
-	it('filtruje polecenia, pokazuje skróty i wykonuje wybrane', () =>
+describe('command palette', { concurrency: 4 }, () => {
+	it('filters commands, shows shortcuts and runs the chosen one', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.f1, 'File: Save All');
-			await app.press('file: save', () => list(app).length === 4, 'trzy polecenia zapisu i przełącznik automatycznego');
+			await app.press('file: save', () => list(app).length === 4, 'three save commands and the auto save switch');
 			assert.match(list(app)[0]!, /^File: Save +Ctrl\+S$/);
-			await app.press(KEY.escape, closed(app), 'Escape zamyka');
+			await app.press(KEY.escape, closed(app), 'Escape closes');
 			await app.press(KEY.ctrl('p') + 'panel.ts' + KEY.enter, 'Ln 1, Col 1');
 			await app.press('X', /panel\.ts ●/);
 			await app.press(KEY.f1 + 'file save' + KEY.enter, /panel\.ts ×/);
 			assert.match(fs.readFileSync(file('src/panel.ts'), 'utf8'), /^Xconst panel/);
-			await app.press(KEY.f1, 'recently used', 'ostatnio użyte polecenie jest pierwsze');
+			await app.press(KEY.f1, 'recently used', 'the most recently used command is first');
 			assert.match(list(app)[0]!, /^File: Save +Ctrl\+S +recently used$/);
 		}));
 
-	it('wykonuje akcje edytora dostępne tylko z palety', () =>
+	it('runs editor actions available only from the palette', () =>
 		withApp(
 			{ 'a.txt': 'zażółć\n' },
 			async app => {
@@ -42,12 +42,12 @@ describe('paleta poleceń', { concurrency: 4 }, () => {
 				await app.press(KEY.ctrl('a') + KEY.f1 + 'uppercase' + KEY.enter, 'ZAŻÓŁĆ');
 				await app.press(KEY.f1 + 'nie ma takiego polecenia', 'No matching commands');
 				app.send(KEY.enter);
-				await app.press(KEY.escape, closed(app), 'Enter bez wyniku niczego nie robi');
+				await app.press(KEY.escape, closed(app), 'Enter without a result does nothing');
 			},
 			{ target: 'a.txt' },
 		));
 
-	it('polecenie z palety może zapytać o wartość', () =>
+	it('a command from the palette may ask for a value', () =>
 		withApp(
 			{ 'a.txt': '\traz\n' },
 			async app => {
@@ -58,40 +58,40 @@ describe('paleta poleceń', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
-	it('strzałki przechodzą przez końce listy, a Ctrl+Shift+] przewija o stronę', () =>
+	it('the arrows wrap around the ends of the list, and Ctrl+Shift+] scrolls by a page', () =>
 		withApp(
 			{ 'a.txt': 'raz' },
 			async app => {
 				await app.until('Ln 1, Col 1');
 				await app.press(KEY.f1, 'Add Line Comment');
-				await app.press(KEY.up, 'View: Toggle Primary Side Bar', 'w górę z pierwszej na ostatnią');
+				await app.press(KEY.up, 'View: Toggle Primary Side Bar', 'up from the first to the last');
 				await app.press(KEY.down, 'Add Line Comment');
-				await app.press(KEY.pageDown + KEY.pageDown, () => !app.screen.join('').includes('Add Line Comment'), 'następna strona');
+				await app.press(KEY.pageDown + KEY.pageDown, () => !app.screen.join('').includes('Add Line Comment'), 'next page');
 			},
 			{ target: 'a.txt' },
 		));
 
-	it('pole tekstowe ma skróty edytora', () =>
+	it("the text field has the editor's shortcuts", () =>
 		withApp({ 'a.txt': 'raz' }, async app => {
 			await app.press(KEY.f1 + 'jeden dwa', '>jeden dwa');
-			await app.press('\x1b[127;5u', /│ >jeden +│/, 'Ctrl+Backspace usuwa słowo');
-			await app.press(KEY.ctrl('a') + 'a.t', /│ a\.t +│/, 'usunięcie > przełącza na pliki');
+			await app.press('\x1b[127;5u', /│ >jeden +│/, 'Ctrl+Backspace deletes a word');
+			await app.press(KEY.ctrl('a') + 'a.t', /│ a\.t +│/, 'deleting > switches to files');
 			await app.until('file results');
-			await app.press(KEY.ctrl('z'), />jeden/, 'Ctrl+Z cofa');
-			await app.press('>dwa', /│ >dwa +│/, 'cofnięcie przywróciło też zaznaczenie');
-			await app.press(KEY.ctrl('a') + KEY.paste('>file\nsave'), '>filesave', 'wklejenie nie dodaje wierszy');
+			await app.press(KEY.ctrl('z'), />jeden/, 'Ctrl+Z undoes');
+			await app.press('>dwa', /│ >dwa +│/, 'undo restored the selection too');
+			await app.press(KEY.ctrl('a') + KEY.paste('>file\nsave'), '>filesave', 'pasting does not add lines');
 		}));
 });
 
-describe('szybkie otwieranie', { concurrency: 4 }, () => {
-	it('otwiera plik we wskazanym wierszu, bez czekania między klawiszami', () =>
+describe('quick open', { concurrency: 4 }, () => {
+	it('opens a file at the given line, without waiting between keys', () =>
 		withApp(project, async app => {
 			await app.until('README.md');
 			await app.press(KEY.ctrl('p') + 'pan:2:7' + KEY.enter + 'Y', 'const Ydrugi');
 			assert.match(app.status, /Ln 2, Col 8/);
 		}));
 
-	it('pokazuje pasujące pliki, pomija ignorowane, a wpisaną ścieżkę otwiera zawsze', () =>
+	it('shows matching files, skips ignored ones, and always opens a typed path', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p'), FILES);
 			await app.press('panel', 'file results');
@@ -103,7 +103,7 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('p') + file('README.md') + KEY.enter, /1 {2}# Projekt/);
 		}));
 
-	it('pamięta ostatnio otwarte, także zamknięte, a ponowny Ctrl+P przechodzi do następnego', () =>
+	it('remembers recently opened files, also closed ones, and pressing Ctrl+P again goes to the next', () =>
 		withApp(project, async app => {
 			await app.press(KEY.ctrl('p') + 'panel' + KEY.enter, /1 {2}const panel/);
 			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
@@ -116,7 +116,7 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 			await app.press(KEY.ctrl('p') + KEY.enter, /1 {2}lista/);
 		}));
 
-	it('mówi, że pliku z historii już nie ma', () =>
+	it('says that a file from the history no longer exists', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
 			await app.press(KEY.ctrl('w'), () => !app.tabs.includes('lista.ts'));
@@ -127,7 +127,7 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 			assert.ok(!app.screen.join('').includes('recently opened'));
 		}));
 
-	it('działa bez otwartego katalogu', () =>
+	it('works without an open folder', () =>
 		withApp(
 			{ 'a.txt': 'raz', 'b.txt': 'dwa' },
 			async (app, { file }) => {
@@ -138,14 +138,14 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
-	it('pokazuje znaki sterujące w nazwie, zamiast je wykonać', () =>
+	it('shows control characters in a name instead of executing them', () =>
 		withApp({ 'zly\x1b[2J.txt': 'raz' }, async app => {
 			await app.press(KEY.ctrl('p') + 'zly', 'file results');
 			assert.match(list(app)[0]!, /^zly␛\[2J\.txt/);
 			await app.press(KEY.enter, /1 {2}raz/);
 		}));
 
-	it('po zamknięciu oddaje fokus tam, gdzie był', () =>
+	it('after closing returns the focus where it was', () =>
 		withApp(project, async app => {
 			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
 			await app.press(KEY.ctrl('p') + 'panel', 'file results');
@@ -153,11 +153,11 @@ describe('szybkie otwieranie', { concurrency: 4 }, () => {
 			await app.press('Z', /1 {2}Zlista/);
 			await app.press(KEY.f6 + KEY.f1, 'Add Line Comment');
 			await app.press(KEY.escape, closed(app));
-			await app.press(KEY.up + KEY.up + KEY.enter, /1 {2}Zlista/, 'strzałki działają w eksploratorze');
-			assert.match(app.status, /Ln 1, Col 2/, 'kursor w pliku się nie ruszył');
+			await app.press(KEY.up + KEY.up + KEY.enter, /1 {2}Zlista/, 'the arrows work in the Explorer');
+			assert.match(app.status, /Ln 1, Col 2/, 'the cursor in the file did not move');
 		}));
 
-	it('mieści się w najmniejszym oknie i reaguje na zmianę rozmiaru', () =>
+	it('fits in the smallest window and reacts to resizing', () =>
 		withApp(project, async app => {
 			await app.press(KEY.f1, 'File: Save');
 			app.resize(30, 8);

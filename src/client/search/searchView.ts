@@ -29,20 +29,20 @@ import { resultsText } from './resultText.js';
 import { FileResult, Match, SearchResults, type ResultItem } from './searchResults.js';
 import type { TextSearch, TextSearchHost } from './textSearch.js';
 
-/** Domyślne `search.searchOnTypeDebouncePeriod`. */
+/** The default `search.searchOnTypeDebouncePeriod`. */
 const TYPING_DELAY_MS = 300;
-/** Tyle po zmianie otwartego pliku VS Code szuka w nim ponownie. */
+/** How long after a change of an open file VS Code searches it again. */
 const DOCUMENT_DELAY_MS = 250;
-/** Tyle poprzednie wyniki zostają na ekranie. Szybkie wyszukiwanie podmienia je raz, bez migania. */
+/** How long the previous results stay on the screen. A fast search replaces them once, without flickering. */
 const REVEAL_DELAY_MS = 150;
-/** Mieści najdłuższy komunikat razem z liczbą wyników w pasku szerokości 30. */
+/** Fits the longest message together with the number of results in a bar 30 wide. */
 const MAX_MESSAGE_ROWS = 6;
 const BACKGROUND = 'sideBar.background',
 	FOREGROUND = 'sideBar.foreground';
 
 type Field = 'find' | 'replace' | 'includes' | 'excludes';
 type Toggle = 'matchCase' | 'wholeWord' | 'isRegex' | 'preserveCase' | 'useExcludes';
-/** Miejsce, na którym może być fokus. */
+/** A place that can have the focus. */
 type Stop = Field | Toggle | 'toggleReplace' | 'toggleDetails' | 'replaceAll' | 'results';
 
 const LABELS = { matchCase: 'Aa', wholeWord: 'ab', isRegex: '.*', preserveCase: 'AB', useExcludes: '⊘', replaceAll: 'All' } as const;
@@ -57,20 +57,20 @@ const FIELDS = Object.keys(PLACEHOLDERS) as Field[];
 export interface SearchViewHost extends TextSearchHost {
 	readonly files: IFileService;
 	readonly onDidOpenDocument: Event<TextDocument>;
-	/** Bez dokumentu, gdy pliku nie udało się otworzyć; powód zna już użytkownik. */
+	/** Without a document when the file could not be opened; the user already knows the reason. */
 	open(uri: URI, range: IRange | undefined, moveFocus: boolean): Promise<TextDocument | undefined>;
 	save(document: TextDocument): Promise<boolean>;
 	ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined>;
 	reportError(message: string): void;
-	/** Przenosi fokus na pasek boczny, bo kliknięto w ten widok. */
+	/** Moves the focus to the side bar, because this view was clicked. */
 	focus(): void;
-	/** Otwiera menu wyników w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	/** Opens the results menu at the place where the right mouse button was pressed. */
 	showMenu(): void;
-	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
+	/** The following events wait for the result, because they already concern the open file. */
 	navigate<T>(action: Promise<T>): Promise<T>;
 }
 
-/** Widok „Search” na pasku bocznym. Odpowiada `searchView.ts` z VS Code bez drzewa katalogów, edytora wyników i AI. */
+/** The "Search" view on the side bar. Corresponds to `searchView.ts` from VS Code without the folder tree, results editor and AI. */
 export class SearchView extends Disposable implements ListView {
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
@@ -92,7 +92,7 @@ export class SearchView extends Disposable implements ListView {
 	private readonly viewport = new ListViewport();
 
 	private results: SearchResults | undefined;
-	/** Szukanie albo zamiana w toku. */
+	/** A search or replacement in progress. */
 	private running: CancellationTokenSource | undefined;
 	private searching: Promise<void> = Promise.resolve();
 	private typingTimer: NodeJS.Timeout | undefined;
@@ -131,7 +131,7 @@ export class SearchView extends Disposable implements ListView {
 		});
 	}
 
-	//#region Fokus
+	//#region Focus
 	get focusedInput(): TerminalCodeEditor | undefined {
 		return isField(this.stop) ? this.inputs[this.stop].editor : undefined;
 	}
@@ -139,7 +139,7 @@ export class SearchView extends Disposable implements ListView {
 		return this.listRows;
 	}
 
-	/** Wyróżnienia w plikach znikają razem z widokiem. */
+	/** The highlights in files disappear together with the view. */
 	setVisible(isVisible: boolean): void {
 		if (this.isVisible !== isVisible) {
 			this.isVisible = isVisible;
@@ -147,7 +147,7 @@ export class SearchView extends Disposable implements ListView {
 		}
 	}
 
-	/** Zaczyna wyszukiwanie. `text` to zaznaczenie z edytora. */
+	/** Starts a search. `text` is the selection from the editor. */
 	start({ text, showReplace }: { readonly text: string | undefined; readonly showReplace: boolean }): void {
 		this.isReplaceVisible = showReplace;
 		if (text) {
@@ -156,7 +156,7 @@ export class SearchView extends Disposable implements ListView {
 		this.focusStop('find');
 	}
 
-	/** Ogranicza wyszukiwanie do podanego katalogu, np. `./src`. */
+	/** Limits the search to the given folder, e.g. `./src`. */
 	searchIn(folder: string): void {
 		this.areDetailsVisible ||= folder !== '';
 		this.inputs.includes.value = folder;
@@ -206,7 +206,7 @@ export class SearchView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Kliknięcie samo ustawia kursor w polu, więc nie zaznacza jego treści. */
+	/** A click itself places the cursor in the field, so it does not select its content. */
 	private focusClicked(stop: Stop): void {
 		this.host.focus();
 		this.stop = stop;
@@ -216,7 +216,7 @@ export class SearchView extends Disposable implements ListView {
 		return { press: () => this.focusClicked(stop), click: () => this.press(stop) };
 	}
 
-	/** Fokus nie może zostać na czymś, czego już nie widać. */
+	/** The focus must not stay on something that is no longer visible. */
 	private keepFocusVisible(): void {
 		if (!this.stops.includes(this.stop)) {
 			this.focusStop('find');
@@ -230,7 +230,7 @@ export class SearchView extends Disposable implements ListView {
 			this.search();
 			return true;
 		}
-		// Na liście klawisze obsługują polecenia, a nie przyciski.
+		// On the list the keys are handled by commands, not by buttons.
 		const action = formAction(event, !isInput && this.stop !== 'results');
 		if (action === 'next' || action === 'previous') {
 			const { stops } = this,
@@ -297,7 +297,7 @@ export class SearchView extends Disposable implements ListView {
 		SearchStateKey.bindTo(contextKeys).set(this.running ? SearchUIState.Searching : SearchUIState.Idle);
 	}
 
-	//#region Lista wyników
+	//#region List of results
 	move(delta: number): void {
 		this.changeList(results => results.move(delta));
 	}
@@ -314,12 +314,12 @@ export class SearchView extends Disposable implements ListView {
 	setAllExpanded(isExpanded: boolean): void {
 		this.changeList(results => results.allFiles.forEach(file => results.setExpanded(file, isExpanded)));
 	}
-	/** Plik wybranego wiersza. */
+	/** The file of the selected line. */
 	get focusedFile(): URI | undefined {
 		const item = this.results?.focused;
 		return (item instanceof Match ? item.file : item)?.resource;
 	}
-	/** Wybrany wiersz jako tekst, a plik razem z trafieniami. */
+	/** The selected line as text, and a file together with its matches. */
 	get focusedText(): string {
 		return resultsText(this.results?.focused ? [this.results.focused] : []);
 	}
@@ -331,11 +331,11 @@ export class SearchView extends Disposable implements ListView {
 		this.keepFocusVisible();
 	}
 
-	/** Otwiera wybrane trafienie, a dla pliku pierwsze. */
+	/** Opens the selected match, and for a file the first one. */
 	async openFocused(moveFocus: boolean): Promise<void> {
 		await this.openItem(this.results?.focused, moveFocus);
 	}
-	/** Spacja: otwiera trafienie bez przenoszenia fokusu, a plik zwija lub rozwija. */
+	/** The space bar: opens a match without moving the focus, and collapses or expands a file. */
 	async toggleOrPreviewFocused(): Promise<void> {
 		const item = this.results?.focused;
 		if (item instanceof FileResult) {
@@ -366,7 +366,7 @@ export class SearchView extends Disposable implements ListView {
 		}
 	}
 
-	/** Jak w VS Code: kliknięcie pokazuje trafienie, a podwójne przenosi do niego fokus. Plik zwija się i rozwija. */
+	/** As in VS Code: a click shows the match, and a double click moves the focus to it. A file collapses and expands. */
 	private itemTarget(item: ResultItem): MouseTarget {
 		return {
 			press: ({ button }) => {
@@ -385,8 +385,8 @@ export class SearchView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Szukanie
-	/** Szuka od razu; poprzednie wyszukiwanie przerywa. */
+	//#region Search
+	/** Searches right away; interrupts the previous search. */
 	search(): void {
 		this.searching = this.run().catch(error => this.fail(error.message));
 	}
@@ -409,7 +409,7 @@ export class SearchView extends Disposable implements ListView {
 		this.typingTimer = setTimeout(() => this.search(), TYPING_DELAY_MS);
 	}
 
-	/** Czeka na wyniki dla tego, co jest teraz w polach. */
+	/** Waits for the results for what is in the fields now. */
 	private async whenSearched(): Promise<void> {
 		if (this.typingTimer) {
 			this.search();
@@ -429,7 +429,7 @@ export class SearchView extends Disposable implements ListView {
 			return;
 		}
 		if (this.toggles.isRegex) {
-			// Jak w VS Code: ten sam wzorzec musi zrozumieć ripgrep i silnik JavaScriptu, który liczy zamianę.
+			// As in VS Code: both ripgrep and the JavaScript engine, which computes the replacement, must understand the same pattern.
 			new RegExp(find.value, 'u');
 		}
 		const results = new SearchResults(
@@ -471,7 +471,7 @@ export class SearchView extends Disposable implements ListView {
 			message = results.items.length ? undefined : messages.CANCELED;
 		} finally {
 			clearTimeout(revealTimer);
-			// Nowsze wyszukiwanie ma już własny stan i nie może dostać tych wyników.
+			// A newer search already has its own state and must not get these results.
 			if (this.running === running) {
 				this.running = undefined;
 				this.message = message ? { text: message, isError: false } : undefined;
@@ -494,12 +494,12 @@ export class SearchView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Pilnuje, żeby wyniki w otwartym pliku odpowiadały jego treści. */
+	/** Makes sure that the results in an open file match its content. */
 	private track(document: TextDocument): void {
 		const file = this.results?.fileAt(document.uri);
 		if (file) {
 			const found = this.textSearch.searchDocument(this.results!.query, document);
-			// Składnia wyrażeń ripgrepa jest bogatsza, więc brak trafień nie znaczy, że plik ich nie ma.
+			// The syntax of ripgrep expressions is richer, so no matches does not mean that the file has none.
 			if (found.length) {
 				this.results!.refresh(file, found);
 			}
@@ -541,7 +541,7 @@ export class SearchView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Zamiana
+	//#region Replacing
 	private updateReplacement(): void {
 		if (this.results) {
 			this.results.replaceString = this.inputs.replace.value;
@@ -550,7 +550,7 @@ export class SearchView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Zamienia wybrane trafienie albo wszystkie w wybranym pliku. Otwiera ten plik, więc zmianę można cofnąć. */
+	/** Replaces the selected match or all matches in the selected file. Opens this file, so the change can be undone. */
 	async replaceFocused(): Promise<void> {
 		const { results } = this,
 			item = results?.focused;
@@ -618,7 +618,7 @@ export class SearchView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Zwraca liczbę zamienionych. W otwartym pliku zmienia edytor i zapisuje go, a pozostałe zmienia na dysku. */
+	/** Returns the number of replaced ones. In an open file it changes the editor and saves it, and changes the others on disk. */
 	private async replace(results: SearchResults, file: FileResult, matches: readonly Match[]): Promise<number> {
 		const byReplacement = new Map(matches.map(match => [match.replacement, match])),
 			replacements = [...byReplacement.keys()];
@@ -638,7 +638,7 @@ export class SearchView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Rysowanie
+	//#region Drawing
 	render(width: number, rows: number, hasFocus: boolean): RenderedView {
 		const { theme } = this.services,
 			bg = theme.color(BACKGROUND);
@@ -713,7 +713,7 @@ export class SearchView extends Disposable implements ListView {
 		const { theme } = this.services,
 			{ results, message } = this,
 			count = results?.items.length ? messages.resultCount(results.matchCount, results.allFiles.length) : undefined;
-		// Wielokropek mówi, że wyników może jeszcze przybyć.
+		// The ellipsis says that more results may still arrive.
 		const summary = message?.isError ? undefined : this.running && !message ? (count ? `${count}...` : messages.SEARCHING) : count;
 		const text = [summary, message?.text].filter(Boolean).join('. ');
 		if (!text) {

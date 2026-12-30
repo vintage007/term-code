@@ -13,10 +13,10 @@ import { TerminalSelection } from './terminalSelection.js';
 export type Emulator = InstanceType<typeof headless.Terminal>;
 
 let nextId = 1;
-/** Tryb, w którym program oczekuje myszy w zapisie SGR. Emulator nie podaje go w `modes`. */
+/** The mode in which the program expects the mouse in the SGR notation. The emulator does not give it in `modes`. */
 const SGR_MOUSE_MODE = 1006;
 
-/** Jedna powłoka: proces działa na serwerze, a jego sekwencje sterujące wykonuje tylko emulator w pamięci. */
+/** One shell: the process runs on the server, and only an in-memory emulator executes its control sequences. */
 export class TerminalInstance extends Disposable {
 	readonly emulator: Emulator;
 	readonly selection: TerminalSelection;
@@ -24,10 +24,10 @@ export class TerminalInstance extends Disposable {
 	private usesSgrMouse = false;
 	private readonly id = nextId++;
 	private readonly didChange = this._register(new Emitter<void>());
-	/** Zmieniła się treść albo tytuł. */
+	/** The content or the title changed. */
 	readonly onDidChange = this.didChange.event;
 	private readonly didEnd = this._register(new Emitter<string | undefined>());
-	/** Powłoka się skończyła. Tekst wyjaśnia, dlaczego, jeśli nie był to zwykły koniec. */
+	/** The shell ended. The text explains why, unless it was an ordinary exit. */
 	readonly onDidEnd = this.didEnd.event;
 
 	constructor(
@@ -35,7 +35,7 @@ export class TerminalInstance extends Disposable {
 		cwd: string | undefined,
 		private columns: number,
 		private rows: number,
-		/** Tyle przewiniętych wierszy zostaje w pamięci. */
+		/** How many scrolled-off lines stay in memory. */
 		scrollback: number,
 	) {
 		super();
@@ -57,12 +57,12 @@ export class TerminalInstance extends Disposable {
 			this._register(
 				this.emulator.parser.registerCsiHandler({ prefix: '?', final }, modes => {
 					this.usesSgrMouse = modes.includes(SGR_MOUSE_MODE) ? isOn : this.usesSgrMouse;
-					// Tryb włącza emulator; tu tylko go zapamiętujemy.
+					// The emulator turns the mode on; here we only remember it.
 					return false;
 				}),
 			);
 		}
-		// Odpowiedzi emulatora na pytania programu, np. o położenie kursora.
+		// The emulator's answers to the program's questions, e.g. about the cursor position.
 		this._register(this.emulator.onData(data => this.input(data)));
 		this._register(connection.onTerminalEvent('run', { id: this.id, cwd, columns, rows })(event => this.handle(event)));
 	}
@@ -91,14 +91,14 @@ export class TerminalInstance extends Disposable {
 		if (columns !== this.columns || rows !== this.rows) {
 			this.columns = columns;
 			this.rows = rows;
-			// Emulator dzieli wiersze od nowa, więc zaznaczone komórki są już gdzie indziej.
+			// The emulator splits lines anew, so the selected cells are already elsewhere.
 			this.selection.clear();
 			this.emulator.resize(columns, rows);
 			this.send('resize', { id: this.id, columns, rows });
 		}
 	}
 
-	/** Zwraca `false`, gdy terminal nie umie przekazać tego klawisza. */
+	/** Returns `false` when the terminal cannot pass this key on. */
 	sendKey(event: KeyEvent): boolean {
 		const data = encodeKey(event, this.emulator.modes);
 		if (data === undefined) {
@@ -107,7 +107,7 @@ export class TerminalInstance extends Disposable {
 		this.type(data);
 		return true;
 	}
-	/** Zwraca `false`, gdy program w terminalu nie obsługuje tego zdarzenia myszy. */
+	/** Returns `false` when the program in the terminal does not handle this mouse event. */
 	sendMouse(event: MouseEvent | WheelEvent): boolean {
 		const data = encodeMouse(event, { tracking: this.emulator.modes.mouseTrackingMode, isSgr: this.usesSgrMouse });
 		if (data !== undefined) {
@@ -115,7 +115,7 @@ export class TerminalInstance extends Disposable {
 		}
 		return data !== undefined;
 	}
-	/** Pisanie przewija do końca i usuwa zaznaczenie, jak w każdym terminalu. */
+	/** Typing scrolls to the end and clears the selection, as in every terminal. */
 	type(text: string): void {
 		this.selection.clear();
 		this.emulator.scrollToBottom();
@@ -132,7 +132,7 @@ export class TerminalInstance extends Disposable {
 	}
 
 	private send(...args: Parameters<ServerConnection['terminal']>): void {
-		// Powłoka mogła się właśnie skończyć; o tym powie osobne zdarzenie.
+		// The shell may have just ended; a separate event will say so.
 		this.connection.terminal(...args).catch(() => undefined);
 	}
 }

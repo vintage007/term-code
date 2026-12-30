@@ -5,18 +5,18 @@ import { describe, it } from 'node:test';
 import { ALL, editAll, hasNot, OPEN_GIT, shows, text, withRepository } from './gitHarness.js';
 import { KEY, MOUSE, type App } from './harness.js';
 
-describe('porównanie obok siebie', { concurrency: 4 }, () => {
+describe('side-by-side comparison', { concurrency: 4 }, () => {
 	const openChange = async (app: App, name = 'a.txt'): Promise<void> => {
 		await app.press(OPEN_GIT, /⌄ .*Changes/);
 		await app.press(KEY.enter, `${name} (`);
 	};
 
-	/** Pozycja eksploratora; nazwa pliku jest też na pasku tytułu, na karcie i nad porównaniem. */
+	/** An Explorer item; the file name is also on the title bar, on the tab and above the comparison. */
 	const explorerRow = (app: App, name: string): { x: number; y: number } => ({
 		x: 10,
 		y: app.screen.findIndex(line => new RegExp(`^.{4} +${name} *│`).test(line)),
 	});
-	/** Wiersze porównania od lewej krawędzi edytora, bez kart i opisu stron. */
+	/** The lines of the comparison from the left edge of the editor, without the tabs and the description of the sides. */
 	const rows = (app: App): string[] => app.screen.slice(3, -1).map(line => line.slice(34).trimEnd());
 	const code = (change: (line: string) => string | undefined = line => line): string =>
 		Array.from({ length: 80 }, (_, i) => change(`wiersz ${i + 1};`))
@@ -24,7 +24,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			.map(line => `${line}\n`)
 			.join('');
 
-	it('wyrównuje strony pustymi miejscami i zaczyna od pierwszej różnicy', () =>
+	it('aligns the sides with empty space and starts from the first difference', () =>
 		withRepository(
 			async app => {
 				await openChange(app);
@@ -39,7 +39,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			{ change: repository => repository.write('a.txt', 'dwa\ndodany\ntrzy\n') },
 		));
 
-	it('długie wiersze zaczyna od początku, a w bok obie strony przewijają się razem', () => {
+	it('starts long lines from their beginning, and both sides scroll sideways together', () => {
 		const line = (name: string): string => `${name} ${'długi '.repeat(20)}KONIEC\n`;
 		return withRepository(
 			async app => {
@@ -58,7 +58,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 		);
 	});
 
-	it('po prawej można poprawiać i zapisać, a lewa strona jest tylko do odczytu', () =>
+	it('the right side can be edited and saved, and the left one is read-only', () =>
 		withRepository(
 			async (app, repository) => {
 				await openChange(app);
@@ -66,17 +66,17 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 				await app.until('a.txt (Working Tree) ●');
 				await app.press(KEY.ctrl('s'), 'a.txt (Working Tree) ×');
 				assert.equal(repository.read('a.txt'), 'raz\nzmiana!\ntrzy\n');
-				await app.press(KEY.f1 + 'focus other side' + KEY.enter, () => app.cursor.x < 60, 'kursor po lewej');
+				await app.press(KEY.f1 + 'focus other side' + KEY.enter, () => app.cursor.x < 60, 'cursor on the left');
 				await app.press('X', 'Cannot edit in read-only editor');
 				assert.doesNotMatch(text(app), /X/);
 				await app.press(MOUSE.click(app.find('zmiana!')) + 'Y', 'Yzmiana!');
-				// Po przywróceniu poprzedniej treści różnicy już nie ma.
+				// After the previous content is restored, the difference is gone.
 				await app.press(KEY.ctrl('a') + KEY.paste('raz\ndwa\ntrzy\n'), hasNot(app, /[-+] (dwa|Yzmiana)/));
 			},
 			{ change: editAll },
 		));
 
-	it('F7 przechodzi między różnicami, a strony przewijają się razem', () =>
+	it('F7 moves between differences, and the sides scroll together', () =>
 		withRepository(
 			async app => {
 				await app.press(OPEN_GIT, 'Changes');
@@ -84,11 +84,11 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 				await app.press(KEY.f7, 'Change 2 of 3');
 				await app.until(/40- wiersz 40; +│╱+/);
 				await app.press(KEY.f7, 'Change 3 of 3');
-				await app.press(KEY.f7, 'Change 1 of 3', 'za ostatnią jest pierwsza');
+				await app.press(KEY.f7, 'Change 1 of 3', 'after the last one comes the first');
 				await app.press(KEY.shiftF7, 'Change 3 of 3');
 				await app.until(/70 {2}wiersz 70; +│ +69 {2}wiersz 70;/);
 				await app.press(MOUSE.wheelUp({ x: 45, y: 10 }).repeat(30), / 1 {2}wiersz 1; +│ +1 {2}wiersz 1;/);
-				assert.match(app.status, /Ln 74/, 'kółko nie rusza kursora');
+				assert.match(app.status, /Ln 74/, 'the wheel does not move the cursor');
 				await app.press(KEY.ctrl('f') + 'wiersz 7', '7 of 10');
 				await app.press(KEY.enter, '8 of 10');
 			},
@@ -104,7 +104,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('ten sam plik na karcie i w porównaniu ma wspólną treść', () =>
+	it('the same file on a tab and in a comparison shares its content', () =>
 		withRepository(
 			async (app, repository) => {
 				await openChange(app);
@@ -112,7 +112,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 				await app.press(KEY.f1 + 'git open file' + KEY.enter, /▎a\.txt ●/);
 				await app.until(/2 {2}Xzmiana/);
 				await app.press('Y', 'XYzmiana');
-				// Porównanie nadal pokazuje plik, więc zamknięcie karty o nic nie pyta.
+				// The comparison still shows the file, so closing the tab asks nothing.
 				await app.press(KEY.ctrl('w'), /▎a\.txt \(Working Tree\) ●/);
 				await app.until(/2\+ XYzmiana/);
 				await app.press(KEY.ctrl('w'), 'Do you want to save the changes you made to a.txt?');
@@ -122,7 +122,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			{ change: editAll },
 		));
 
-	it('po zmianie nazwy pliku niezapisane zmiany zostają na zwykłej karcie', () =>
+	it('after the file is renamed, unsaved changes stay on an ordinary tab', () =>
 		withRepository(
 			async (app, _repository, { file }) => {
 				await openChange(app);
@@ -137,7 +137,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			{ change: editAll },
 		));
 
-	it('po usunięciu pliku znika też jego porównanie', () =>
+	it('after the file is deleted, its comparison disappears too', () =>
 		withRepository(
 			async app => {
 				await openChange(app);
@@ -149,15 +149,15 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			{ change: editAll },
 		));
 
-	it('zmiany wybrane do commita porównuje z ostatnim commitem i odświeża', () =>
+	it('compares staged changes with the last commit and refreshes', () =>
 		withRepository(
 			async (app, repository) => {
-				await app.press(OPEN_GIT, shows(app, ALL), 'lista zmian');
+				await app.press(OPEN_GIT, shows(app, ALL), 'list of changes');
 				await app.press('+' + KEY.up.repeat(2) + KEY.enter, 'a.txt (Index) ×');
 				await app.until(/HEAD +│ +Index › a\.txt/);
 				await app.until(/2- dwa +│ +2\+ zmiana/);
 				await app.press('X', 'Cannot edit in read-only editor');
-				// Pole opisu obok porównania tylko do odczytu działa normalnie.
+				// The message field next to a read-only comparison works normally.
 				await app.press(OPEN_GIT + KEY.tab + 'opis', 'opis');
 				await app.press(KEY.ctrl('z'), hasNot(app, 'opis'));
 				repository.write('a.txt', 'raz\nz terminala\ntrzy\n');
@@ -169,10 +169,10 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			{ change: editAll },
 		));
 
-	it('pokazuje usunięty plik i plik o zmienionej nazwie', () =>
+	it('shows a deleted file and a renamed file', () =>
 		withRepository(
 			async app => {
-				await app.press(OPEN_GIT, shows(app, ['⌄ Staged Changes 1', 'nowa.txt R', '⌄ Changes 1', 'b.txt D']), 'lista zmian');
+				await app.press(OPEN_GIT, shows(app, ['⌄ Staged Changes 1', 'nowa.txt R', '⌄ Changes 1', 'b.txt D']), 'list of changes');
 				await app.press(' ', /HEAD › a\.txt +│ +Index › nowa\.txt/);
 				await app.press(KEY.down.repeat(2) + ' ', 'b.txt (Deleted)');
 				await app.until(/1- drugi +│╱+/);
@@ -185,7 +185,7 @@ describe('porównanie obok siebie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('mówi, że pliku binarnego nie pokaże', () =>
+	it('says that it will not show a binary file', () =>
 		withRepository(
 			async app => {
 				await app.press(OPEN_GIT, 'obraz.bin');

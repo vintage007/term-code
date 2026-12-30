@@ -1,11 +1,11 @@
 import * as path from 'node:path';
 
-/** Katalog ustawień użytkownika w katalogu danych programu. Układ i nazwy są takie jak w VS Code. */
+/** The user's settings folder in the program's data folder. The layout and names are the same as in VS Code. */
 export const userDirectory = (dataDirectory: string): string => path.join(dataDirectory, 'User');
 
 export const keybindingsFile = (dataDirectory: string): string => path.join(userDirectory(dataDirectory), 'keybindings.json');
 
 export const settingsFile = (dataDirectory: string): string => path.join(userDirectory(dataDirectory), 'settings.json');
 
-/** Repozytoria, którym użytkownik ufa. Czyta je i zapisuje tylko serwer. */
+/** Repositories that the user trusts. Only the server reads and writes them. */
 export const trustedFoldersFile = (dataDirectory: string): string => path.join(dataDirectory, 'trusted-folders.json');

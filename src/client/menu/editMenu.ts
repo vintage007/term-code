@@ -9,11 +9,11 @@ const { inExplorer, inTerminal } = MenuContext,
 	inText = EditorContextKeys.textInputFocus;
 
 /**
- * Menu „Edit”. „Undo”, „Redo”, „Find”, „Replace” i oba „Toggle Comment” rejestruje w nim sam VS Code razem ze swoimi
- * poleceniami, a tu są pozostałe pozycje, z nazwami, literami i grupami z VS Code (`clipboard.ts`, `searchActions*.ts`).
+ * The "Edit" menu. VS Code itself registers "Undo", "Redo", "Find", "Replace" and both "Toggle Comment" items in it together with its
+ * commands, and here are the other items, with names, letters and groups from VS Code (`clipboard.ts`, `searchActions*.ts`).
  *
- * VS Code ma po jednym „Cut”, „Copy” i „Paste”, bo resztę załatwia przeglądarka. Tu eksplorator, terminal i listy mają
- * osobne polecenia, więc widać to, które dotyczy miejsca z fokusem.
+ * VS Code has a single "Cut", "Copy" and "Paste" each, because the browser handles the rest. Here the Explorer, terminal and lists have
+ * separate commands, so the one that concerns the place with the focus is shown.
  */
 export function registerEditMenu(): void {
 	registerMenu(MenuId.MenubarEditMenu, {

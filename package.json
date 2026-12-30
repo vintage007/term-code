@@ -2,7 +2,7 @@
 	"name": "term-code",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Edytor kodu w terminalu oparty na Code - OSS",
+	"description": "A code editor in the terminal, based on Code - OSS",
 	"license": "MIT",
 	"author": "Robert Wasilewski",
 	"type": "module",

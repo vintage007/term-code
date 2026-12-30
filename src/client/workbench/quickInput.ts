@@ -25,25 +25,25 @@ import * as views from './views.js';
 
 const MAX_WIDTH = 80,
 	MAX_LIST_ROWS = 20;
-/** Tyle wierszy okna zostaje widocznych pod najdłuższą listą. */
+/** How many lines of the window stay visible below the longest list. */
 const ROWS_LEFT_BELOW = 3;
-/** Dłużej klawisze listy nie czekają na wyniki, żeby zawieszony dysk nie zablokował programu. */
+/** List keys do not wait longer for results, so that a hung disk does not block the program. */
 const RESULTS_WAIT_MS = 1_000;
-/** Żadna pozycja nie jest wybrana. */
+/** No item is selected. */
 const NO_ITEM = -1;
 
-/** Lista wyboru z polem tekstowym. Odpowiada `QuickPick` i `InputBox` z VS Code; ma te pola, których używa jego kod. */
+/** A selection list with a text field. Corresponds to `QuickPick` and `InputBox` from VS Code; it has the fields that its code uses. */
 class TerminalQuickPick extends Disposable {
 	placeholder: string | undefined;
 	contextKey: string | undefined;
 	title: string | undefined;
-	/** Okno z przyciskami: Enter bez wybranej pozycji naciska pierwszy, a Escape drugi. */
+	/** A window with buttons: Enter without a selected item presses the first one, and Escape the second. */
 	ok = false;
 	okLabel: string | undefined;
 	customLabel: string | undefined;
-	/** Zamiast wpisywanych znaków widać kropki. */
+	/** Dots are shown instead of the typed characters. */
 	password = false;
-	/** Przejście w inne miejsce okna nie zamyka listy. */
+	/** Going to another place of the window does not close the list. */
 	ignoreFocusOut = false;
 	itemActivation = ItemActivation.FIRST;
 	selectedItems: readonly IQuickPickItem[] = [];
@@ -62,7 +62,7 @@ class TerminalQuickPick extends Disposable {
 	private readonly didAccept = this._register(new Emitter<IQuickPickDidAcceptEvent>());
 	private readonly didChangeActive = this._register(new Emitter<IQuickPickItem[]>());
 	private readonly didSettle = this._register(new Emitter<void>());
-	/** Trwająca praca słuchaczy `onDidChangeValue`, np. odczyt katalogu po zmianie ścieżki. */
+	/** Work in progress by the `onDidChangeValue` listeners, e.g. reading a folder after the path changed. */
 	private readonly reactions = new Set<Promise<unknown>>();
 	private readonly didHideEmitter = this._register(new Emitter<IQuickInputHideEvent>());
 	private readonly didDispose = this._register(new Emitter<void>());
@@ -74,7 +74,7 @@ class TerminalQuickPick extends Disposable {
 	readonly onDidSettle = this.didSettle.event;
 	readonly onDidHide = this.didHideEmitter.event;
 	readonly onDispose = this.didDispose.event;
-	/** Przycisków przy pozycjach i w nagłówku okno nie rysuje. */
+	/** The window does not draw buttons next to items and in the header. */
 	readonly onDidTriggerItemButton = Event.None;
 	readonly onDidTriggerSeparatorButton = Event.None;
 	readonly onDidTriggerButton = Event.None;
@@ -117,7 +117,7 @@ class TerminalQuickPick extends Disposable {
 	}
 	set items(items: readonly QuickPickInput[]) {
 		if (items === this.allItems) {
-			// Okno wyboru pliku ustawia te same pozycje po pytaniu, które je zasłoniło. Wybór ma zostać.
+			// The file picker sets the same items after a question that covered them. The selection should stay.
 			return;
 		}
 		this.allItems = items;
@@ -139,7 +139,7 @@ class TerminalQuickPick extends Disposable {
 		}
 	}
 
-	/** Pozycje do wyboru, każda z nazwą grupy, którą zaczyna. */
+	/** The items to choose from, each with the name of the group it starts. */
 	get choices(): readonly views.QuickPickRow[] {
 		let group: string | undefined;
 		return this.allItems.flatMap(item => {
@@ -185,7 +185,7 @@ class TerminalQuickPick extends Disposable {
 		this.quickInput.update(this);
 	}
 
-	/** Pozycje i wybór odpowiadają już wpisanemu tekstowi. */
+	/** The items and the selection already match the typed text. */
 	get isSettled(): boolean {
 		return !this.isBusy && !this.reactions.size;
 	}
@@ -225,7 +225,7 @@ class TerminalQuickPick extends Disposable {
 			case QuickPickFocus.PreviousPage:
 				return this.activate(Math.max(0, this.activeIndex - pageSize));
 			default:
-				throw new Error(`Nieobsługiwany ruch po liście: ${focus}`);
+				throw new Error(`Unsupported move on the list: ${focus}`);
 		}
 	}
 
@@ -248,7 +248,7 @@ class TerminalQuickPick extends Disposable {
 	hide(reason = QuickInputHideReason.Other): void {
 		this.quickInput.hide(this, reason);
 	}
-	/** Wywołuje `QuickInput`, gdy lista zniknęła z ekranu. */
+	/** Called by `QuickInput` when the list has disappeared from the screen. */
 	notifyHidden(reason: QuickInputHideReason): void {
 		this.didHideEmitter.fire({ reason });
 	}
@@ -261,12 +261,15 @@ class TerminalQuickPick extends Disposable {
 	}
 }
 
-/** Lista wyboru nad oknem: paleta poleceń, szybkie otwieranie i pytania poleceń edytora. Naraz widać jedną. */
+/** A selection list above the window: the command palette, quick open and questions from editor commands. One is visible at a time. */
 export class QuickInput extends Disposable {
 	readonly service: IQuickInputService;
 	readonly quickAccess: QuickAccessController;
 	private readonly plainInput: TextInput;
-	/** Osobne pole na czas pytania o hasło: znika razem z nim, a z polem historia zmian, z której hasło dałoby się odzyskać. */
+	/**
+	 * A separate field for the time of a password question: it goes away with the question, and with the field the history of changes from
+	 * which the password could be recovered.
+	 */
 	private readonly passwordInput = this._register(new MutableDisposable<TextInput>());
 	private current: TerminalQuickPick | undefined;
 	private readonly contextKeys = new Set<string>();
@@ -310,7 +313,7 @@ export class QuickInput extends Disposable {
 		return this.current && this.input.editor;
 	}
 
-	/** Przesuwa wybór. Czeka na wyniki dla wpisanego tekstu, żeby klawisz nie dotyczył poprzednich. */
+	/** Moves the selection. Waits for the results for the typed text, so that the key does not concern the previous ones. */
 	async focus(focus: QuickPickFocus): Promise<void> {
 		(await this.whenResultsReady())?.focus(focus, this.listRows);
 	}
@@ -320,7 +323,7 @@ export class QuickInput extends Disposable {
 			await this.acceptIn(pick);
 		}
 	}
-	/** Zatwierdza klikniętą pozycję. Nowe wyniki mogły ją właśnie usunąć z listy. */
+	/** Accepts the clicked item. New results may have just removed it from the list. */
 	async acceptItem(item: IQuickPickItem): Promise<void> {
 		const { current } = this;
 		if (current?.choices.some(choice => choice.item === item)) {
@@ -331,17 +334,17 @@ export class QuickInput extends Disposable {
 	private async acceptIn(pick: TerminalQuickPick): Promise<void> {
 		pick.accept();
 		if (pick.ok) {
-			// Okno sprawdza ścieżkę na serwerze.
+			// The window checks the path on the server.
 			await this.whenIdle(pick);
 		}
-		// Następny klawisz dotyczy dopiero tego, co z wyboru wyniknie, np. kolejnego pytania.
+		// The next key concerns only what follows from the choice, e.g. another question.
 		await new Promise(resolve => setImmediate(resolve));
 	}
 	scroll(lines: number): void {
 		this.current?.viewport.scroll(lines);
 		this.didChange.fire();
 	}
-	/** Kończy się, gdy następna lista jest na ekranie i ma wyniki. */
+	/** Finishes when the next list is on the screen and has results. */
 	async whenNextReady(): Promise<void> {
 		await Event.toPromise(this.didShow.event);
 		await this.whenResultsReady();
@@ -392,7 +395,7 @@ export class QuickInput extends Disposable {
 		};
 	}
 
-	//#region Wywołuje `TerminalQuickPick`
+	//#region Called by `TerminalQuickPick`
 	show(pick: TerminalQuickPick): void {
 		const previous = this.current;
 		if (previous === pick) {
@@ -449,7 +452,7 @@ export class QuickInput extends Disposable {
 		return this.current;
 	}
 
-	/** Pytanie, które zasłania listę, też kończy czekanie. */
+	/** A question that covers the list also ends the waiting. */
 	private async whenIdle(pick: TerminalQuickPick): Promise<void> {
 		if (pick.isSettled) {
 			return;
@@ -462,7 +465,7 @@ export class QuickInput extends Disposable {
 		clearTimeout(timer);
 	}
 
-	/** Pytanie o jedną z podanych pozycji, z filtrowaniem w trakcie pisania. */
+	/** A question about one of the given items, with filtering while typing. */
 	private async pick(
 		items: readonly QuickPickInput[] | Promise<readonly QuickPickInput[]>,
 		options: IPickOptions<IQuickPickItem> = {},
@@ -490,7 +493,7 @@ export class QuickInput extends Disposable {
 	}
 }
 
-/** Zastępuje przyciski okna: mówi, co zrobią klawisze. */
+/** Replaces the window's buttons: says what the keys will do. */
 function buttonHint({ activeItems, okLabel, customLabel }: TerminalQuickPick): string {
 	const enter = `Enter: ${activeItems.length ? 'Select' : (okLabel ?? 'OK')}`;
 	return customLabel ? `${enter}   Escape: ${customLabel}` : enter;
@@ -500,7 +503,7 @@ function filterItem(item: IQuickPickItem | IQuickPickSeparator, filter: string):
 	if (item.type === 'separator') {
 		return [];
 	}
-	// Ten sam obiekt, bo po nim polecenie rozpoznaje wybór.
+	// The same object, because the command recognizes the choice by it.
 	const label = matchesFuzzy(filter, item.label);
 	return label ? [Object.assign(item, { highlights: { label } })] : [];
 }

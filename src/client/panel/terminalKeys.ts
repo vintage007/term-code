@@ -7,10 +7,10 @@ export interface TerminalModes {
 
 const PASTE_START = '\x1b[200~',
 	PASTE_END = '\x1b[201~';
-/** Klawisze z literą na końcu kodu, np. `ESC [ A`. */
+/** Keys with a letter at the end of the code, e.g. `ESC [ A`. */
 const LETTER_KEYS: Record<string, string> = { up: 'A', down: 'B', right: 'C', left: 'D', home: 'H', end: 'F' };
 const FUNCTION_LETTERS: Record<string, string> = { f1: 'P', f2: 'Q', f3: 'R', f4: 'S' };
-/** Klawisze z numerem, np. `ESC [ 5 ~`. */
+/** Keys with a number, e.g. `ESC [ 5 ~`. */
 const NUMBER_KEYS: Record<string, number> = {
 	insert: 2,
 	delete: 3,
@@ -25,7 +25,7 @@ const NUMBER_KEYS: Record<string, number> = {
 	f11: 23,
 	f12: 24,
 };
-/** Klawisze bez własnego kodu z `Ctrl`: znak i ten sam znak z Shiftem dają jeden bajt. */
+/** Keys without a code of their own with `Ctrl`: a character and the same character with Shift give one byte. */
 const CONTROL_KEYS: Record<string, string> = {
 	space: '\x00',
 	'2': '\x00',
@@ -41,8 +41,8 @@ const PLAIN_KEYS: Record<string, string> = { enter: '\r', tab: '\t', escape: '\x
 const SHIFTED = new Map(Array.from("`1234567890-=[]\\;',./", (c, i) => [c, '~!@#$%^&*()_+{}|:"<>?'[i]!] as const));
 
 /**
- * Bajty, które xterm wysyła programowi po naciśnięciu klawisza. Brak oznacza skrót, którego klasyczny terminal
- * nie umie przekazać, np. `Ctrl+Shift+E`; może go więc użyć okno programu.
+ * The bytes that xterm sends to the program after a key press. None means a shortcut that a classic terminal cannot pass on, e.g.
+ * `Ctrl+Shift+E`; so the program window can use it.
  */
 export function encodeKey(event: KeyEvent, { applicationCursorKeysMode }: TerminalModes): string | undefined {
 	const { key, ctrl, shift, alt, meta } = event;
@@ -76,7 +76,7 @@ function printable(key: string, shift: boolean): string | undefined {
 	return shift ? (SHIFTED.get(key) ?? key.toUpperCase()) : key;
 }
 
-/** Program ma odróżnić wklejony tekst od pisania, więc tekst nie może sam zakończyć wklejania. */
+/** The program must tell pasted text from typing, so the text must not end the paste by itself. */
 export function encodePaste(text: string, { bracketedPasteMode }: TerminalModes): string {
 	const lines = text.replace(/\r?\n/g, '\r');
 	return bracketedPasteMode ? PASTE_START + lines.replaceAll('\x1b', '␛') + PASTE_END : lines;

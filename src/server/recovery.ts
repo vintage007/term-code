@@ -10,20 +10,20 @@ const CONTENT_FILE = 'content',
 	PATH_FILE = 'path';
 
 /**
- * Kopie treści, której nie udało się zapisać w pliku docelowym.
+ * Copies of content that could not be saved in the target file.
  *
- * VS Code zapisuje plik w miejscu, dzięki czemu zachowuje właściciela, uprawnienia, dowiązania i atrybuty SELinux.
- * Przerwany zapis zostawiłby jednak ucięty plik, więc na czas zapisu trzymamy tu jego pełną nową treść.
+ * VS Code saves a file in place, which keeps the owner, permissions, links and SELinux attributes. An interrupted save would leave a
+ * truncated file, though, so for the time of saving we keep its full new content here.
  */
 export class RecoveryStore {
-	/** Wpisy, które właśnie zapisuje ten proces. */
+	/** Entries that this process is writing right now. */
 	private readonly active = new Set<string>();
-	/** Nazwa kontenera jest losowa, więc odróżnia też kolejne kontenery z tym samym katalogiem danych. */
+	/** A container's name is random, so it also tells apart successive containers with the same data folder. */
 	private readonly host = encodeURIComponent(os.hostname());
 
 	constructor(private readonly directory: string) {}
 
-	/** Zwraca funkcję usuwającą kopię. */
+	/** Returns a function that removes the copy. */
 	async add(file: string, content: Uint8Array): Promise<() => Promise<void>> {
 		const name = `${process.pid}-${randomUUID()}@${this.host}`,
 			entry = path.join(this.directory, PENDING, name);
@@ -55,7 +55,7 @@ export class RecoveryStore {
 			const target = path.join(shown, name);
 			await fs.rename(path.join(pending, name), target);
 			const file = await fs.readFile(path.join(target, PATH_FILE), 'utf8').catch(() => undefined);
-			// Bez nazwy pliku kopia nie była gotowa, więc oryginał nie został jeszcze ruszony.
+			// Without a file name the copy was not ready, so the original has not been touched yet.
 			if (file === undefined) {
 				await fs.rm(target, { recursive: true, force: true });
 				continue;
@@ -65,15 +65,15 @@ export class RecoveryStore {
 		return recovered;
 	}
 
-	/** Odróżnia trwający zapis, także innego serwera na tym komputerze, od pozostałości. */
+	/** Tells a save in progress, also by another server on this computer, from a leftover. */
 	private isBeingSaved(name: string): boolean {
 		const pid = Number.parseInt(name, 10),
 			host = name.split('@')[1];
 		if (host !== this.host) {
-			// Numer procesu z innego komputera lub poprzedniego kontenera nic tu nie znaczy.
+			// A process number from another computer or a previous container means nothing here.
 			return false;
 		}
-		// Po restarcie kontenera serwer dostaje zwykle ten sam numer co poprzednio.
+		// After a container restart the server usually gets the same number as before.
 		return pid === process.pid ? this.active.has(name) : isRunning(pid);
 	}
 }

@@ -1,4 +1,4 @@
-/** Warstwa poleceń Gita z wbudowanego rozszerzenia VS Code. Moduł `vscode` zastępuje `overrides/vscodeApi.ts`. */
+/** The Git command layer from the built-in VS Code extension. `overrides/vscodeApi.ts` replaces the `vscode` module. */
 export {
 	findGit,
 	Git,

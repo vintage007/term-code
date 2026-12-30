@@ -42,7 +42,7 @@ import {
 export interface ConnectionOptions {
 	readonly socketPath: string;
 	readonly token: string;
-	/** System plików serwera rozróżnia wielkość liter. */
+	/** The server's file system is case-sensitive. */
 	readonly pathCaseSensitive: boolean;
 }
 
@@ -61,7 +61,7 @@ export interface ServerConnection {
 		args: SearchChannelCommands[K]['args'],
 		token?: CancellationToken,
 	): Promise<SearchChannelCommands[K]['result']>;
-	/** Praca na serwerze trwa od pierwszego nasłuchu do wyrejestrowania ostatniego. */
+	/** Work on the server lasts from the first listener until the last one is unregistered. */
 	onSearchEvent<K extends keyof SearchChannelEvents>(
 		event: K,
 		args: SearchChannelEvents[K]['args'],
@@ -76,10 +76,10 @@ export interface ServerConnection {
 	dispose(): void;
 }
 
-/** Adres pliku na serwerze. */
+/** The address of a file on the server. */
 export const serverUri = (path: string): URI => URI.from({ scheme: Schemas.vscodeRemote, authority: REMOTE_AUTHORITY, path });
 
-/** Protokół VS Code działa na dowolnym gnieździe; my używamy gniazda Unix zamiast portu TCP. */
+/** The VS Code protocol works over any socket; we use a Unix socket instead of a TCP port. */
 class UnixSocketFactory implements ISocketFactory<RemoteConnectionType.WebSocket> {
 	constructor(private readonly socketPath: string) {}
 
@@ -106,7 +106,7 @@ class UnixSocketFactory implements ISocketFactory<RemoteConnectionType.WebSocket
 				resolve(new NodeSocket(socket, debugLabel));
 				socket.resume();
 			};
-			const onClose = (): void => reject(new Error('Serwer zamknął połączenie'));
+			const onClose = (): void => reject(new Error('The server closed the connection'));
 			socket.on('data', onData).once('error', reject).once('close', onClose);
 		});
 	}
@@ -118,7 +118,7 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 	sockets.register(RemoteConnectionType.WebSocket, new UnixSocketFactory(socketPath));
 	let timer: NodeJS.Timeout | undefined;
 	const timeout = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new Error('Serwer nie odpowiada')), SERVER_START_TIMEOUT_MS);
+		timer = setTimeout(() => reject(new Error('The server is not responding')), SERVER_START_TIMEOUT_MS);
 	});
 	const connection = await Promise.race([
 		timeout,

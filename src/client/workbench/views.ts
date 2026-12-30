@@ -10,7 +10,7 @@ import { isWithin, type ExplorerItem } from './explorer.js';
 export const ACTIVITY_WIDTH = 4;
 const BORDER = '│',
 	ACTIVE_MARK = '▎',
-	/** Tu stanie przeciągana karta. Inny znak niż przy aktywnej, bo terminal może nie mieć kolorów. */
+	/** The dragged tab will go here. A different sign than next to the active one, because the terminal may have no colors. */
 	DROP_MARK = '┃',
 	DIRTY = '●',
 	CLOSE = '×',
@@ -23,7 +23,7 @@ export interface Activity {
 	readonly isActive: boolean;
 	readonly target: MouseTarget;
 }
-/** Co tyle wierszy stoją ikony na pasku aktywności. */
+/** How many lines apart the icons on the activity bar are. */
 const ACTIVITY_ROWS = 2;
 
 export function activityBar(theme: Theme, rows: number, activities: readonly Activity[]): Row[] {
@@ -44,7 +44,7 @@ export function activityBar(theme: Theme, rows: number, activities: readonly Act
 	});
 }
 
-/** Szerokość krawędzi oddzielającej pasek boczny od edytora. */
+/** The width of the edge that separates the side bar from the editor. */
 export const SIDE_BAR_BORDER_WIDTH = 1;
 
 export function withSideBarBorder(theme: Theme, rows: readonly Row[]): Row[] {
@@ -52,7 +52,7 @@ export function withSideBarBorder(theme: Theme, rows: readonly Row[]): Row[] {
 	return rows.map(row => [...row, border]);
 }
 
-/** Pole z nazwą w drzewie plików. */
+/** The name field in the file tree. */
 export interface NameEditView {
 	readonly item: ExplorerItem;
 	readonly problem: { readonly message: string; readonly isError: boolean } | undefined;
@@ -61,7 +61,7 @@ export interface NameEditView {
 
 export interface SideBarState {
 	readonly title: string;
-	/** Zaznaczony jest cały katalog, a nie jedna z pozycji. */
+	/** The whole folder is selected, not one of the items. */
 	readonly isRootFocused: boolean;
 	readonly items: readonly ExplorerItem[];
 	readonly focusedItem: ExplorerItem | undefined;
@@ -69,17 +69,17 @@ export interface SideBarState {
 	readonly hasFocus: boolean;
 	readonly scrollTop: number;
 	readonly edit: NameEditView | undefined;
-	/** Pozycja wycięta, czyli czekająca na wklejenie w innym katalogu. */
+	/** An item that was cut, i.e. is waiting to be pasted in another folder. */
 	readonly cutItem: ExplorerItem | undefined;
-	/** Katalog, do którego trafi przeciągana pozycja. Podświetlony jest razem z zawartością. */
+	/** The folder that the dragged item will go to. It is highlighted together with its contents. */
 	readonly dropFolder: ExplorerItem | undefined;
-	/** Co robi mysz na pozycji. Bez pozycji: na nagłówku i pod listą. */
+	/** What the mouse does on an item. Without an item: on the header and below the list. */
 	readonly target: (item: ExplorerItem | undefined) => MouseTarget;
 }
 
-/** Wiersze nagłówka nad listą plików. */
+/** The header lines above the file list. */
 export const SIDE_BAR_HEADER_ROWS = 2;
-/** Tyle miejsca na nazwę zostaje także w głęboko zagnieżdżonym katalogu. */
+/** This much space is left for a name also in a deeply nested folder. */
 const MIN_NAME_WIDTH = 12;
 
 export function sideBar(theme: Theme, rows: number, width: number, state: SideBarState): RenderedView {
@@ -116,7 +116,7 @@ export function sideBar(theme: Theme, rows: number, width: number, state: SideBa
 	});
 	if (edit?.problem && editY >= 0) {
 		const note = nameProblem(theme, width, edit.problem),
-			// Pod polem, a gdy brakuje tam miejsca, nad nim.
+			// Below the field, or above it when there is no room below.
 			start = editY + 1 + note.length <= list.length ? editY + 1 : editY - note.length;
 		note.forEach((row, i) => {
 			if (list[start + i]) {
@@ -160,19 +160,19 @@ export interface Tab {
 	readonly isActive: boolean;
 	readonly isDirty: boolean;
 	readonly target: MouseTarget;
-	/** Znak na końcu karty, który ją zamyka. */
+	/** The sign at the end of a tab that closes it. */
 	readonly closeTarget: MouseTarget;
 }
 
 export interface TabStrip {
 	readonly items: readonly Tab[];
-	/** Puste miejsce za ostatnią kartą. */
+	/** The empty space after the last tab. */
 	readonly endTarget: MouseTarget;
-	/** Przed kartą o tym numerze stanie przeciągana, a za ostatnią, gdy numer jest równy liczbie kart. */
+	/** The dragged tab will go before the tab with this number, or after the last one when the number equals the number of tabs. */
 	readonly dropBefore: number | undefined;
 }
 
-/** Karty. Jeśli wszystkie się nie mieszczą, aktywna zawsze jest widoczna. */
+/** Tabs. If not all of them fit, the active one is always visible. */
 export function tabs(theme: Theme, width: number, { items, endTarget, dropBefore }: TabStrip): Row {
 	const strip = theme.color('editorGroupHeader.tabsBackground');
 	const names = items.map(tab => `${sanitize(tab.name)} `),
@@ -211,7 +211,7 @@ export function tabs(theme: Theme, width: number, { items, endTarget, dropBefore
 	return withTarget(row, endTarget);
 }
 
-/** Od tej karty zaczyna się pasek, żeby aktywna się na nim zmieściła. */
+/** The bar starts from this tab, so that the active one fits on it. */
 function firstVisible(labels: readonly string[], active: number, width: number): number {
 	let first = 0;
 	while (first < active && labels.slice(first, active + 1).reduce((sum, label) => sum + cellWidth(label) + 1, 0) > width) {
@@ -225,7 +225,7 @@ export interface PanelTab {
 	readonly target: MouseTarget;
 }
 
-/** Nagłówek panelu: nazwa widoku i karty otwartych terminali. */
+/** The panel header: the view name and the tabs of open terminals. */
 export function panelHeader(theme: Theme, width: number, title: string, tabs: readonly PanelTab[], active: number): Row {
 	const bg = theme.color('panel.background'),
 		heading = ` ${title}  `,
@@ -263,12 +263,12 @@ export interface StatusBarItem {
 	readonly text: string;
 	readonly target: MouseTarget | undefined;
 }
-/** Tyle komórek zostaje na komunikat, zanim zaczną znikać informacje po prawej. */
+/** How many cells are left for a message before the information on the right starts to disappear. */
 const MIN_STATUS_MESSAGE_WIDTH = 20;
-/** Najdłuższa pozycja po lewej, np. nazwa gałęzi, w części szerokości okna. */
+/** The longest item on the left, e.g. a branch name, as a fraction of the window width. */
 const MAX_STATUS_ITEM_SHARE = 0.35;
 
-/** `left` to stałe pozycje przed komunikatem, a `right` informacje o edytorze. */
+/** `left` are the permanent items before the message, and `right` the information about the editor. */
 export function statusBar(
 	theme: Theme,
 	width: number,
@@ -288,7 +288,7 @@ export function statusBar(
 		})),
 	];
 	const available = width - rowWidth(start);
-	// W wąskim terminalu znikają najpierw informacje najbardziej z prawej.
+	// In a narrow terminal the rightmost information disappears first.
 	let shown = [...right];
 	const text = (): string => (shown.length ? `${shown.join('  ')} ` : '');
 	while (shown.length && cellWidth(text()) + Math.min(cellWidth(message), MIN_STATUS_MESSAGE_WIDTH) > available) {
@@ -342,11 +342,11 @@ export function notification(theme: Theme, width: number, severity: Severity, me
 
 export interface DialogState {
 	readonly message: string;
-	/** Pusty, gdy samo pytanie wystarcza. */
+	/** Empty when the question alone is enough. */
 	readonly detail: string;
 	readonly buttons: readonly string[];
 	readonly focusedButton: number;
-	/** Co robi mysz na przycisku o tym numerze. */
+	/** What the mouse does on the button with this number. */
 	readonly buttonTarget: (index: number) => MouseTarget;
 }
 
@@ -375,13 +375,13 @@ export function dialog(theme: Theme, width: number, { message, detail, buttons, 
 
 export interface QuickPickRow {
 	readonly item: IQuickPickItem;
-	/** Nazwa grupy, która zaczyna się od tej pozycji, np. „recently used”. */
+	/** The name of the group that starts with this item, e.g. "recently used". */
 	readonly group: string | undefined;
 }
 export interface QuickPickState {
 	readonly title: readonly Row[];
 	readonly input: Row;
-	/** Opis klawiszy w oknie z przyciskami. */
+	/** A description of the keys in a window with buttons. */
 	readonly buttons: string | undefined;
 	readonly message: string | undefined;
 	readonly rows: readonly QuickPickRow[];
@@ -390,9 +390,9 @@ export interface QuickPickState {
 	readonly target: (item: IQuickPickItem) => MouseTarget;
 }
 
-/** Położenie pola tekstowego w ramce listy wyboru. */
+/** The position of the text field in the frame of a selection list. */
 export const QUICK_PICK_INPUT_X = 2;
-/** Ramka i pole tekstowe. */
+/** The frame and the text field. */
 export const QUICK_PICK_FRAME_ROWS = 3;
 const QUICK_PICK_BACKGROUND = 'quickInput.background';
 
@@ -443,7 +443,7 @@ function quickPickRow(theme: Theme, width: number, { item, group }: QuickPickRow
 	];
 }
 
-/** Wyróżnia dopasowane znaki. Filtr znaków sterujących nie zmienia długości tekstu, więc położenia zostają poprawne. */
+/** Highlights the matched characters. The control character filter does not change the text length, so the positions stay correct. */
 export function highlight(text: string, matches: readonly IMatch[] = [], style: Span, matchColor: string): Span[] {
 	const clean = sanitize(text),
 		spans: Span[] = [];
@@ -465,7 +465,7 @@ export function box(theme: Theme, width: number, bg: string, content: readonly R
 	];
 }
 
-/** Dzieli tekst na wiersze między słowami; dłuższe niż wiersz słowa dzieli w środku. */
+/** Splits text into lines between words; words longer than a line are split in the middle. */
 export function wrap(text: string, width: number): string[] {
 	const lines: string[] = [''];
 	for (let word of text.split(' ')) {

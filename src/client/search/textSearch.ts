@@ -39,7 +39,7 @@ import type { Settings } from '../settings/settings.js';
 
 const PREVIEW_CHARS = 1_000;
 
-/** To, co użytkownik wpisał i włączył w widoku wyszukiwania. */
+/** What the user typed and turned on in the search view. */
 export interface SearchInput {
 	readonly pattern: string;
 	readonly isRegExp: boolean;
@@ -47,26 +47,26 @@ export interface SearchInput {
 	readonly isWordMatch: boolean;
 	readonly includes: string;
 	readonly excludes: string;
-	/** Pomija pliki z `.gitignore` i domyślnie wykluczone. */
+	/** Skips files listed in `.gitignore` and those excluded by default. */
 	readonly useExcludeSettings: boolean;
 }
 
 export interface SearchOutcome {
 	readonly limitHit: boolean;
-	/** Wyniki są niepełne: z powodu limitu, czasu albo przerwania. */
+	/** The results are incomplete: because of a limit, the time or an interruption. */
 	readonly isIncomplete: boolean;
 	readonly messages: readonly string[];
 }
 
 export interface TextSearchHost {
-	/** Otwarty katalog, o ile program nie otworzył samego pliku. */
+	/** The open folder, unless the program opened only a file. */
 	folder(): URI | undefined;
 	documents(): readonly TextDocument[];
 }
 
 /**
- * Szuka w plikach projektu. Zapytania i łączenie wyników z otwartymi plikami są z VS Code: w otwartych szuka klient,
- * bo mogą mieć niezapisane zmiany, a w pozostałych serwer.
+ * Searches the project files. The queries and merging the results with open files are from VS Code: the client searches open files, because
+ * they may have unsaved changes, and the server searches the others.
  */
 export class TextSearch extends Disposable {
 	private readonly queryBuilder: QueryBuilder;
@@ -84,7 +84,7 @@ export class TextSearch extends Disposable {
 			getWorkspace: () => ({ folders: this.folders.map(toWorkspaceFolder) }),
 			getWorkbenchState: () => (host.folder() ? WorkbenchState.FOLDER : WorkbenchState.EMPTY),
 		} as unknown as IWorkspaceContextService;
-		// Katalogu domowego na serwerze klient nie zna, więc `~` w polach plików nie działa.
+		// The client does not know the home folder on the server, so `~` does not work in the file fields.
 		const paths = { resolvedUserHome: undefined, defaultUriScheme: serverUri('/').scheme } as unknown as IPathService;
 		this.queryBuilder = new QueryBuilder(
 			settings as unknown as IConfigurationService,
@@ -128,7 +128,7 @@ export class TextSearch extends Disposable {
 			ignoreGlobCase: this.queryBuilder.ignoreGlobCaseForResources(this.folders) || undefined,
 			maxResults: MAX_TEXT_MATCHES,
 			isSmartCase: this.settings.read('search.smartCase'),
-			// Grupy wyrażenia w zamianie wymagają całego dopasowanego wiersza.
+			// Groups of an expression in the replacement require the whole matched line.
 			previewOptions: { matchLines: 1, charsPerLine: isRegExp ? MAX_PREVIEW_CHARS : PREVIEW_CHARS },
 		});
 	}
@@ -146,7 +146,7 @@ export class TextSearch extends Disposable {
 		return { limitHit, isIncomplete: limitHit || messages.length > 0, messages: messages.map(({ text }) => text) };
 	}
 
-	/** Trafienia w otwartym pliku, także niezapisane. */
+	/** Matches in an open file, also unsaved ones. */
 	searchDocument({ contentPattern, maxResults, previewOptions }: ITextQuery, { editor: { model } }: TextDocument): ITextSearchResult[] {
 		const { pattern, isRegExp = false, isCaseSensitive = false, isWordMatch, wordSeparators = null } = contentPattern;
 		const matches = model.findMatches(pattern, false, isRegExp, isCaseSensitive, isWordMatch ? wordSeparators : null, false, maxResults);
@@ -206,7 +206,7 @@ function toServerQuery({
 	ignoreGlobCase,
 	previewOptions,
 }: ITextQuery): TextSearchQuery {
-	// Ustawienia są wspólne dla wszystkich katalogów. Bez katalogu nie ma czego szukać.
+	// The settings are common to all folders. Without a folder there is nothing to search.
 	const [scope] = folderQueries;
 	return {
 		pattern: contentPattern.pattern,
@@ -233,7 +233,7 @@ function toServerQuery({
 const toGlobList = (expression: IExpression): string[] => Object.keys(expression).filter(glob => expression[glob] === true);
 const toExcludes = (expression: IExpression): ExcludeGlobs => ({ ...expression });
 
-/** Które pliki obejmuje szybkie otwieranie. */
+/** Which files quick open covers. */
 export const fileSearchScope = (settings: Settings): Omit<FileSearchQuery, 'folder' | 'pattern' | 'cacheKey'> => ({
 	excludes: { ...settings.read('files.exclude'), ...settings.read('search.exclude') },
 	useIgnoreFiles: settings.read('search.useIgnoreFiles'),

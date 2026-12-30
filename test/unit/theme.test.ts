@@ -3,11 +3,11 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { contrast, readableOn } from '../../src/client/terminal/color.js';
 
-// Moduł czyta położenie danych programu przy wczytaniu, a test leży w innym katalogu niż one.
+// The module reads the location of the program's data when loaded, and the test is in a different folder than the data.
 process.env['TERM_CODE_ASSETS'] = path.resolve('out/assets');
 const { Theme } = await import('../../src/client/theme.js');
 
-/** Tekst i tło, na którym leży. */
+/** Text and the background it is on. */
 const TEXTS = [
 	['editor.foreground', 'editor.background'],
 	['sideBar.foreground', 'sideBar.background'],
@@ -16,7 +16,7 @@ const TEXTS = [
 	['menu.foreground', 'menu.background'],
 	['quickInput.foreground', 'quickInput.background'],
 ] as const;
-/** Zaznaczenie i tło, od którego musi się odróżniać. */
+/** A selection and the background it must stand out from. */
 const SELECTIONS = [
 	['list.focusBackground', 'sideBar.background'],
 	['list.inactiveSelectionBackground', 'sideBar.background'],
@@ -27,8 +27,8 @@ const SELECTIONS = [
 	['tab.activeBackground', 'tab.inactiveBackground'],
 ] as const;
 
-describe('motywy', () => {
-	it('każdy ma czytelny tekst i widoczne zaznaczenie', async () => {
+describe('themes', () => {
+	it('each has readable text and a visible selection', async () => {
 		const theme = await Theme.load();
 		assert.equal(theme.entries.length, 10);
 		for (const { id, label } of theme.entries) {
@@ -45,7 +45,7 @@ describe('motywy', () => {
 		}
 	});
 
-	it('nieznany motyw niczego nie zmienia, a z dwóch szybkich zmian wygrywa ostatnia', async () => {
+	it('an unknown theme changes nothing, and of two quick changes the last one wins', async () => {
 		const theme = await Theme.load(),
 			before = theme.color('editor.background');
 		await theme.use('Mój');
@@ -54,7 +54,7 @@ describe('motywy', () => {
 		assert.equal(theme.color('editor.background'), '#1e1e1e');
 	});
 
-	it('nieczytelny tekst na zaznaczeniu zastępuje bielą albo czernią', () => {
+	it('replaces unreadable text on a selection with white or black', () => {
 		assert.equal(readableOn('#0060c0', '#616161'), '#ffffff');
 		assert.equal(readableOn('#f38518', '#ffffff'), '#000000');
 		assert.equal(readableOn('#04395e', '#cccccc'), '#cccccc');

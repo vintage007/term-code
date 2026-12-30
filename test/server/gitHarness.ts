@@ -1,4 +1,4 @@
-/** Serwer programu i repozytorium, które można połączyć z drugim, udającym inny serwer. */
+/** The program's server and a repository that can be connected to another one that pretends to be another server. */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -18,7 +18,7 @@ export class GitServer {
 
 	static async start(): Promise<GitServer> {
 		const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-git-')));
-		// Serwer dziedziczy środowisko, a ustawienia osoby uruchamiającej testy nie mogą zmienić ich wyniku.
+		// The server inherits the environment, and the settings of the person running the tests must not change their result.
 		process.env['GIT_CONFIG_GLOBAL'] = process.env['GIT_CONFIG_SYSTEM'] = '/dev/null';
 		const server = await startLocalServer(path.resolve('out/server.mjs'), path.join(root, 'data'));
 		return new GitServer(root, server, await connect({ ...server, pathCaseSensitive: true }));
@@ -68,7 +68,7 @@ export class Workspace {
 		return this.run('pull', { mode, evenIfRebased });
 	}
 
-	/** Zapisuje plik i go zatwierdza. */
+	/** Writes a file and commits it. */
 	commit(name: string, content: string, message = name): void {
 		this.repository.write(name, content);
 		this.repository.git('add', '-A');
@@ -81,7 +81,7 @@ export class Workspace {
 		return this.repository.git('log', '--format=%s', revision).trim().split('\n');
 	}
 
-	/** Zakłada puste repozytorium, które udaje inny serwer, i wysyła do niego bieżącą gałąź. */
+	/** Creates an empty repository that pretends to be another server and pushes the current branch to it. */
 	addRemote(name = 'origin'): string {
 		const remote = `${this.folder}-${name}.git`;
 		this.repository.git('init', '-q', '--bare', '-b', 'main', remote);
@@ -89,7 +89,7 @@ export class Workspace {
 		this.repository.git('push', '-q', '-u', name, 'HEAD');
 		return remote;
 	}
-	/** Ktoś inny wysyła commit na ten sam serwer. */
+	/** Someone else pushes a commit to the same server. */
 	pushFromElsewhere(remote: string, name: string, content: string, branch = 'main'): void {
 		const folder = fs.mkdtempSync(path.join(this.host.root, 'inny-')),
 			git = (...args: string[]): string =>

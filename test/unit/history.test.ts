@@ -27,33 +27,29 @@ const head = (values: Partial<GitHead> = {}): GitHead => ({
 });
 const text = (cells: GraphNode['cells']): string => cells.map(cell => cell.text).join('');
 
-describe('graf commitów', () => {
+describe('commit graph', () => {
 	const cases: [string, GitCommit[], string[]][] = [
-		['prosta historia', [commit('c', ['b']), commit('b', ['a']), commit('a')], ['●', '●', '●']],
+		['simple history', [commit('c', ['b']), commit('b', ['a']), commit('a')], ['●', '●', '●']],
 		[
-			'gałąź scalona osobnym commitem',
+			'branch merged with a separate commit',
 			[commit('m', ['b', 'f']), commit('f', ['a']), commit('b', ['a']), commit('a')],
 			['●╮', '│●', '●│', '●╯'],
 		],
-		['niescalona gałąź', [commit('b', ['a']), commit('f', ['a']), commit('a')], ['●', '│●', '●╯']],
+		['unmerged branch', [commit('b', ['a']), commit('f', ['a']), commit('a')], ['●', '│●', '●╯']],
+		['two branches from one place', [commit('b', ['a']), commit('f', ['a']), commit('g', ['a']), commit('a')], ['●', '│●', '││●', '●┴╯']],
 		[
-			'dwie gałęzie z jednego miejsca',
-			[commit('b', ['a']), commit('f', ['a']), commit('g', ['a']), commit('a')],
-			['●', '│●', '││●', '●┴╯'],
-		],
-		[
-			'tor przesuwa się na zwolnione miejsce',
+			'a lane moves to a place that became free',
 			[commit('b', ['a']), commit('f', ['a']), commit('g', ['c']), commit('a', ['x']), commit('c', ['x']), commit('x')],
 			['●', '│●', '││●', '●┼╯', '│●', '●╯'],
 		],
 		[
-			'commit scalający trzy gałęzie',
+			'commit merging three branches',
 			[commit('m', ['b', 'f', 'g']), commit('g', ['a']), commit('f', ['a']), commit('b', ['a']), commit('a')],
 			['●┬╮', '││●', '│●│', '●││', '●┴╯'],
 		],
 		[
-			// Tak liczy tory VS Code: po commicie bez rodzica zaczynają się od nowa.
-			'druga gałąź bez wspólnego początku',
+			// This is how VS Code computes lanes: after a commit without a parent they start anew.
+			'second branch without a common start',
 			[commit('b', ['a']), commit('f'), commit('a')],
 			['●', ' ●', '●'],
 		],
@@ -67,7 +63,7 @@ describe('graf commitów', () => {
 		);
 	}
 
-	it('wyróżnia bieżący commit, a jego gałąź i gałąź z serwera mają własne kolory i są pierwsze', () => {
+	it('highlights the current commit, and its branch and the branch from the server have their own colors and come first', () => {
 		const refs: GitRefName[] = [
 			{ type: 'tag', name: 'v1' },
 			{ type: 'remoteBranch', name: 'origin/main' },
@@ -85,7 +81,7 @@ describe('graf commitów', () => {
 		assert.deepEqual([text(node.passing), text(parent!.passing)], ['│', '']);
 	});
 
-	it('układa najdłuższą dozwoloną historię w rozsądnym czasie', () => {
+	it('lays out the longest allowed history in a reasonable time', () => {
 		const commits = Array.from({ length: MAX_GIT_COMMITS }, (_, i) =>
 			commit(`${i}`, i % 3 === 0 ? [`${i + 1}`, `${i + 2}`] : [`${i + (i % 3 === 1 ? 2 : 1)}`]),
 		);
@@ -95,7 +91,7 @@ describe('graf commitów', () => {
 	});
 });
 
-describe('lista historii', () => {
+describe('history list', () => {
 	let list: HistoryList;
 	const nodes = layoutGraph([commit('c', ['b']), commit('b', ['a']), commit('a')], head({ commit: 'c' }));
 	const content = (values: Partial<HistoryListContent> = {}): HistoryListContent => ({ nodes, note: undefined, hasMore: false, ...values });
@@ -134,7 +130,7 @@ describe('lista historii', () => {
 		list.update(content());
 	});
 
-	it('zaczyna od najnowszego commita, a wyżej jest nagłówek', () => {
+	it('starts with the newest commit, and the header is above it', () => {
 		assert.deepEqual([labels(), label(list.focused)], [['header', 'c', 'b', 'a'], 'c']);
 		assert.equal(list.move(-1), true);
 		assert.equal(list.move(-1), false);
@@ -142,7 +138,7 @@ describe('lista historii', () => {
 		assert.deepEqual([label(list.focused), list.move(1)], ['a', false]);
 	});
 
-	it('pod rozwiniętym commitem pokazuje opis i pliki, a strzałki pomijają opis', () => {
+	it('below an expanded commit shows the message and files, and the arrows skip the message', () => {
 		list.expand(list.focused);
 		assert.deepEqual(labels(), ['header', 'c', '(opis c)', '(wczytywanie)', 'b', 'a']);
 		list.setChanges(list.focused, changes('x.txt', 'y.txt'));
@@ -160,7 +156,7 @@ describe('lista historii', () => {
 		assert.deepEqual(labels(), ['header', 'c', 'b', 'a']);
 	});
 
-	it('mówi o błędzie, braku zmian i zbyt wielu plikach', () => {
+	it('tells about an error, no changes and too many files', () => {
 		const row = list.focused;
 		list.expand(row);
 		list.setChanges(row, { error: 'nie da się' });
@@ -171,10 +167,10 @@ describe('lista historii', () => {
 		assert.equal(labels()[4], '(za dużo)');
 		list.collapse(row);
 		list.setChanges(row, changes('x.txt'));
-		assert.deepEqual(labels(), ['header', 'c', 'b', 'a'], 'spóźniony wynik nie rozwija zwiniętego commita');
+		assert.deepEqual(labels(), ['header', 'c', 'b', 'a'], 'a late result does not expand a collapsed commit');
 	});
 
-	it('po odświeżeniu pamięta wybrany i rozwinięty commit, a po usuniętym wybiera następny', () => {
+	it('after a refresh remembers the selected and expanded commit, and after a removed one selects the next', () => {
 		expandFocused('x.txt');
 		const newer = layoutGraph([commit('d', ['c']), ...nodes.map(node => node.commit)], head({ commit: 'd' }));
 		list.update(content({ nodes: newer }));
@@ -185,7 +181,7 @@ describe('lista historii', () => {
 		assert.equal(label(list.focused), 'header');
 	});
 
-	it('po wczytaniu starszych commitów wybiera pierwszy z nich', () => {
+	it('after loading older commits selects the first of them', () => {
 		list.update(content({ nodes: nodes.slice(0, 2), hasMore: true }));
 		list.move(Infinity);
 		assert.equal(label(list.focused), 'more');
@@ -193,7 +189,7 @@ describe('lista historii', () => {
 		assert.deepEqual([labels(), label(list.focused)], [['header', 'c', 'b', 'a', 'more'], 'a']);
 	});
 
-	it('porównanie jest nad commitami i znika na prośbę', () => {
+	it('a comparison is above the commits and disappears on request', () => {
 		const range = { original: 'a', modified: 'c', label: 'v1 ↔ c', sideLabels: ['v1', 'c'] } as const;
 		list.setComparison(range);
 		assert.deepEqual([labels().slice(0, 3), label(list.focused)], [['header', 'v1 ↔ c', '(wczytywanie)'], 'v1 ↔ c']);
@@ -204,14 +200,14 @@ describe('lista historii', () => {
 		assert.deepEqual([labels(), label(list.focused)], [['header', 'c', 'b', 'a'], 'c']);
 	});
 
-	it('zwinięta zostawia sam nagłówek', () => {
+	it('collapsed leaves only the header', () => {
 		list.setOpen(false);
 		assert.deepEqual([labels(), list.isExpanded, list.isExpandedRow(list.focused)], [['header'], false, false]);
 		list.setOpen(true);
 		assert.deepEqual([labels().length, label(list.focused)], [4, 'header']);
 	});
 
-	it('inna historia zaczyna znowu od pierwszego commita', () => {
+	it('another history starts again from the first commit', () => {
 		list.move(1);
 		list.clear();
 		assert.deepEqual(labels(), ['header']);
@@ -220,8 +216,8 @@ describe('lista historii', () => {
 	});
 });
 
-describe('wczytywanie historii po kawałku', () => {
-	/** Odpowiada dopiero na polecenie testu. */
+describe('loading the history piece by piece', () => {
+	/** Answers only when the test tells it to. */
 	const createPages = (): {
 		pages: CommitPages<GitCommit>;
 		asked: number[];
@@ -244,7 +240,7 @@ describe('wczytywanie historii po kawałku', () => {
 		isIncomplete,
 	});
 
-	it('każdy następny kawałek jest dwa razy większy, aż do limitu', async () => {
+	it('every next piece is twice as large, up to the limit', async () => {
 		const { pages, asked, answer } = createPages();
 		void pages.reload();
 		for (let i = 0; pages.hasMore || i === 0; i++) {
@@ -257,7 +253,7 @@ describe('wczytywanie historii po kawałku', () => {
 		assert.deepEqual([pages.hasMore, pages.isCut], [false, true]);
 	});
 
-	it('nie zaczyna drugiego kawałka przed końcem pierwszego ani gdy nie ma starszych', async () => {
+	it('does not start a second piece before the first one ends or when there are no older ones', async () => {
 		const { pages, asked, answer } = createPages();
 		void pages.reload();
 		await answer(0, result(1, true));
@@ -269,7 +265,7 @@ describe('wczytywanie historii po kawałku', () => {
 		assert.deepEqual([asked.length, pages.commits.length, pages.isLoading], [2, 2, false]);
 	});
 
-	it('liczy się tylko odpowiedź na ostatnie pytanie', async () => {
+	it('only the answer to the last question counts', async () => {
 		const { pages, answer } = createPages();
 		void pages.reload();
 		void pages.reload();
@@ -278,7 +274,7 @@ describe('wczytywanie historii po kawałku', () => {
 		assert.equal(pages.commits.length, 2);
 	});
 
-	it('po błędzie zostawia to, co było, i podaje powód', async () => {
+	it('after an error keeps what was there and gives the reason', async () => {
 		const { pages, answer } = createPages();
 		void pages.reload();
 		await answer(0, result(2, false));

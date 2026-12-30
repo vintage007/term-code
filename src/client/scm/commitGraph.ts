@@ -9,33 +9,33 @@ import {
 } from '../../upstream/scmHistory.js';
 import { subjectOf } from './messages.js';
 
-/** Fragment grafu szeroki na jedną komórkę. Kolor to identyfikator z motywu. */
+/** A piece of the graph one cell wide. The color is an identifier from the theme. */
 export interface GraphCell {
 	readonly text: string;
 	readonly color: string;
 }
-/** Gałąź lub tag przy commicie. Bez koloru jest to miejsce, którego nie dotyczy wybrana historia. */
+/** A branch or tag next to a commit. Without a color it is a place that the chosen history does not concern. */
 export interface GraphLabel {
 	readonly name: string;
 	readonly color: string | undefined;
 }
-/** Commit razem z jego miejscem w grafie. */
+/** A commit together with its place in the graph. */
 export interface GraphNode {
 	readonly commit: GitCommit;
-	/** Na nim stoi bieżąca gałąź. */
+	/** The current branch is at it. */
 	readonly isCurrent: boolean;
 	readonly labels: readonly GraphLabel[];
 	readonly cells: readonly GraphCell[];
-	/** Kolumna, w której jest sam commit. */
+	/** The column with the commit itself. */
 	readonly circle: number;
-	/** Tory, które biegną dalej w dół. Widać je obok wierszy pod commitem. */
+	/** The lanes that run further down. They are visible next to the lines below the commit. */
 	readonly passing: readonly GraphCell[];
 }
 
 const PREFIXES: Readonly<Record<GitRefName['type'], string>> = { branch: 'refs/heads/', remoteBranch: 'refs/remotes/', tag: 'refs/tags/' };
 const refId = ({ type, name }: GitRefName): string => PREFIXES[type] + name;
 
-/** Układa commity w grafie. Tory, kolory i kolejność etykiet liczy VS Code. */
+/** Lays out commits in the graph. VS Code computes the lanes, colors and the order of labels. */
 export function layoutGraph(commits: readonly GitCommit[], { branch, commit: revision, upstream }: GitHead): GraphNode[] {
 	const reference = (ref: GitRefName, color: string): ISCMHistoryItemRef => ({ id: refId(ref), name: ref.name, color });
 	const current: ISCMHistoryItemRef =
@@ -65,12 +65,12 @@ const UP = 1,
 	DOWN = 2,
 	LEFT = 4,
 	RIGHT = 8;
-/** Znak, z którego wychodzą kreski w podanych kierunkach. Indeks to suma kierunków. */
+/** The character with lines going out in the given directions. The index is the sum of the directions. */
 const LINES = ' ╵╷│╴╯╮┤╶╰╭├─┴┬┼';
 const CURRENT_COMMIT = '◉',
 	COMMIT = '●';
 
-/** To samo, co `renderSCMHistoryItemGraph` rysuje w SVG, ale każdy tor ma jedną komórkę. */
+/** The same as what `renderSCMHistoryItemGraph` draws in SVG, but every lane has one cell. */
 function commitCells(item: ISCMHistoryItemViewModel): GraphCell[] {
 	const { inputSwimlanes: input, outputSwimlanes: output, historyItem } = item,
 		circle = getHistoryItemIndex(item);
@@ -80,7 +80,7 @@ function commitCells(item: ISCMHistoryItemViewModel): GraphCell[] {
 		directions[column] = (directions[column] ?? 0) | lines;
 		colors[column] ??= color;
 	};
-	/** Kreska z prawej kolumny do lewej. Pionowe odcinki są pierwsze, bo na skrzyżowaniu decydują o kolorze. */
+	/** A line from the right column to the left. The vertical segments come first, because at a crossing they decide the color. */
 	const horizontals: (() => void)[] = [];
 	const connect = (from: number, to: number, color: string): void => {
 		horizontals.push(() => {
@@ -95,7 +95,7 @@ function commitCells(item: ISCMHistoryItemViewModel): GraphCell[] {
 			if (column === circle) {
 				next++;
 			} else {
-				// Odgałęzienie, które zaczęło się w tym commicie.
+				// A branch-off that started at this commit.
 				draw(column, UP | LEFT, color);
 				connect(column, circle, color);
 			}
@@ -103,7 +103,7 @@ function commitCells(item: ISCMHistoryItemViewModel): GraphCell[] {
 			if (column === next) {
 				draw(column, UP | DOWN, color);
 			} else {
-				// Tor przesuwa się w lewo, bo zwolniło się tam miejsce.
+				// The lane moves to the left, because a place there became free.
 				draw(column, UP | LEFT, color);
 				draw(next, DOWN | RIGHT, color);
 				connect(column, next, color);

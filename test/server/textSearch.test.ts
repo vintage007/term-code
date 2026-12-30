@@ -7,10 +7,10 @@ import { searchText } from '../../src/server/textSearch.js';
 import type { TextSearchEvent } from '../../src/shared/protocol.js';
 import { createSlowFolder } from '../slowFolder.js';
 
-/** Serwer szuka `rg` obok swojego pliku, a tutaj jest nim plik testu. */
+/** The server looks for `rg` next to its own file, and here that is the test file. */
 const binaries = path.join(import.meta.dirname, 'bin');
 
-describe('limit czasu wyszukiwania', () => {
+describe('search time limit', () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-limit-'));
 	before(() => fs.symlinkSync(path.resolve('out/bin'), binaries));
 	after(() => {
@@ -18,7 +18,7 @@ describe('limit czasu wyszukiwania', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
-	it('kończy szukanie i mówi, że wyniki są niepełne', async () => {
+	it('ends the search and says that the results are incomplete', async () => {
 		const folder = path.join(root, 'wolne');
 		createSlowFolder(folder);
 		const search = searchText(

@@ -6,7 +6,7 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const PLAIN_ASCII = /^[\x20-\x7e]*$/;
 const CONTROL_PICTURES = 0x2400;
 
-/** Znaki sterujące z plików i nazw zamienia na widoczne symbole, żeby nie wykonał ich terminal. */
+/** Turns control characters from files and names into visible symbols, so that the terminal does not execute them. */
 export function sanitize(text: string): string {
 	return text.replace(/[\x00-\x1f\x7f-\x9f]/g, c => {
 		const code = c.charCodeAt(0);
@@ -17,7 +17,7 @@ export function sanitize(text: string): string {
 
 function graphemeWidth(text: string): number {
 	const code = text.codePointAt(0)!;
-	// `isEmojiImprecise` z VS Code uznaje za szerokie także ⚠ i ⚙, które w terminalu zajmują jedną komórkę.
+	// `isEmojiImprecise` from VS Code also treats ⚠ and ⚙ as wide, although they take one cell in a terminal.
 	if (text.includes('\ufe0f') || isFullWidthCharacter(code) || /^\p{Emoji_Presentation}/u.test(text)) { return 2; }
 	return /^\p{M}|^\u200b/u.test(text) ? 0 : 1;
 }

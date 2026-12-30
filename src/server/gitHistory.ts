@@ -13,20 +13,23 @@ import type {
 import { GitError, Status, URI, type Commit, type Repository } from '../upstream/git.js';
 import { fullName, readOperation } from './gitBranches.js';
 
-/** Historia commitów i działania na wybranym. Odpowiada `historyProvider.ts` i `commands.ts` z rozszerzenia Git w VS Code. */
+/**
+ * The commit history and actions on a selected commit. Corresponds to `historyProvider.ts` and `commands.ts` from the Git extension in VS
+ * Code.
+ */
 
-/** Identyfikator pustego katalogu, z którym porównuje się pierwszy commit. Zależy od funkcji skrótu, a Git zna oba. */
+/** The identifier of an empty tree, with which the first commit is compared. It depends on the hash function, and Git knows both. */
 const EMPTY_TREES: Readonly<Record<number, string>> = {
 	40: '4b825dc642cb6eb9a060e54bf8d69288fbee4904',
 	64: '6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321',
 };
-/** Tyle procent treści musi się zgadzać, żeby usunięty i dodany plik uznać za jeden przeniesiony, jak w VS Code. */
+/** What percentage of the content must match for a deleted and an added file to count as one moved file, as in VS Code. */
 const SIMILARITY_THRESHOLD = 50;
 
-//#region Odczyt
+//#region Reading
 export async function readHistory(repository: Repository, scope: GitHistoryScope, limit: number): Promise<GitCommits> {
 	const refNames = await revisionsIn(repository, scope);
-	// Bez nich Git pokazałby historię bieżącego miejsca, a w repozytorium bez commitów skończył błędem.
+	// Without them Git would show the history of the current place, and in a repository without commits it would end with an error.
 	return refNames.length ? takePage(await repository.log({ refNames, maxEntries: limit + 1 }), limit, toCommit) : NO_COMMITS;
 }
 const NO_COMMITS: GitCommits<never> = { commits: [], isIncomplete: false };
@@ -44,21 +47,21 @@ async function revisionsIn(repository: Repository, scope: GitHistoryScope): Prom
 		branch = current.length && name !== undefined ? await repository.getBranch(name) : undefined;
 	return branch?.upstream ? [...current, '@{upstream}'] : current;
 }
-/** W nowym repozytorium gałąź ma nazwę, ale nie wskazuje jeszcze żadnego commita. */
+/** In a new repository the branch has a name but does not point to any commit yet. */
 const hasCommits = (repository: Repository): Promise<boolean> =>
 	repository.exec(['rev-parse', '--verify', '--quiet', 'HEAD']).then(
 		() => true,
 		() => false,
 	);
 
-/** Dla katalogu podaje commity, które zmieniły cokolwiek w środku. */
+/** For a folder gives the commits that changed anything inside it. */
 export async function readFileHistory(repository: Repository, file: string, limit: number): Promise<GitCommits<GitFileCommit>> {
 	const uri = URI.file(path.join(repository.root, file)),
 		commits = await repository.logFile(uri, { follow: true, filePaths: true, maxEntries: limit + 1 });
 	return takePage(commits, limit, commit => ({ ...toCommit(commit), path: commit.filePath ?? file }));
 }
 
-/** Wczytany jest o jeden commit więcej, niż trzeba. Dzięki niemu wiadomo, czy są następne. */
+/** One more commit than needed is loaded. It tells whether there are more. */
 const takePage = <T extends GitCommit>(commits: readonly Commit[], limit: number, convert: (commit: Commit) => T): GitCommits<T> => ({
 	commits: commits.slice(0, limit).map(convert),
 	isIncomplete: commits.length > limit,
@@ -83,13 +86,13 @@ const DECORATIONS: readonly (readonly [prefix: string, type: GitRefName['type']]
 ];
 function toRefName(decoration: string): GitRefName | undefined {
 	const [prefix, type] = DECORATIONS.find(([start]) => decoration.startsWith(start)) ?? [];
-	// `origin/HEAD` tylko wskazuje domyślną gałąź, która jest wymieniona osobno.
+	// `origin/HEAD` only points to the default branch, which is listed separately.
 	return prefix === undefined || type === undefined || (type === 'remoteBranch' && decoration.endsWith('/HEAD'))
 		? undefined
 		: { type, name: decoration.slice(prefix.length) };
 }
 
-/** Zmienia się razem z każdą gałęzią i tagiem, także przesuniętymi w terminalu. */
+/** Changes together with every branch and tag, also those moved in the terminal. */
 export async function readRefsVersion(repository: Repository, commit: string | undefined): Promise<string> {
 	const { stdout } = await repository.exec(['for-each-ref', '--format=%(objectname) %(refname)']);
 	return createHash('sha256')
@@ -110,7 +113,7 @@ export async function compare(
 ): Promise<GitChannelCommands['compare']['result']> {
 	const from = original ?? EMPTY_TREES[modified.length];
 	if (from === undefined) {
-		throw new Error('Pierwszy commit wymaga pełnego identyfikatora');
+		throw new Error('The first commit requires a full identifier');
 	}
 	const changes = await repository.diffTrees(from, modified, { similarityThreshold: SIMILARITY_THRESHOLD }),
 		relative = (uri: URI): string => path.relative(repository.root, uri.fsPath);
@@ -124,8 +127,8 @@ export async function compare(
 }
 //#endregion
 
-//#region Zmiany w historii
-/** Commit scalający ma kilku rodziców. Pierwszym jest gałąź, do której scalano, więc liczy się różnica względem niego. */
+//#region Changes to the history
+/** A merge commit has several parents. The first is the branch merged into, so the difference relative to it counts. */
 const FROM_FIRST_PARENT = ['--mainline', '1'];
 
 export async function copyCommit(
@@ -157,7 +160,7 @@ export async function continueOperation(repository: Repository): Promise<void> {
 	}
 }
 
-/** Drugi komunikat jest z VS Code, które nie ma odwracania commitów. */
+/** The second message is from VS Code, which has no reverting of commits. */
 const EMPTY_RESULTS = {
 	revert: 'The changes of this commit are no longer in the current branch.',
 	'cherry-pick': 'The changes are already present in the current branch.',
@@ -165,13 +168,13 @@ const EMPTY_RESULTS = {
 
 async function runCopying(repository: Repository, command: 'revert' | 'cherry-pick', args: readonly string[]): Promise<void> {
 	try {
-		// Edytor, który nic nie robi, zostawia opis przygotowany przez Gita.
+		// An editor that does nothing keeps the message prepared by Git.
 		await repository.exec([command, ...args], { env: { GIT_EDITOR: 'true' } });
 	} catch (error) {
 		if (!isEmptyResult(error)) {
 			throw error;
 		}
-		// Git czeka wtedy na decyzję, a pusty commit do niczego się nie przyda. VS Code robi tak samo.
+		// Git then waits for a decision, and an empty commit is of no use. VS Code does the same.
 		if (await readOperation(repository)) {
 			await repository.exec([command, '--abort']);
 		}
@@ -189,7 +192,7 @@ export async function reset(repository: Repository, commit: string, keepChanges:
 		return;
 	}
 	try {
-		// Zwykłe `--hard` odrzuciłoby też niezatwierdzone zmiany, a ich nie da się odzyskać.
+		// An ordinary `--hard` would also discard uncommitted changes, and they cannot be recovered.
 		await repository.resetKeep(commit);
 	} catch (error) {
 		if (error instanceof GitError && /not uptodate\. Cannot merge|would be overwritten by merge/.test(error.stderr ?? '')) {
