@@ -10,6 +10,10 @@ Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplora
 
 ## Uruchomienie
 
+Na serwerze najwygodniej użyć samodzielnej paczki, która działa po rozpakowaniu: bez roota, internetu i instalowania Node. Jest też obraz Docker. Oba sposoby krok po kroku: [docs/install.md](docs/install.md).
+
+Ze źródeł:
+
 ```sh
 make setup                 # raz: submoduł VS Code, Node i zależności
 make run ARGS=~/projekt    # katalog albo plik; bez ARGS bieżący katalog
@@ -74,6 +78,10 @@ Klient (interfejs) i serwer (pliki, wyszukiwanie, terminal, Git) to dwa procesy 
 | `src/upstream` | jedyne miejsce, które importuje moduły VS Code |
 | `lib/vscode` | źródła VS Code przypięte do wydania |
 | `licenses` | licencje dołączanych programów, których nie ma w ich pakietach |
+| `scripts` | instalacja Node, składanie paczek i ich testy |
+| `pipeline` | zadania GitLab CI |
+
+Paczka to program z `out/`, Node, części natywne jednej platformy i licencje. Paczki dla wszystkich platform powstają z jednego buildu, a obraz Docker z tych samych paczek.
 
 Na serwerze plików i tekstu w projekcie szuka `ripgrep`, ten sam co w VS Code. Pomija pliki z `.gitignore` i katalogi takie jak `node_modules`. W otwartych plikach szuka klient, więc wyniki obejmują też niezapisane zmiany.
 
@@ -98,6 +106,26 @@ Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z 
 ## Rozwój
 
 `make check` uruchamia format, lint, typy i testy, a `make audit` sprawdza znane podatności. GitLab CI powtarza to dla każdego merge requesta (testy na x64 i arm64) i szuka sekretów w historii Git; dla zmian w samej dokumentacji szuka tylko sekretów.
+
+| Polecenie | Działanie |
+|---|---|
+| `make package` | składa paczki dla wszystkich platform do `dist/`, z sumami kontrolnymi |
+| `make test-package` | uruchamia je bez internetu i roota w Debianie 10 i 13, AlmaLinux 8 i Fedorze 45, a na Macu także w macOS; wymaga Dockera |
+| `make image` | buduje obraz Docker z paczek |
+| `make test-image` | sprawdza obraz, także z systemem plików tylko do odczytu i po `docker stop` |
+| `make audit-image` | szuka w obrazie podatności, które mają już poprawkę |
+
+Node ma wersję i sumy kontrolne z `scripts/node.txt`. Plik wyjaśnia, dlaczego chwilowo jest nowszy niż w VS Code.
+
+CI wykonuje te polecenia dla każdego merge requesta. Paczki można pobrać z zadania `package` przez tydzień. Paczkę dla Maca sprawdza tylko `make test-package` na Macu, bo CI nie ma takiego komputera.
+
+### Nowe wydanie
+
+1. Zmień `version` w `package.json` w merge requeście i scal go.
+2. W GitLabie wybierz „Code”, „Tags”, „New tag”. Wpisz `v` i tę samą wersję, np. `v0.1.0`, a jako źródło zostaw `main`.
+3. CI powtórzy wszystkie kontrole. Potem paczki z sumami kontrolnymi trafią na stronę „Deploy”, „Releases”, a obraz dla obu architektur do „Deploy”, „Container registry”. Są to te same pliki, które przeszły testy.
+
+Gdy tag nie zgadza się z wersją w `package.json`, wydanie nie powstanie.
 
 ## Licencja
 

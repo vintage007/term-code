@@ -1,0 +1,31 @@
+# Wydanie po utworzeniu tagu vX.Y.Z: obraz w rejestrze projektu i paczki na stronie Releases.
+.release:
+  stage: release
+  timeout: 5 minutes
+  interruptible: false
+  variables:
+    GIT_STRATEGY: none
+  rules:
+    - if: $CI_COMMIT_TAG
+
+# Bez `needs`, więc czeka na wszystkie wcześniejsze kontrole, także te z etapu `check`.
+release-image:
+  extends: .release
+  image: docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker buildx imagetools create --tag "$CI_REGISTRY_IMAGE:$VERSION" "$CI_REGISTRY_IMAGE:$VERSION-amd64" "$CI_REGISTRY_IMAGE:$VERSION-arm64"
+
+release:
+  extends: .release
+  image:
+    name: registry.gitlab.com/gitlab-org/cli:v1.141.0@sha256:81ed73eacd1fd9d95a5d2e2b259f915beed16a5e8d9d7a5e13f63976ec696578
+    entrypoint: [""]
+  needs: [package, release-image]
+  variables:
+    GLAB_ENABLE_CI_AUTOLOGIN: "true"
+    GLAB_SEND_TELEMETRY: "false"
+  script:
+    - >
+      glab release create "$CI_COMMIT_TAG" dist/* --repo "$CI_PROJECT_PATH" --use-package-registry --package-name term-code
+      --name "term-code $VERSION" --notes "Obraz Docker: \`$CI_REGISTRY_IMAGE:$VERSION\`"

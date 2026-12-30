@@ -1,0 +1,64 @@
+#!/bin/sh
+# Sprawdza gotowe paczki z dist/ w czystych systemach: bez internetu, bez roota i bez niczego doinstalowanego.
+# Z repo pochodzi tylko sterownik testu. Paczkę dla macOS sprawdza tylko na Macu, bo nie ma jej jak uruchomić w kontenerze.
+# Kontenery mają architekturę komputera. Drugą sprawdza CI, bo emulacja na Macu nie zna wywołań, których używa `tar` z Fedory.
+set -eu
+
+cd "$(dirname "$0")/.."
+arch=$(docker version --format '{{.Server.Arch}}')
+version=$(sed -n 's/^[[:space:]]"version": "\(.*\)",$/\1/p' package.json)
+
+# Najstarsze wspierane systemy mają glibc 2.28: Debian 10 i rodzina RHEL 8. Pozostałe dwa to najnowsze wydania.
+images='
+debian:buster-20240612-slim@sha256:bb3dc79fddbca7e8903248ab916bb775c96ec61014b3d02b4f06043b604726dc
+almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+debian:trixie-20261218-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+'
+
+# Rozpakowuje paczkę tak jak użytkownik i uruchamia na niej test. Argumenty: archiwum, katalog na program.
+# shellcheck disable=SC2016 # zmienne rozwija dopiero powłoka w kontenerze
+run_test='
+	tar -xzf "$1" -C "$2"
+	program=$2/$(basename "$1" .tar.gz)
+	TERM_CODE_PROGRAM=$program/bin/term-code exec "$program/lib/node" --test --test-force-exit \
+		--import ./scripts/flush-test-output.mjs out/test/e2e/smoke.test.mjs
+'
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+case $arch in
+	amd64) platform=linux-x64 ;;
+	arm64) platform=linux-arm64 ;;
+	*) echo "Niewspierana architektura: $arch" >&2; exit 1 ;;
+esac
+# Bez reszty `out/`, żeby test nie mógł przez pomyłkę użyć programu z repo.
+set --
+for folder in dist node_modules out/test scripts; do
+	set -- "$@" --volume "$PWD/$folder:/repo/$folder:ro"
+done
+
+# Systemy sprawdzamy naraz, bo nie zależą od siebie. Wynik każdego trafia do osobnego pliku, a plik `.failed` oznacza błąd.
+for image in $images; do
+	name="${image%@*} $arch"
+	log=$work/$(echo "$name" | tr '/: ' '___')
+	{
+		docker run --rm --init --network none --user 1000:1000 "$@" --workdir /repo \
+			"$image" sh -euc "$run_test" sh "dist/term-code-$version-$platform.tar.gz" /tmp > "$log.log" 2>&1 || echo "$name" > "$log.failed"
+	} &
+done
+if [ "$(uname -s)" = Darwin ]; then
+	mkdir "$work/program"
+	sh -euc "$run_test" sh "dist/term-code-$version-darwin-arm64.tar.gz" "$work/program" > "$work/macOS.log" 2>&1 || echo macOS > "$work/macOS.failed"
+fi
+wait
+
+for log in "$work"/*.log; do
+	echo "== $(basename "$log" .log)"
+	cat "$log"
+done
+if cat "$work"/*.failed 2>/dev/null; then
+	echo "Paczka nie działa w systemach wymienionych wyżej" >&2
+	exit 1
+fi

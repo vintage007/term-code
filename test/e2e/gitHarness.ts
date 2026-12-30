@@ -49,6 +49,12 @@ export const stopsDrawing = (app: App): Promise<void> => {
 	}, 'koniec rysowania');
 };
 
+/** Zapisuje zgodę na uruchamianie Gita w katalogu testu. */
+export function trust({ work, data }: Pick<Fixture, 'work' | 'data'>): void {
+	fs.mkdirSync(data, { mode: 0o700 });
+	fs.writeFileSync(path.join(data, 'trusted-folders.json'), JSON.stringify({ version: 1, folders: [work] }));
+}
+
 interface GitOptions {
 	readonly isTrusted?: boolean;
 	readonly cols?: number;
@@ -69,8 +75,7 @@ export const withRepository = (
 			repository = createRepository(work);
 			change?.(repository);
 			if (isTrusted) {
-				fs.mkdirSync(data, { mode: 0o700 });
-				fs.writeFileSync(path.join(data, 'trusted-folders.json'), JSON.stringify({ version: 1, folders: [work] }));
+				trust({ work, data });
 			}
 		},
 	});

@@ -3,6 +3,7 @@ import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { copyNative } from './scripts/native.mjs';
 
 const root = import.meta.dirname;
 const vscode = path.join(root, 'lib/vscode');
@@ -168,28 +169,17 @@ function copyThemes(target) {
 	writeFileSync(path.join(target, 'themes.json'), JSON.stringify(themes));
 }
 
-/** Tylko budowana platforma: pliki dla Windows zajmują ponad 20 MB. */
-function copyNodePty(target) {
-	const source = path.join(root, 'node_modules/node-pty'),
-		native = `prebuilds/${process.platform}-${process.arch}`;
-	for (const entry of ['package.json', 'lib', native]) {
-		cpSync(path.join(source, entry), path.join(target, entry), { recursive: true, filter: file => !/\.(map|test\.js)$/.test(file) });
-	}
-}
-
 function copyAssets() {
 	const assets = path.join(out, 'assets');
 	mkdirSync(path.join(assets, 'extensions'), { recursive: true });
 	copyLanguages(path.join(assets, 'extensions'));
 	copyThemes(path.join(assets, 'themes'));
 	cpSync(path.join(root, 'node_modules/vscode-oniguruma/release/onig.wasm'), path.join(assets, 'onig.wasm'));
-	// Statycznie zlinkowany, więc nie zależy od wersji glibc.
-	cpSync(path.join(root, `node_modules/@vscode/ripgrep-universal/bin/${process.platform}-${process.arch}/rg`), path.join(out, 'bin/rg'));
 	// Uruchamia je sam Git, więc muszą być osobnymi plikami z prawem wykonywania.
 	for (const script of ['askpass.sh', 'ssh.sh']) {
 		cpSync(path.join(root, 'src/server', script), path.join(out, script));
 	}
-	copyNodePty(path.join(out, 'node_modules/node-pty'));
+	copyNative(`${process.platform}-${process.arch}`, out);
 	mkdirSync(path.join(out, 'licenses/vscode'), { recursive: true });
 	cpSync(path.join(root, 'licenses'), path.join(out, 'licenses'), { recursive: true });
 	cpSync(path.join(root, 'LICENSE'), path.join(out, 'licenses/LICENSE'));
