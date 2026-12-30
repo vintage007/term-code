@@ -95,9 +95,9 @@ export class TextInput extends EditorInput {
 	constructor(
 		services: EditorServices,
 		private readonly placeholder: string,
-		owner?: TerminalCodeEditor,
+		settings: Pick<EditorSettings, 'owner' | 'isPassword'> = {},
 	) {
-		super(services, { options: OPTIONS, owner });
+		super(services, { options: OPTIONS, ...settings });
 	}
 
 	/** Początek i koniec zaznaczenia. */

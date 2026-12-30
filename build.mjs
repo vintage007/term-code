@@ -161,6 +161,10 @@ function copyAssets() {
 	cpSync(path.join(root, 'node_modules/vscode-oniguruma/release/onig.wasm'), path.join(assets, 'onig.wasm'));
 	// Statycznie zlinkowany, więc nie zależy od wersji glibc.
 	cpSync(path.join(root, `node_modules/@vscode/ripgrep-universal/bin/${process.platform}-${process.arch}/rg`), path.join(out, 'bin/rg'));
+	// Uruchamia je sam Git, więc muszą być osobnymi plikami z prawem wykonywania.
+	for (const script of ['askpass.sh', 'ssh.sh']) {
+		cpSync(path.join(root, 'src/server', script), path.join(out, script));
+	}
 	copyNodePty(path.join(out, 'node_modules/node-pty'));
 	mkdirSync(path.join(out, 'licenses/vscode'), { recursive: true });
 	cpSync(path.join(root, 'licenses'), path.join(out, 'licenses'), { recursive: true });
@@ -184,7 +188,11 @@ function copyAssets() {
 rmSync(out, { recursive: true, force: true });
 const tests = globSync('test/**/*.test.ts', { cwd: root });
 await Promise.all([
-	build({ ...common, entryPoints: { cli: 'src/cli/main.ts', server: 'src/server/main.ts' }, outdir: out }),
+	build({
+		...common,
+		entryPoints: { cli: 'src/cli/main.ts', server: 'src/server/main.ts', askpass: 'src/server/askpassMain.ts' },
+		outdir: out,
+	}),
 	tests.length &&
 		build({
 			...common,

@@ -13,7 +13,15 @@ export const CANCEL = 'Cancel',
 	DELETE_FILE = 'Delete File',
 	DISCARD_TRACKED = 'Discard Tracked Files',
 	SAVE_AND_COMMIT = 'Save All & Commit Changes',
-	COMMIT = 'Commit Changes';
+	COMMIT = 'Commit Changes',
+	OK = 'OK',
+	OK_NEVER_AGAIN = "OK, Don't Show Again",
+	STASH = 'Stash & Checkout',
+	// Krócej niż w VS Code („Migrate Changes”), żeby wszystkie przyciski zmieściły się w oknie.
+	MIGRATE = 'Migrate',
+	FORCE_CHECKOUT = 'Force Checkout',
+	MERGE = 'Merge',
+	REBASE = 'Rebase';
 const IRREVERSIBLE = 'This is IRREVERSIBLE!';
 
 export const NO_CHANGES = 'There are no changes to commit.';
@@ -92,6 +100,73 @@ export const COMMIT_ALL_QUESTION: Question = {
 	detail: 'Would you like to stage all your changes and commit them directly?',
 	answers: [YES],
 };
+
+/** Tyle znaków identyfikatora commita pokazują listy i pasek stanu, jak w VS Code. */
+export const SHORT_COMMIT_LENGTH = 7,
+	LONG_COMMIT_LENGTH = 8;
+
+export const tooManyRefs = (count: number): string => `There are too many branches and tags. Only the latest ${count} are listed.`;
+export const NO_REFS = 'There are no matching branches or tags.';
+export const aheadAndBehind = (ahead: number, behind: number): string => `${behind}↓ ${ahead}↑`;
+
+export const BRANCH_NAME_PROMPT = 'Please provide a new branch name';
+export const branchExists = (name: string): string => `Branch "${name}" already exists`;
+export const changedBranchName = (name: string): string => `The new branch will be "${name}"`;
+
+/** Szczegóły są nasze: VS Code nie tłumaczy, co robią przyciski. */
+export const BLOCKED_CHECKOUT_QUESTION: Question = {
+	message: 'Your local changes would be overwritten by checkout.',
+	detail: `"${STASH}" puts them away for later, "${MIGRATE}" takes them to the other branch, "${FORCE_CHECKOUT}" discards them.`,
+	answers: [STASH, MIGRATE, FORCE_CHECKOUT],
+};
+/** VS Code odrzuca przedtem wszystkie zmiany w repozytorium i pyta o każdy ich rodzaj osobno. */
+export const FORCE_CHECKOUT_QUESTION: Question = {
+	message: 'Are you sure you want to discard your local changes?',
+	detail: `${IRREVERSIBLE} Your current working set will be FOREVER LOST if you proceed.`,
+	answers: ['Discard Changes'],
+};
+/** W VS Code schowane zmiany widać na liście, której tu jeszcze nie ma. */
+export const STASHED = 'Your changes were stashed. To bring them back, run "Git: Pop Latest Stash".';
+
+export const deleteUnmergedQuestion = (name: string): Question => ({
+	message: `The branch "${name}" is not fully merged. Delete anyway?`,
+	detail: '',
+	answers: ['Delete Branch'],
+});
+
+export const NO_REMOTES_TO_FETCH = 'This repository has no remotes configured to fetch from.',
+	NO_REMOTES_TO_PULL = 'Your repository has no remotes configured to pull from.',
+	NO_REMOTES_TO_PUSH = 'Your repository has no remotes configured to push to.',
+	NO_REMOTES_TO_PUBLISH = 'Your repository has no remotes configured to publish to.',
+	NO_BRANCH_TO_PUSH = 'Please check out a branch to push to a remote.';
+/** VS Code pokazuje w tym miejscu komunikat Gita z poleceniami do wpisania w terminalu. */
+export const notConnected = (branch: string | undefined): string =>
+	branch === undefined ? 'Please check out a branch to pull into.' : `The branch "${branch}" has no remote branch to pull from.`;
+
+export const publishQuestion = (branch: string): Question => ({
+	message: `The branch "${branch}" has no remote branch. Would you like to publish this branch?`,
+	detail: '',
+	answers: [OK],
+});
+export const syncQuestion = (upstream: string): Question => ({
+	message: `This action will pull and push commits from and to "${upstream}".`,
+	detail: '',
+	answers: [OK, OK_NEVER_AGAIN],
+});
+export const rebasedQuestion = (branch: string): Question => ({
+	message: `It looks like the current branch "${branch}" might have been rebased. Are you sure you still want to pull into it?`,
+	detail: '',
+	answers: ['Pull'],
+});
+/** VS Code kończy tu błędem Gita, który każe zmienić jego ustawienia. */
+export const divergedQuestion = (branch: string, upstream: string): Question => ({
+	message: `Both "${branch}" and "${upstream}" have new commits. How would you like to combine them?`,
+	detail: `"${MERGE}" adds a merge commit. "${REBASE}" moves your commits on top of the remote ones.`,
+	answers: [MERGE, REBASE],
+});
+
+/** Działania, które trwają dłużej. */
+export const ACTIVITIES = { checkout: 'Checking out...', sync: 'Syncing...' } as const;
 
 /** Co widać zamiast listy zmian. */
 export const STATES = {

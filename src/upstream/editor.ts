@@ -1,4 +1,5 @@
 export { Color } from 'vs/base/common/color.js';
+export { isCancellationError } from 'vs/base/common/errors.js';
 export { Event, Emitter } from 'vs/base/common/event.js';
 export { Disposable, DisposableStore, MutableDisposable, toDisposable, type IDisposable } from 'vs/base/common/lifecycle.js';
 export { URI } from 'vs/base/common/uri.js';

@@ -178,16 +178,43 @@ export interface GitChange {
 	readonly originalPath: string | undefined;
 }
 
-export interface GitRepositoryStatus {
+/** Gałąź na innym serwerze, z którą połączona jest bieżąca. */
+export interface GitUpstream {
+	readonly remote: string;
+	readonly name: string;
+	/** Commity, których nie ma jeszcze na serwerze. */
+	readonly ahead: number;
+	/** Commity z serwera, których nie ma jeszcze tutaj. Liczba dotyczy stanu z ostatniego pobrania. */
+	readonly behind: number;
+}
+
+export interface GitRemote {
+	readonly name: string;
+	readonly url: string | undefined;
+	/** Można z niego tylko pobierać. */
+	readonly isReadOnly: boolean;
+}
+
+/** Miejsce w historii, na którym pracuje użytkownik. */
+export interface GitHead {
 	readonly kind: 'ready';
 	/** Bezwzględna ścieżka katalogu repozytorium. Może być nadrzędny wobec otwartego. */
 	readonly root: string;
 	/** Nie ma jej, gdy zamiast gałęzi wybrano konkretny commit. */
 	readonly branch: string | undefined;
+	/** Wybrany tag, o ile nie wybrano gałęzi. */
+	readonly tag: string | undefined;
 	/** Nie ma go w repozytorium bez commitów. */
 	readonly commit: string | undefined;
+	readonly upstream: GitUpstream | undefined;
+	readonly remotes: readonly GitRemote[];
 	/** Trwa scalanie, więc commit jest potrzebny także bez zmian. */
 	readonly isMerging: boolean;
+	/** Trwa przenoszenie commitów (rebase), wstrzymane przez konflikt. */
+	readonly isRebasing: boolean;
+}
+
+export interface GitRepositoryStatus extends GitHead {
 	readonly changes: readonly GitChange[];
 	/** Zmian jest więcej, niż obejmuje lista. */
 	readonly isIncomplete: boolean;
@@ -195,14 +222,67 @@ export interface GitRepositoryStatus {
 	readonly version: string;
 }
 
-export type GitState =
+/** Powód, dla którego nie ma danych z repozytorium. */
+export type GitUnavailable =
 	/** Na serwerze nie ma programu `git`. */
 	| { readonly kind: 'missing' }
 	/** Katalog nie należy do żadnego repozytorium. */
 	| { readonly kind: 'none' }
 	/** Konfiguracja repozytorium może uruchamiać programy, więc Git czeka na zgodę użytkownika. */
-	| { readonly kind: 'untrusted'; readonly root: string }
-	| GitRepositoryStatus;
+	| { readonly kind: 'untrusted'; readonly root: string };
+
+export type GitState = GitUnavailable | GitRepositoryStatus;
+
+export interface GitRefName {
+	readonly type: 'branch' | 'remoteBranch' | 'tag';
+	/** Bez przedrostka `refs/…/`. Gałąź z innego serwera ma na początku jego nazwę, np. `origin/main`. */
+	readonly name: string;
+}
+
+export interface GitRef extends GitRefName {
+	readonly commit: string | undefined;
+	/** Ostatni commit: czas w milisekundach i pierwszy wiersz opisu. */
+	readonly date: number | undefined;
+	readonly message: string | undefined;
+	/** Tylko dla gałęzi połączonej z gałęzią na innym serwerze. */
+	readonly ahead: number | undefined;
+	readonly behind: number | undefined;
+}
+
+/**
+ * Co zrobić z niezatwierdzonymi zmianami, które przełączenie nadpisałoby: nic (wtedy się nie uda), schować, przenieść na
+ * drugą gałąź albo odrzucić na stałe.
+ */
+export type GitLocalChanges = 'keep' | 'stash' | 'migrate' | 'discard';
+
+export interface GitCheckout {
+	readonly folder: string;
+	/** Bez niego obowiązuje bieżące miejsce w historii. */
+	readonly ref: GitRefName | undefined;
+	/** Nazwa gałęzi do utworzenia w miejscu `ref`. */
+	readonly newBranch: string | undefined;
+	readonly localChanges: GitLocalChanges;
+}
+
+export interface GitPull {
+	readonly folder: string;
+	/** Jak połączyć commity stąd i z serwera. `default` oznacza ustawienia Gita. */
+	readonly mode: 'default' | 'merge' | 'rebase';
+	/** Pobiera także wtedy, gdy na serwerze są te same zmiany w innych commitach. */
+	readonly evenIfRebased: boolean;
+}
+
+/**
+ * Pytanie, które zadaje Git albo SSH, np. o hasło. Tekst pochodzi od nich, a częściowo z innego serwera. `end` oznacza, że
+ * odpowiedź nie jest już potrzebna.
+ */
+export type GitPromptEvent =
+	{ readonly type: 'ask'; readonly id: number; readonly text: string } | { readonly type: 'end'; readonly id: number };
+
+export interface GitChannelEvents {
+	/** Bez nasłuchu na wszystkie pytania odpowiedzią jest odmowa. */
+	prompt: { args: undefined; event: GitPromptEvent };
+}
 
 /** Wersja pliku z ostatniego commita albo wybrana do następnego. */
 export type GitVersion = 'head' | 'index';
@@ -216,6 +296,8 @@ export interface GitPaths {
 
 export interface GitChannelCommands {
 	status: { args: { readonly folder: string }; result: GitState };
+	/** To samo bez listy zmian, więc szybko także w dużym repozytorium. */
+	head: { args: { readonly folder: string }; result: GitUnavailable | GitHead };
 	/** Użytkownik ufa repozytorium, do którego należy katalog. `root` pochodzi z odpowiedzi, którą widział. */
 	trust: { args: { readonly folder: string; readonly root: string }; result: void };
 	/** Treść pliku w podanej wersji. Bez wyniku, gdy w tej wersji go nie ma. */
@@ -235,4 +317,29 @@ export interface GitChannelCommands {
 	clean: { args: GitPaths; result: void };
 	/** `all` dodaje przedtem wszystkie zmiany. */
 	commit: { args: { readonly folder: string; readonly message: string; readonly all: boolean }; result: void };
+	/** Gałęzie i tagi, od ostatnio zmienionych. */
+	refs: { args: { readonly folder: string }; result: { readonly refs: readonly GitRef[]; readonly isIncomplete: boolean } };
+	/** `blocked` oznacza, że przełączenie nadpisałoby niezatwierdzone zmiany. */
+	checkout: { args: GitCheckout; result: 'done' | 'blocked' };
+	/** `notMerged` oznacza, że z gałęzią zniknęłyby commity, których nie ma nigdzie indziej. */
+	deleteBranch: { args: { readonly folder: string; readonly name: string; readonly force: boolean }; result: 'done' | 'notMerged' };
+	/** Przywraca ostatnio schowane zmiany. */
+	popStash: { args: { readonly folder: string }; result: void };
+	/** Bez `remote` pobiera z domyślnego serwera, a z `all` ze wszystkich. */
+	fetch: { args: { readonly folder: string; readonly remote: string | undefined; readonly all: boolean }; result: void };
+	/**
+	 * `maybeRebased`: na serwerze są te same zmiany w innych commitach. `diverged`: commity są po obu stronach, a Git nie wie,
+	 * jak je połączyć.
+	 */
+	pull: { args: GitPull; result: 'done' | 'maybeRebased' | 'diverged' };
+	/** Wysyła bieżącą gałąź tam, skąd się ją pobiera. */
+	push: { args: { readonly folder: string }; result: void };
+	/** Tworzy bieżącą gałąź na innym serwerze i ją z nią łączy. */
+	publish: { args: { readonly folder: string; readonly remote: string }; result: void };
+	/** Kontynuuje rebase po rozwiązaniu konfliktów. */
+	continueRebase: { args: { readonly folder: string }; result: void };
+	/** Rezygnuje z rozpoczętego scalania albo rebase i wraca do stanu sprzed niego. */
+	abort: { args: { readonly folder: string }; result: void };
+	/** Bez `answer` jest to odmowa, która przerywa polecenie. */
+	answer: { args: { readonly id: number; readonly answer: string | undefined }; result: void };
 }

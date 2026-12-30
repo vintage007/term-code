@@ -2,18 +2,34 @@ import type { ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, MAX_FILE_BYTES, MAX_GIT_CHANGES } from '../shared/limits.js';
-import type { GitChange, GitChangeType, GitRepositoryStatus, GitState, GitVersion } from '../shared/protocol.js';
+import type {
+	GitChange,
+	GitChangeType,
+	GitChannelCommands,
+	GitCheckout,
+	GitHead,
+	GitPull,
+	GitRepositoryStatus,
+	GitState,
+	GitUnavailable,
+	GitVersion,
+} from '../shared/protocol.js';
 import {
+	CancellationError,
 	findGit,
 	Git,
 	GitError,
 	GitErrorCodes,
 	type CancellationToken,
 	type IFileStatus,
+	type IGitOptions,
 	type ILogService,
 	type Repository,
 	type SpawnOptions,
 } from '../upstream/git.js';
+import type { Askpass } from './askpass.js';
+import * as branches from './gitBranches.js';
+import { readableError } from './gitErrors.js';
 import type { TrustStore } from './trust.js';
 
 /**
@@ -24,35 +40,79 @@ const ENVIRONMENT: NodeJS.ProcessEnv = {
 	GIT_DIR: undefined,
 	GIT_WORK_TREE: undefined,
 	GIT_PREFIX: undefined,
-	// Nazwa pliku to tylko nazwa. Bez tego odrzucenie zmian w `a*.txt` objęłoby też `ab.txt`.
-	GIT_LITERAL_PATHSPECS: '1',
-	// O hasło Git i `gpg` pytałyby wprost na ekranie, który zajmuje program.
+	// O hasło Git i `gpg` pytałyby wprost na ekranie, który zajmuje program. Git i SSH pytają przez `Askpass`.
 	GIT_TERMINAL_PROMPT: '0',
 	GPG_TTY: undefined,
 };
-/** Te polecenia tylko czytają repozytorium. Pozostałe mogą trwać dłużej, np. przez testy uruchamiane przy commicie. */
-const READING_COMMANDS: ReadonlySet<string> = new Set(['cat-file', 'config', 'ls-files', 'ls-tree', 'rev-parse', 'show', 'status']);
+/** Nazwa pliku to tylko nazwa. Bez tego odrzucenie zmian w `a*.txt` objęłoby też `ab.txt`. */
+const LITERAL_PATHS: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
+/**
+ * Tym poleceniom nie podajemy nazw plików, a uruchamiają zaczepy i inne polecenia Gita, które używają wzorców. `stash`
+ * zostawiałby wtedy na miejscu nowe pliki, bo sprząta je przez `git clean :/`.
+ */
+const COMMANDS_WITHOUT_PATHS: ReadonlySet<string> = new Set(['commit', 'fetch', 'merge', 'pull', 'push', 'rebase', 'stash']);
+
+/**
+ * Te polecenia tylko czytają repozytorium, więc nie pytają o hasła: część z nich program wykonuje sam co kilka sekund.
+ * Pozostałe mogą trwać dłużej, np. przez testy uruchamiane przy commicie.
+ */
+const READING_COMMANDS: ReadonlySet<string> = new Set([
+	'cat-file',
+	'config',
+	'for-each-ref',
+	'log',
+	'ls-files',
+	'ls-tree',
+	'remote',
+	'rev-parse',
+	'show',
+	'status',
+	'symbolic-ref',
+]);
+
+/** Nazwa polecenia. VS Code poprzedza niektóre ustawieniem, np. `-c user.useConfigOnly=true commit`. */
+const commandOf = ([first = '', , ...rest]: readonly string[]): string => (first === '-c' ? commandOf(rest) : first);
 
 /** Git z VS Code, który nie może sięgnąć do terminala użytkownika i nie działa bez końca. */
 class TerminalSafeGit extends Git {
+	constructor(
+		options: IGitOptions,
+		private readonly askpass: Askpass,
+	) {
+		super(options);
+	}
+
 	override spawn(args: string[], options: SpawnOptions = {}): ChildProcess {
+		const command = commandOf(args),
+			isReading = READING_COMMANDS.has(command);
+		const stop = (error: Error): void => {
+			child.emit('error', error);
+			child.kill();
+		};
+		const questions = isReading ? undefined : this.askpass.open(() => stop(new CancellationError()));
 		// Osobna sesja nie ma terminala, więc ani Git, ani uruchomiony przez niego program nie zapyta o nic na ekranie.
-		const child = super.spawn(args, { ...options, detached: true, env: { ...options.env, ...ENVIRONMENT } }),
-			[command = ''] = args;
-		const fail = (reason: string): boolean => child.emit('error', new Error(`git ${command} ${reason}`));
-		const timer = setTimeout(
-			() => {
-				fail('did not finish in time');
-				child.kill();
+		const child = super.spawn(args, {
+			...options,
+			detached: true,
+			env: {
+				...options.env,
+				...ENVIRONMENT,
+				...(COMMANDS_WITHOUT_PATHS.has(command) ? {} : LITERAL_PATHS),
+				...questions?.environment,
 			},
-			READING_COMMANDS.has(command) ? GIT_READ_TIMEOUT_MS : GIT_WRITE_TIMEOUT_MS,
-		);
-		child.once('error', () => clearTimeout(timer));
-		child.prependOnceListener('exit', (_code, signal) => {
+		});
+		const fail = (reason: string): Error => new Error(`git ${command} ${reason}`);
+		const timer = setTimeout(() => stop(fail('did not finish in time')), isReading ? GIT_READ_TIMEOUT_MS : GIT_WRITE_TIMEOUT_MS);
+		const finish = (): void => {
 			clearTimeout(timer);
+			questions?.close();
+		};
+		child.once('error', finish);
+		child.prependOnceListener('exit', (_code, signal) => {
+			finish();
 			// VS Code patrzy tylko na kod wyjścia, a proces przerwany z zewnątrz go nie ma i uchodziłby za udany.
 			if (signal && !child.killed) {
-				fail(`was stopped by ${signal}`);
+				child.emit('error', fail(`was stopped by ${signal}`));
 			}
 		});
 		return child;
@@ -111,6 +171,9 @@ export function toChanges({ x, y, path: first, rename }: IFileStatus): GitChange
 const REVISIONS: Readonly<Record<GitVersion, string>> = { head: 'HEAD', index: ':0' };
 const SUBMODULE_MODE = '160000';
 
+/** Komunikaty warstwy Gita z VS Code opisują zwykłe stany, np. brak innego serwera, i trafiałyby do dziennika co kilka sekund. */
+const SILENT_LOG = { trace: () => undefined, info: () => undefined, warn: () => undefined };
+
 /** Gdy inny proces zajmuje repozytorium, VS Code próbuje najwyżej tyle razy, za każdym razem po dłuższej przerwie. */
 const MAX_LOCK_ATTEMPTS = 10,
 	LOCK_DELAY_MS = 50;
@@ -124,10 +187,19 @@ export class GitRepositories {
 
 	constructor(
 		private readonly trusted: TrustStore,
+		private readonly askpass: Askpass,
 		private readonly log: ILogService,
 	) {}
 
-	async status(folder: string, token: CancellationToken): Promise<GitState> {
+	status(folder: string, token: CancellationToken): Promise<GitState> {
+		return this.inspect(folder, (root, repository) => readStatus(root, repository, token));
+	}
+	head(folder: string): Promise<GitUnavailable | GitHead> {
+		return this.inspect(folder, branches.readHead);
+	}
+
+	/** Czyta repozytorium albo mówi, dlaczego się nie da. */
+	private async inspect<T>(folder: string, read: (root: string, repository: Repository) => Promise<T>): Promise<GitUnavailable | T> {
 		const root = await findRoot(folder);
 		if (root === undefined) {
 			return { kind: 'none' };
@@ -140,7 +212,7 @@ export class GitRepositories {
 			return { kind: 'missing' };
 		}
 		try {
-			return await readStatus(root, await this.open(root), token);
+			return await read(root, await this.open(root));
 		} catch (error) {
 			if (error instanceof GitError && error.gitErrorCode === GitErrorCodes.NotAGitRepository) {
 				// Np. pusty katalog o nazwie `.git`.
@@ -202,13 +274,48 @@ export class GitRepositories {
 		await this.change(folder, repository => repository.commit(message));
 	}
 
-	private async change(folder: string, action: (repository: Repository) => Promise<void>): Promise<void> {
+	async refs(folder: string): Promise<GitChannelCommands['refs']['result']> {
+		const repository = await this.trustedRepository(folder);
+		return run(() => branches.readRefs(repository));
+	}
+	checkout({ folder, ...target }: GitCheckout): Promise<'done' | 'blocked'> {
+		return this.change(folder, repository => branches.checkout(repository, target));
+	}
+	deleteBranch(folder: string, name: string, force: boolean): Promise<'done' | 'notMerged'> {
+		return this.change(folder, repository => branches.deleteBranch(repository, name, force));
+	}
+	popStash(folder: string): Promise<void> {
+		return this.change(folder, branches.popStash);
+	}
+	continueRebase(folder: string): Promise<void> {
+		return this.change(folder, repository => repository.rebaseContinue());
+	}
+	abort(folder: string): Promise<void> {
+		return this.change(folder, branches.abort);
+	}
+	fetch(folder: string, remote: string | undefined, all: boolean): Promise<void> {
+		return this.transfer(folder, repository => branches.fetch(repository, remote, all));
+	}
+	pull({ folder, ...options }: GitPull): Promise<GitChannelCommands['pull']['result']> {
+		return this.transfer(folder, repository => branches.pull(repository, options));
+	}
+	push(folder: string): Promise<void> {
+		return this.transfer(folder, branches.push);
+	}
+	publish(folder: string, remote: string): Promise<void> {
+		return this.transfer(folder, repository => branches.publish(repository, remote));
+	}
+
+	private async change<T>(folder: string, action: (repository: Repository) => Promise<T>): Promise<T> {
 		const repository = await this.trustedRepository(folder),
-			change = this.writing.then(() => retryWhenLocked(() => action(repository)));
+			change = this.writing.then(() => run(() => action(repository)));
 		this.writing = change.catch(() => undefined);
-		await change.catch(error => {
-			throw readableError(error);
-		});
+		return change;
+	}
+	/** Inny serwer może długo nie odpowiadać albo czekać na hasło, więc pozostałe zmiany na to nie czekają. */
+	private async transfer<T>(folder: string, action: (repository: Repository) => Promise<T>): Promise<T> {
+		const repository = await this.trustedRepository(folder);
+		return run(() => action(repository));
 	}
 
 	private async trustedRepository(folder: string): Promise<Repository> {
@@ -239,12 +346,12 @@ export class GitRepositories {
 		if ((await fs.realpath(await git.getRepositoryRoot(root))) !== realRoot) {
 			throw new GitError({ message: 'Not a git repository', gitErrorCode: GitErrorCodes.NotAGitRepository });
 		}
-		return git.open(root, realRoot === root ? undefined : realRoot, await git.getRepositoryDotGit(root), this.log);
+		return git.open(root, realRoot === root ? undefined : realRoot, await git.getRepositoryDotGit(root), SILENT_LOG);
 	}
 
 	private findGit(): Promise<Git> {
 		this.git ??= findGit([], () => true, this.log).then(
-			({ path: gitPath, version }) => new TerminalSafeGit({ gitPath, version, userAgent: 'term-code' }),
+			({ path: gitPath, version }) => new TerminalSafeGit({ gitPath, version, userAgent: 'term-code' }, this.askpass),
 		);
 		this.git.catch(() => (this.git = undefined));
 		return this.git;
@@ -268,61 +375,30 @@ async function findRoot(folder: string): Promise<string | undefined> {
 }
 
 async function readStatus(root: string, repository: Repository, cancellationToken: CancellationToken): Promise<GitRepositoryStatus> {
-	const gitDirectory = repository.dotGit.path;
-	const [{ status, didHitLimit }, head, commit, index, isMerging] = await Promise.all([
+	const [{ status, didHitLimit }, head, index] = await Promise.all([
 		repository.getStatus({ limit: MAX_GIT_CHANGES, untrackedChanges: 'mixed', cancellationToken }),
-		repository.getHEAD().catch(() => undefined),
-		// `revParse` z VS Code czyta plik `HEAD` i zamiast commita zwraca nazwę gałęzi.
-		repository.exec(['rev-parse', '--verify', '--quiet', 'HEAD']).then(
-			({ stdout }) => stdout.trim(),
-			() => undefined,
-		),
-		fs.stat(path.join(gitDirectory, 'index')).catch(() => undefined),
-		fs.stat(path.join(gitDirectory, 'MERGE_HEAD')).then(
-			() => true,
-			() => false,
-		),
+		branches.readHead(root, repository),
+		fs.stat(path.join(repository.dotGit.path, 'index')).catch(() => undefined),
 	]);
 	return {
-		kind: 'ready',
-		root,
-		branch: head?.name,
-		commit,
-		isMerging,
+		...head,
 		changes: status.flatMap(toChanges),
 		isIncomplete: didHitLimit,
-		version: [commit, index?.mtimeMs, index?.size].join(':'),
+		version: [head.commit, index?.mtimeMs, index?.size].join(':'),
 	};
 }
 
-async function retryWhenLocked(action: () => Promise<void>): Promise<void> {
+/** Wykonuje działanie, a gdy inny proces zajmuje repozytorium, czeka na nie. Błąd opisuje słowami Gita. */
+async function run<T>(action: () => Promise<T>): Promise<T> {
 	for (let attempt = 1; ; attempt++) {
 		try {
-			await action();
-			return;
+			return await action();
 		} catch (error) {
 			const isLocked = error instanceof GitError && error.gitErrorCode === GitErrorCodes.RepositoryIsLocked;
 			if (!isLocked || attempt > MAX_LOCK_ATTEMPTS) {
-				throw error;
+				throw readableError(error);
 			}
 			await new Promise(resolve => setTimeout(resolve, attempt ** 2 * LOCK_DELAY_MS));
 		}
 	}
-}
-
-const MAX_ERROR_LENGTH = 500;
-
-/** Protokół przekazuje klientowi tylko komunikat, a powód jest w tym, co wypisał Git. */
-function readableError(error: unknown): unknown {
-	if (!(error instanceof GitError)) {
-		return error;
-	}
-	if (error.gitErrorCode === GitErrorCodes.NoUserNameConfigured || error.gitErrorCode === GitErrorCodes.NoUserEmailConfigured) {
-		return new Error('Make sure you configure your "user.name" and "user.email" in git.', { cause: error });
-	}
-	const lines = `${error.stderr ?? ''}\n${error.stdout ?? ''}`
-		.split(/[\r\n]+/)
-		.map(line => line.trim().replace(/^(error|fatal): /, ''))
-		.filter(line => line && !line.startsWith('hint:'));
-	return new Error(`Git: ${lines.join(' ').slice(0, MAX_ERROR_LENGTH) || error.message}`, { cause: error });
 }

@@ -1,4 +1,13 @@
-import type { GitChange, GitRepositoryStatus, GitState } from '../../shared/protocol.js';
+import type {
+	GitChange,
+	GitChannelCommands,
+	GitCheckout,
+	GitHead,
+	GitPull,
+	GitRepositoryStatus,
+	GitState,
+	GitUnavailable,
+} from '../../shared/protocol.js';
 import { Disposable, Emitter, toDisposable, URI } from '../../upstream/editor.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 
@@ -16,6 +25,12 @@ export type RepositoryState =
 	| { readonly kind: 'loading' }
 	| { readonly kind: 'error'; readonly message: string };
 
+/** Co widać na ekranie: listę zmian lub porównanie, sam pasek stanu z gałęzią albo nic z Gita. */
+export type WatchedPart = 'changes' | 'head' | 'nothing';
+
+/** Długie działanie, którego postęp widać i którego nie wolno zacząć drugi raz. */
+export type GitActivity = 'checkout' | 'sync';
+
 /** Repozytorium otwartego katalogu, takie jak widzi je serwer. */
 export class GitRepository extends Disposable {
 	private readonly didChange = this._register(new Emitter<void>());
@@ -26,7 +41,9 @@ export class GitRepository extends Disposable {
 
 	private folder: URI | undefined;
 	private current: RepositoryState = { kind: 'noFolder' };
-	private isWatched = false;
+	private currentHead: GitHead | undefined;
+	private currentActivity: GitActivity | undefined;
+	private watched: WatchedPart = 'nothing';
 	private timer: NodeJS.Timeout | undefined;
 	private loading: Promise<void> = Promise.resolve();
 	private queued: Promise<void> | undefined;
@@ -43,6 +60,13 @@ export class GitRepository extends Disposable {
 	get status(): GitRepositoryStatus | undefined {
 		return this.current.kind === 'ready' ? this.current : undefined;
 	}
+	/** Gałąź i jej połączenie z innym serwerem. Może być nowsze niż `status`, gdy listy zmian nie widać. */
+	get head(): GitHead | undefined {
+		return this.currentHead;
+	}
+	get activity(): GitActivity | undefined {
+		return this.currentActivity;
+	}
 	/** Trwa zmiana w repozytorium, np. commit z testami. */
 	get isChanging(): boolean {
 		return this.runningChanges > 0;
@@ -50,20 +74,22 @@ export class GitRepository extends Disposable {
 
 	setFolder(folder: URI | undefined): void {
 		this.folder = folder;
+		this.currentHead = undefined;
 		this.update({ kind: folder ? 'loading' : 'noFolder' });
-		if (this.isWatched) {
-			void this.refresh();
-		}
+		this.refreshWatched();
 	}
 
-	/** Pyta serwer tylko wtedy, gdy wynik widać na ekranie. */
-	setWatched(isWatched: boolean): void {
-		if (isWatched !== this.isWatched) {
-			this.isWatched = isWatched;
+	/** Pyta serwer tylko o to, co widać na ekranie. Lista zmian w dużym repozytorium powstaje długo, a gałąź od razu. */
+	setWatched(watched: WatchedPart): void {
+		if (watched !== this.watched) {
+			this.watched = watched;
 			clearTimeout(this.timer);
-			if (isWatched) {
-				void this.refresh();
-			}
+			this.refreshWatched();
+		}
+	}
+	private refreshWatched(): void {
+		if (this.watched !== 'nothing') {
+			void (this.watched === 'changes' ? this.refresh() : this.refreshHead());
 		}
 	}
 
@@ -71,23 +97,40 @@ export class GitRepository extends Disposable {
 	refresh(): Promise<void> {
 		this.queued ??= this.loading.then(() => {
 			this.queued = undefined;
-			this.loading = this.load();
+			this.loading = this.load('status');
 			return this.loading;
 		});
 		return this.queued;
 	}
+	/** Odświeża samą gałąź i ją zwraca, o ile repozytorium jest i użytkownik mu ufa. */
+	async refreshHead(): Promise<GitHead | undefined> {
+		await (this.queued ?? (this.loading = this.loading.then(() => this.load('head'))));
+		return this.currentHead;
+	}
 
 	/** Coś się zmieniło na dysku. */
 	refreshSoon(): void {
-		if (this.isWatched) {
+		if (this.watched === 'changes') {
 			this.schedule(REFRESH_DELAY_MS);
 		}
 	}
 
+	/** Wykonuje działanie, które może składać się z kilku zmian, i mówi w tym czasie, że trwa. */
+	async during<T>(activity: GitActivity, action: () => Promise<T>): Promise<T> {
+		this.currentActivity = activity;
+		this.didChange.fire();
+		try {
+			return await action();
+		} finally {
+			this.currentActivity = undefined;
+			this.didChange.fire();
+		}
+	}
+
 	async trust(): Promise<void> {
-		const { current, folder } = this;
-		if (current.kind === 'untrusted' && folder) {
-			await this.change(() => this.connection.git('trust', { folder: folder.path, root: current.root }));
+		const { current } = this;
+		if (current.kind === 'untrusted') {
+			await this.change(folder => this.connection.git('trust', { folder, root: current.root }));
 		}
 	}
 	stage(changes: readonly GitChange[]): Promise<void> {
@@ -112,8 +155,43 @@ export class GitRepository extends Disposable {
 		);
 	}
 	async commit(message: string, all: boolean): Promise<void> {
-		const folder = this.requireFolder();
-		await this.change(() => this.connection.git('commit', { folder, message, all }));
+		await this.change(folder => this.connection.git('commit', { folder, message, all }));
+	}
+
+	async refs(): Promise<GitChannelCommands['refs']['result']> {
+		return this.connection.git('refs', { folder: this.requireFolder() });
+	}
+	checkout(target: Omit<GitCheckout, 'folder'>): Promise<'done' | 'blocked'> {
+		return this.change(folder => this.connection.git('checkout', { folder, ...target }));
+	}
+	deleteBranch(name: string, force: boolean): Promise<'done' | 'notMerged'> {
+		return this.change(folder => this.connection.git('deleteBranch', { folder, name, force }));
+	}
+	popStash(): Promise<void> {
+		return this.change(folder => this.connection.git('popStash', { folder }));
+	}
+	/** Bez nazwy pobiera z domyślnego serwera. */
+	fetch(remote?: string): Promise<void> {
+		return this.change(folder => this.connection.git('fetch', { folder, remote, all: false }));
+	}
+	fetchAll(): Promise<void> {
+		return this.change(folder => this.connection.git('fetch', { folder, remote: undefined, all: true }));
+	}
+	pull(options: Omit<GitPull, 'folder'>): Promise<GitChannelCommands['pull']['result']> {
+		return this.change(folder => this.connection.git('pull', { folder, ...options }));
+	}
+	push(): Promise<void> {
+		return this.change(folder => this.connection.git('push', { folder }));
+	}
+	publish(remote: string): Promise<void> {
+		return this.change(folder => this.connection.git('publish', { folder, remote }));
+	}
+	continueRebase(): Promise<void> {
+		return this.change(folder => this.connection.git('continueRebase', { folder }));
+	}
+	/** Rezygnuje z rozpoczętego scalania albo rebase. */
+	abort(): Promise<void> {
+		return this.change(folder => this.connection.git('abort', { folder }));
 	}
 
 	/** Treść pliku z ostatniego commita albo wybrana do następnego. */
@@ -142,17 +220,17 @@ export class GitRepository extends Disposable {
 		others: readonly string[] = [],
 	): Promise<void> {
 		if (changes.length) {
-			const folder = this.requireFolder(),
-				paths = [...changes.map(({ path }) => path), ...others];
-			await this.change(() => this.connection.git(command, { folder, paths }));
+			const paths = [...changes.map(({ path }) => path), ...others];
+			await this.change(folder => this.connection.git(command, { folder, paths }));
 		}
 	}
 
-	private async change(action: () => Promise<void>): Promise<void> {
+	private async change<T>(action: (folder: string) => Promise<T>): Promise<T> {
+		const folder = this.requireFolder();
 		this.runningChanges++;
 		this.didChange.fire();
 		try {
-			await action();
+			return await action(folder);
 		} finally {
 			this.runningChanges--;
 			await this.refresh();
@@ -160,7 +238,7 @@ export class GitRepository extends Disposable {
 		}
 	}
 
-	private async load(): Promise<void> {
+	private async load(command: 'status' | 'head'): Promise<void> {
 		clearTimeout(this.timer);
 		const { folder } = this,
 			start = Date.now();
@@ -168,25 +246,40 @@ export class GitRepository extends Disposable {
 			return;
 		}
 		const state = await this.connection
-			.git('status', { folder: folder.path })
-			.catch((error): RepositoryState => ({ kind: 'error', message: error.message }));
+			.git(command, { folder: folder.path })
+			.catch((error): { readonly kind: 'error'; readonly message: string } => ({ kind: 'error', message: error.message }));
 		if (this._store.isDisposed) {
 			return;
 		}
 		// W tym czasie użytkownik mógł otworzyć inny katalog.
 		if (this.folder === folder) {
-			this.update(state);
+			this.updateHead(state);
+			if (state.kind !== 'ready' || isStatus(state)) {
+				this.update(state);
+			}
 		}
-		if (this.isWatched) {
+		// Bez repozytorium na pasku stanu nie ma czego odświeżać. Gdy powstanie, zauważy je widok z listą zmian.
+		if (this.watched === 'changes' || (this.watched === 'head' && this.currentHead)) {
 			this.schedule(Math.max(POLL_MS, (Date.now() - start) * POLL_IDLE_FACTOR));
 		}
 	}
 
 	private schedule(delay: number): void {
 		clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.refresh(), delay);
+		this.timer = setTimeout(() => this.refreshWatched(), delay);
 	}
 
+	private updateHead(state: GitUnavailable | GitHead | { readonly kind: 'error' }): void {
+		if (state.kind === 'error' && this.currentHead) {
+			// Pojedyncze nieudane zapytanie, np. przy obciążonym dysku. Gałąź na pasku nie ma przez to migać.
+			return;
+		}
+		const head = state.kind === 'ready' ? toHead(state) : undefined;
+		if (JSON.stringify(head) !== JSON.stringify(this.currentHead)) {
+			this.currentHead = head;
+			this.didChange.fire();
+		}
+	}
 	private update(state: RepositoryState): void {
 		if (JSON.stringify(state) === JSON.stringify(this.current)) {
 			return;
@@ -199,3 +292,16 @@ export class GitRepository extends Disposable {
 		this.didChange.fire();
 	}
 }
+
+const isStatus = (head: GitHead): head is GitRepositoryStatus => 'changes' in head;
+const toHead = ({ kind, root, branch, tag, commit, upstream, remotes, isMerging, isRebasing }: GitHead): GitHead => ({
+	kind,
+	root,
+	branch,
+	tag,
+	commit,
+	upstream,
+	remotes,
+	isMerging,
+	isRebasing,
+});

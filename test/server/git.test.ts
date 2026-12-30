@@ -222,6 +222,13 @@ describe('Git na serwerze', () => {
 			await assert.rejects(git('commit', { message: 'x', all: true }), /was stopped by SIGKILL/);
 		});
 
+		it('zaczep repozytorium może używać wzorców nazw plików', async () => {
+			repository.write('a.txt', 'zmiana\n');
+			repository.write('.git/hooks/pre-commit', '#!/bin/sh\ntest "$(git ls-files "*.txt" | wc -l)" -eq 2\n');
+			fs.chmodSync(file('.git/hooks/pre-commit'), 0o755);
+			await git('commit', { message: 'x', all: true });
+		});
+
 		it('zaczep repozytorium nie ma dostępu do terminala', async () => {
 			repository.write('a.txt', 'zmiana\n');
 			repository.write('.git/hooks/pre-commit', '#!/bin/sh\nif (: </dev/tty) 2>/dev/null; then echo "jest terminal" >&2; exit 1; fi\n');
@@ -313,7 +320,7 @@ describe('Git na serwerze', () => {
 
 	describe('odrzuca niepoprawne polecenia', () => {
 		const cases: [string, string, unknown][] = [
-			['nieznane polecenie', 'push', {}],
+			['nieznane polecenie', 'gc', {}],
 			['nazwa z prototypu obiektu', 'toString', {}],
 			['brak argumentu', 'status', undefined],
 			['względny katalog', 'status', { folder: 'repo' }],

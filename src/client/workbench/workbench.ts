@@ -8,6 +8,7 @@ import {
 	EditorExtensionsRegistry,
 	EditorOption,
 	Emitter,
+	isCancellationError,
 	MutableDisposable,
 	toDisposable,
 	URI,
@@ -33,9 +34,14 @@ import { UserKeybindings } from '../keybindings/userKeybindings.js';
 import { BAR_MENUS, MenuBar } from '../menu/menuBar.js';
 import { menu, TITLE_BAR_ROWS, titleBar, type TitleBarMenu } from '../menu/renderer.js';
 import { TerminalPanel } from '../panel/terminalPanel.js';
+import { BranchActions, type GitHost } from '../scm/branchActions.js';
+import { CredentialPrompts } from '../scm/credentialPrompts.js';
 import { GitActions, type CommitScope } from '../scm/gitActions.js';
 import { GitRepository } from '../scm/gitRepository.js';
+import { CANCEL, type Question } from '../scm/messages.js';
+import { RemoteActions } from '../scm/remoteActions.js';
 import { SourceControlView } from '../scm/sourceControlView.js';
+import { gitStatusItems } from '../scm/statusItems.js';
 import { SearchView } from '../search/searchView.js';
 import { TextSearch } from '../search/textSearch.js';
 import { characterKey, type InputEvent, type KeyEvent } from '../terminal/input.js';
@@ -131,6 +137,8 @@ export class Workbench extends Disposable {
 	readonly search: SearchView;
 	readonly git: GitRepository;
 	readonly gitActions: GitActions;
+	readonly branches: BranchActions;
+	readonly remotes: RemoteActions;
 	readonly scm: SourceControlView;
 	readonly panel: TerminalPanel;
 	readonly fileOperations: FileOperations;
@@ -167,6 +175,8 @@ export class Workbench extends Disposable {
 	/** Pasek otworzyło samo wskazanie ikony, więc jej kliknięcie ma do niego przejść, a nie go schować. */
 	private isSideBarPeeked = false;
 	private dialog: OpenDialog | undefined;
+	/** Pytania, które czekają na odpowiedź na bieżące. Zadają je działania w tle, np. pobieranie commitów. */
+	private readonly waitingDialogs: OpenDialog[] = [];
 	/** To, co jest na wierzchu w narysowanej klatce. */
 	private overlay: Overlay | undefined;
 	private readonly mouse = new MouseDispatcher(
@@ -228,6 +238,9 @@ export class Workbench extends Disposable {
 		this._register(this.search.onDidChange(() => this.requestRender()));
 		this.git = this._register(new GitRepository(connection));
 		this.gitActions = this.createGitActions();
+		this.branches = new BranchActions(this.git, this.gitHost);
+		this.remotes = new RemoteActions(this.git, this.services.settings, this.gitHost);
+		this._register(new CredentialPrompts(connection, this.quickInput.service));
 		this.scm = this._register(this.createSourceControl());
 		this._register(this.scm.onDidChange(() => this.requestRender()));
 		this._register(this.git.onDidChangeVersion(() => this.reloadDiffs()));
@@ -457,7 +470,7 @@ export class Workbench extends Disposable {
 	private async writeAs(document: TextDocument): Promise<{ readonly target: URI; readonly written: WrittenCopy | undefined } | undefined> {
 		const suggested = async (): Promise<URI> =>
 			document.isUntitled ? URI.joinPath(this.newFileFolder ?? (await this.userHome()), document.name) : document.uri;
-		const target = await this.showFileDialog(async () => this.fileDialogs.saveAs(await suggested()));
+		const target = await this.pickIn(async () => this.fileDialogs.saveAs(await suggested()));
 		if (!target) {
 			return undefined;
 		}
@@ -780,7 +793,7 @@ export class Workbench extends Disposable {
 	//#region Katalog i okna wyboru pliku
 	/** Katalog zastępuje bieżący, a plik otwiera się na karcie. */
 	async openFileOrFolderDialog(): Promise<void> {
-		const picked = await this.showFileDialog(async () => this.fileDialogs.openFileOrFolder(await this.dialogFolder()));
+		const picked = await this.pickIn(async () => this.fileDialogs.openFileOrFolder(await this.dialogFolder()));
 		if (!picked) {
 			return;
 		}
@@ -793,7 +806,7 @@ export class Workbench extends Disposable {
 	}
 
 	async openFolderDialog(): Promise<void> {
-		const folder = await this.showFileDialog(async () => this.fileDialogs.openFolder(await this.dialogFolder()));
+		const folder = await this.pickIn(async () => this.fileDialogs.openFolder(await this.dialogFolder()));
 		if (folder) {
 			await this.openFolder(folder);
 		}
@@ -838,8 +851,8 @@ export class Workbench extends Disposable {
 		}
 	}
 
-	/** Otwiera okno i wstrzymuje klawisze, dopóki nie będzie gotowe na pisanie. */
-	private showFileDialog(open: () => Promise<URI | undefined>): Promise<URI | undefined> {
+	/** Zaczyna działanie, które pokaże listę wyboru, i wstrzymuje klawisze, dopóki lista nie będzie gotowa na pisanie. */
+	pickIn<T>(open: () => Promise<T>): Promise<T> {
 		const isReady = this.quickInput.whenNextReady(),
 			result = open();
 		void this.navigate(Promise.race([isReady, result])).catch(() => undefined);
@@ -1035,17 +1048,38 @@ export class Workbench extends Disposable {
 			},
 			openDiff: (source, moveFocus) => this.openDiff(source, moveFocus),
 			navigate: change => this.navigate(change),
-			ask: (message, detail, buttons) => this.ask(message, detail, buttons),
+			ask: question => this.askInGit(question),
 			notify: message => this.notify('info', message),
 			showStatus: message => this.showStatus(message),
 		});
+	}
+	private get gitHost(): GitHost {
+		return {
+			quickInput: this.quickInput.service,
+			requireHead: async () => {
+				const head = await this.git.refreshHead();
+				if (!head) {
+					// Widok mówi, dlaczego Git nie działa, i pozwala np. zaufać repozytorium.
+					this.showSourceControl();
+				}
+				return head;
+			},
+			ask: question => this.askInGit(question),
+			notify: message => this.notify('info', message),
+			showStatus: message => this.showStatus(message),
+		};
+	}
+	private async askInGit({ message, detail, answers }: Question): Promise<string | undefined> {
+		const answer = await this.ask(message, detail, [...answers, CANCEL]);
+		return answer === CANCEL ? undefined : answer;
 	}
 	private createSourceControl(): SourceControlView {
 		return new SourceControlView(this.services, this.git, this.gitActions, {
 			focus: () => this.showSourceControl(),
 			showMenu: menu => this.openContextMenu(menu),
 			navigate: action => this.navigate(action),
-			reportError: message => this.fail(message),
+			reportError: error => this.reportError(error),
+			execute: command => this.executeCommand(command),
 			keyLabel: command => this.keybindings.label(command),
 		});
 	}
@@ -1138,7 +1172,7 @@ export class Workbench extends Disposable {
 	/** Kopiuje z edytora albo pola tekstowego. Z palety poleceń dotyczy aktywnej karty. */
 	copy(): void {
 		const editor = this.clipboardTarget;
-		if (!editor) {
+		if (!editor || editor.isPassword) {
 			return;
 		}
 		const { viewModel } = editor,
@@ -1173,8 +1207,10 @@ export class Workbench extends Disposable {
 	}
 
 	cut(): void {
-		this.copy();
-		this.clipboardTarget?.trigger('keyboard', 'cut', undefined);
+		if (!this.clipboardTarget?.isPassword) {
+			this.copy();
+			this.clipboardTarget?.trigger('keyboard', 'cut', undefined);
+		}
 	}
 
 	paste(text = this.clipboard): void {
@@ -1240,13 +1276,13 @@ export class Workbench extends Disposable {
 	/** Pokazuje okno i czeka na wybór. Escape oznacza brak odpowiedzi. */
 	private ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined> {
 		return new Promise(resolve => {
-			this.dialog = {
+			const dialog: OpenDialog = {
 				message,
 				detail,
 				buttons,
 				focusedButton: 0,
 				answer: button => {
-					this.dialog = undefined;
+					this.dialog = this.waitingDialogs.shift();
 					this.requestRender();
 					resolve(button);
 				},
@@ -1259,6 +1295,11 @@ export class Workbench extends Disposable {
 					click: () => this.dialog?.answer(buttons[index]),
 				}),
 			};
+			if (this.dialog) {
+				this.waitingDialogs.push(dialog);
+			} else {
+				this.dialog = dialog;
+			}
 			this.requestRender();
 		});
 	}
@@ -1661,7 +1702,7 @@ export class Workbench extends Disposable {
 			if (isForShell && this.panel.sendKey(event)) {
 				return true;
 			}
-			void this.executeCommand(resolution.id, resolution.args).catch(error => this.fail(error.message));
+			this.run(this.executeCommand(resolution.id, resolution.args));
 		} else if (resolution.kind === 'chord') {
 			this.statusMessage = `(${resolution.label}) was pressed. Waiting for second key of chord...`;
 		} else if (resolution.failedChord) {
@@ -1798,7 +1839,13 @@ export class Workbench extends Disposable {
 
 	/** Wykonuje działanie, na które nikt nie czeka. */
 	private run(action: Promise<unknown>): void {
-		void action.catch(error => this.fail(error.message));
+		void action.catch(error => this.reportError(error));
+	}
+	/** Rezygnacja użytkownika, np. z podania hasła, nie jest błędem. */
+	private reportError(error: Error): void {
+		if (!isCancellationError(error)) {
+			this.fail(error.message);
+		}
 	}
 	//#endregion
 
@@ -1963,7 +2010,8 @@ export class Workbench extends Disposable {
 		this.overlay = undefined;
 		// Tylko wtedy ruch myszy może coś zmienić, więc poza tym nie obciąża łącza.
 		this.terminal.setHoverReporting(!this.isSideBarVisible);
-		this.git.setWatched((this.isSideBarVisible && this.sideBarView === 'scm') || this.diffEditor !== undefined);
+		const showsChanges = (this.isSideBarVisible && this.sideBarView === 'scm') || this.diffEditor !== undefined;
+		this.git.setWatched(showsChanges ? 'changes' : 'head');
 		if (columns < MIN_COLUMNS || rows < MIN_ROWS) {
 			screen.put(0, 0, [{ text: 'Terminal too small', fg: theme.color('editor.foreground'), bg: theme.color('editor.background') }]);
 			this.terminal.draw(undefined);
@@ -2021,7 +2069,7 @@ export class Workbench extends Disposable {
 			cursor ??= view.cursor && { x: editorX + view.cursor.x, y: panelY + view.cursor.y };
 		}
 		const statusY = TITLE_BAR_ROWS + this.bodyRows;
-		screen.put(0, statusY, views.statusBar(theme, columns, this.dragMessage ?? this.statusMessage, this.statusItems()));
+		screen.put(0, statusY, views.statusBar(theme, columns, this.dragMessage ?? this.statusMessage, this.statusItems(), this.gitItems));
 
 		if (this.notifications[0]) {
 			const { severity, message } = this.notifications[0],
@@ -2176,6 +2224,15 @@ export class Workbench extends Disposable {
 		return (root && uri.path.startsWith(root) ? uri.path.slice(root.length) : uri.path.slice(1)).split('/');
 	}
 
+	private get gitItems(): views.StatusBarItem[] {
+		const { head, activity } = this.git;
+		return head
+			? gitStatusItems(head, activity).map(({ text, command }) => ({
+					text,
+					target: command === undefined ? undefined : { click: () => this.run(this.executeCommand(command)) },
+				}))
+			: [];
+	}
 	private statusItems(): string[] {
 		const editor = this.activeEditor;
 		if (!editor) {

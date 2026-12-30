@@ -32,6 +32,7 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 | Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
 | Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny, a gdy jest schowany, wystarczy na nią [najechać](#więcej-miejsca-na-porównanie) |
 | Lista zmian Gita | kliknięcie pokazuje zmiany w pliku, podwójne do nich przechodzi; `+` wybiera do commita, `-` wycofuje, `↶` odrzuca zmiany |
+| Gałąź i `↻` na pasku stanu | kliknięcie [zmienia gałąź](#gałęzie), [pobiera i wysyła commity](#pobieranie-i-wysyłanie-pull-i-push) |
 | Listy, pola, przyciski, menu na pasku, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy innego menu od razu je otwiera |
 | Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
 | Lista skrótów | podwójne kliknięcie zmienia skrót |
@@ -317,7 +318,7 @@ Na liście zmian:
 - **Odrzuconych zmian nie da się odzyskać.** Plik wraca do wersji wybranej do commita, a gdy jej nie ma, do ostatniego commita.
 - **Commit obejmuje to, co jest na dysku.** O niezapisane pliki program zapyta.
 - **Zmiany zrobione w terminalu**, np. przez `git add`, lista pokaże po kilku sekundach. `F1` i „Git: Refresh” odświeża ją od razu.
-- **Konflikt** (`!`) otwiera się jako zwykły plik. Popraw go, zapisz i naciśnij `+`.
+- **Konflikt** (`!`) otwiera się jako zwykły plik. [Jak go rozwiązać](#gdy-jest-konflikt).
 - Z palety (`F1`) działają też polecenia dla otwartego pliku, np. „Git: Open Changes” i „Git: Stage Changes”.
 
 ### Co się zmieniło
@@ -334,6 +335,75 @@ Zmiany widać w dwóch kolumnach: po lewej poprzednia wersja, po prawej nowa. Us
 - **Po prawej możesz od razu poprawiać plik** i zapisać go przez `Ctrl+S`. Lewa strona jest tylko do odczytu, tak samo jak obie strony pliku wybranego już do commita.
 - Na drugą stronę przejdziesz kliknięciem albo przez `F1` i „Focus Other Side of Comparison”.
 - `F1` i „Git: Open File” otwiera sam plik w tym samym miejscu.
+
+### Gałęzie
+
+Bieżącą gałąź widać na dole okna, na pasku stanu, przy znaku `⎇`. Żeby ją zmienić:
+
+1. Naciśnij `F1`, wpisz `checkout` i naciśnij `Enter`. Myszą wystarczy kliknąć nazwę gałęzi na dole.
+2. Wpisz początek nazwy albo wybierz gałąź strzałkami. Na liście są gałęzie z tego komputera, z serwera („remote branches”) i tagi, od ostatnio zmienionych.
+3. Naciśnij `Enter`. Otwarte pliki pokażą treść z tej gałęzi.
+
+Żeby **utworzyć nową gałąź**, na tej samej liście wpisz jej nazwę i wybierz „+ Create new branch...”. Powstaje w bieżącym miejscu. „+ Create new branch from...” pyta najpierw, od której gałęzi zacząć.
+
+Żeby **usunąć gałąź**, naciśnij `F1` i wybierz „Git: Delete Branch...”. Gdy zniknęłyby z nią commity, których nie ma nigdzie indziej, program zapyta.
+
+**Masz niezatwierdzone zmiany w plikach, które różnią się na drugiej gałęzi?** Program zapyta, co z nimi zrobić:
+
+| Przycisk | Co się stanie |
+|---|---|
+| `Stash & Checkout` | zmiany zostaną schowane na później; przywraca je `F1` i „Git: Pop Latest Stash” |
+| `Migrate` | zmiany przejdą na drugą gałąź |
+| `Force Checkout` | zmiany znikną **na stałe**; program zapyta jeszcze raz |
+| `Cancel` | nic się nie zmieni |
+
+### Pobieranie i wysyłanie (pull i push)
+
+Obok gałęzi na pasku stanu widać połączenie z serwerem, np. GitLabem:
+
+| Znak | Znaczenie |
+|---|---|
+| `↻` | tu i na serwerze jest to samo |
+| `↻ 1↓ 2↑` | 1 commit czeka do pobrania, 2 do wysłania |
+| `⇡ Publish` | gałęzi nie ma jeszcze na serwerze |
+
+Najprościej jest **pobrać i wysłać naraz**: kliknij ten znak albo naciśnij `F1`, wpisz `git sync` i naciśnij `Enter`. Po commicie to samo robi przycisk nad listą zmian: „↻ Sync Changes”, a dla nowej gałęzi „⇡ Publish Branch”.
+
+Osobno działają, też z palety (`F1`):
+
+| Polecenie | Działanie |
+|---|---|
+| „Git: Fetch” | sprawdź, co nowego na serwerze; pliki się nie zmieniają |
+| „Git: Pull” | pobierz commity |
+| „Git: Pull (Rebase)” | pobierz commity, a swoje umieść za nimi |
+| „Git: Push” | wyślij swoje commity |
+| „Git: Publish Branch...” | wyślij nową gałąź |
+
+- **Liczba do pobrania pochodzi z ostatniego sprawdzenia.** Program sam nie łączy się z serwerem, więc najpierw użyj „Git: Fetch”.
+- **Pobieranie i wysyłanie trwa w tle.** Na dole widać wtedy „Syncing...”, a Ty możesz dalej pisać.
+- **„have new commits”**: commity są i u Ciebie, i na serwerze. `Merge` łączy je dodatkowym commitem, a `Rebase` umieszcza Twoje za tymi z serwera.
+
+### Hasło, token i klucz SSH
+
+Gdy serwer o coś zapyta, u góry okna pojawi się pole. Wpisz odpowiedź i naciśnij `Enter`. `Escape` przerywa pobieranie lub wysyłanie.
+
+- **Hasła i tokenu nie widać**: zamiast znaków są kropki. Nie da się ich też skopiować.
+- **GitLab i GitHub** zwykle nie przyjmują hasła do konta. W pole hasła wklej token dostępu.
+- **Program niczego nie zapamiętuje.** Żeby nie wpisywać hasła za każdym razem, użyj `ssh-agent` albo ustawienia Gita `credential.helper`. Na Macu Git zwykle sam zapisuje hasło w pęku kluczy.
+- **Pierwsze połączenie przez SSH** wymaga zgody: porównaj odcisk („fingerprint”) z podanym przez administratora serwera, strzałką wybierz „yes” i naciśnij `Enter`. Sam `Enter` oznacza „no”.
+
+### Gdy jest konflikt
+
+Ten sam fragment zmieniono u Ciebie i na serwerze. Program powie „There are merge conflicts”, a przy gałęzi pojawi się „(Merging)” albo „(Rebasing)”.
+
+1. Otwórz widok Gita: `Ctrl+K G`. Pliki z konfliktem są w grupie „Merge Changes” i mają `!`.
+2. Otwórz plik przez `Enter`. Twoja wersja i wersja z serwera są między znakami `<<<<<<<`, `=======` i `>>>>>>>`. Zostaw właściwą treść, a te znaki usuń.
+3. Zapisz plik (`Ctrl+S`), wróć na listę i naciśnij `+`.
+4. Gdy wszystkie pliki są gotowe:
+   - przy „(Merging)” wpisz opis i zrób commit,
+   - przy „(Rebasing)” naciśnij przycisk „✓ Continue”. Opis zostaje z Twojego commita. Następny commit też może mieć konflikt.
+
+Żeby zrezygnować i wrócić do stanu sprzed pobrania, naciśnij `F1` i wybierz „Git: Abort Merge” albo „Git: Abort Rebase”.
 
 ### Więcej miejsca na porównanie
 

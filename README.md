@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe, mysz oraz pierwsza część Gita: lista zmian, porównanie obok siebie, odrzucanie zmian i commit. Następne będą gałęzie, `pull` i `push`.
+Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe, mysz oraz Git: lista zmian, porównanie obok siebie, commit, gałęzie, `pull` i `push`.
 
 ## Uruchomienie
 
@@ -37,7 +37,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
 | `Ctrl+Shift+F`, `Ctrl+Shift+H` | szukaj, zamień w projekcie; bez rozszerzonych klawiszy: `F1` i „Find in Files” |
 | `F4`, `Shift+F4` | następne, poprzednie trafienie w projekcie |
-| `Ctrl+K G` | Git: zmienione pliki; `+` wybiera do commita, `-` wycofuje, `Spacja` pokazuje zmiany; [jak zrobić commit](docs/keymap.md#jak-zrobić-commit) |
+| `Ctrl+K G` | Git: zmienione pliki; `+` wybiera do commita, `-` wycofuje, `Spacja` pokazuje zmiany; [jak zrobić commit](docs/keymap.md#jak-zrobić-commit), [zmienić gałąź](docs/keymap.md#gałęzie), [pobrać i wysłać zmiany](docs/keymap.md#pobieranie-i-wysyłanie-pull-i-push) |
 | `F7`, `Shift+F7` | następna, poprzednia zmiana w porównaniu |
 | `Tab`, `Spacja` przy szukaniu | przejdź do opcji, włącz lub wyłącz |
 | `Ctrl+S`, `Ctrl+K S` | zapisz, zapisz wszystko |
@@ -81,9 +81,10 @@ Git to program `git` zainstalowany na serwerze. Uruchamia go warstwa poleceń z 
 - Serwer słucha tylko na gnieździe Unix w prywatnym katalogu i wymaga jednorazowego tokenu. Nie otwiera portów i kończy się razem z klientem.
 - Powłoka działa na serwerze, a jej sekwencje sterujące wykonuje emulator wewnątrz programu. Nie trafiają do Twojego terminala, więc program w panelu nie zmieni np. zawartości schowka. Zdarzenia myszy dostaje tylko wtedy, gdy sam o nie poprosi, i tylko z obszaru panelu.
 - Treść plików trafia na ekran tylko po zamianie znaków sterujących na widoczne. Komunikaty bibliotek są wyciszone, dopóki program zajmuje ekran.
-- Gita program uruchamia dopiero wtedy, gdy zaufasz repozytorium, bo jego ustawienia mogą wskazywać programy do wykonania. Zgody są w `~/.term-code/trusted-folders.json`. Git nie ma dostępu do Twojego terminala, więc ani on, ani skrypt uruchomiony przy commicie nie zapyta o nic na ekranie.
+- Gita program uruchamia dopiero wtedy, gdy zaufasz repozytorium, bo jego ustawienia mogą wskazywać programy do wykonania. Zgody są w `~/.term-code/trusted-folders.json`. Git nie ma dostępu do Twojego terminala, więc ani on, ani skrypt uruchomiony przy commicie nie zapyta o nic wprost na ekranie.
+- O hasła do serwerów Git i SSH pytają w oknie programu, przez gniazdo Unix w tym samym prywatnym katalogu. Pytać może tylko trwające polecenie Gita, które zna jednorazowy token. Haseł program nie pokazuje, nie zapisuje i nie umieszcza w dzienniku; zapamiętać je może sam Git, jeśli ma ustawiony `credential.helper`.
 - Odrzucenie zmian w Gicie jest trwałe i zawsze wymaga potwierdzenia.
-- Program nie zbiera telemetrii i nie łączy się z siecią.
+- Program nie zbiera telemetrii i sam nie łączy się z siecią. Z serwerem Gita łączy się tylko na Twoje polecenie.
 - Usuwanie jest trwałe, bo serwer nie ma kosza, i zawsze wymaga potwierdzenia. Pliki znikają od razu, bez kopii w `/tmp`, a z dowiązania znika tylko ono.
 - Kopiowanie niczego nie zastępuje, a kopia pojawia się dopiero w całości i bez bitów `setuid` i `setgid`. Przeniesienie nie zastępuje niczego bez pytania. Na inny dysk trafia najpierw pełna kopia, a dopiero potem znika źródło, także bez śladu w `/tmp`.
 - Zapis zachowuje właściciela, uprawnienia i dowiązania. Pliku zmienionego przez kogoś innego nie nadpisuje bez pytania.

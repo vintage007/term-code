@@ -54,8 +54,8 @@ export class FindWidget extends Disposable implements EditorHeader {
 		super();
 		// Kontroler dostaje edytor z `TerminalCodeEditor.getContribution`.
 		this.editor = editor as unknown as TerminalCodeEditor;
-		this.findInput = this._register(new TextInput(this.editor.services, 'Find', this.editor));
-		this.replaceInput = this._register(new TextInput(this.editor.services, 'Replace', this.editor));
+		this.findInput = this._register(new TextInput(this.editor.services, 'Find', { owner: this.editor }));
+		this.replaceInput = this._register(new TextInput(this.editor.services, 'Replace', { owner: this.editor }));
 		this._register(this.findInput.onDidChange(searchString => this.changeState({ searchString }, true)));
 		this._register(this.replaceInput.onDidChange(replaceString => this.changeState({ replaceString }, false)));
 		for (const [stop, input] of [

@@ -9,6 +9,7 @@ import {
 	TERMINAL_CHANNEL,
 	type EnvironmentChannelCommands,
 	type GitChannelCommands,
+	type GitChannelEvents,
 	type RecoveryChannelCommands,
 	type SearchChannelCommands,
 	type SearchChannelEvents,
@@ -71,6 +72,7 @@ export interface ServerConnection {
 		args: TerminalChannelEvents[K]['args'],
 	): Event<TerminalChannelEvents[K]['event']>;
 	git<K extends keyof GitChannelCommands>(command: K, args: GitChannelCommands[K]['args']): Promise<GitChannelCommands[K]['result']>;
+	onGitEvent<K extends keyof GitChannelEvents>(event: K, args: GitChannelEvents[K]['args']): Event<GitChannelEvents[K]['event']>;
 	dispose(): void;
 }
 
@@ -150,6 +152,7 @@ export async function connect({ socketPath, token, pathCaseSensitive }: Connecti
 		terminal: (command, args) => channel(TERMINAL_CHANNEL).call(command, args),
 		onTerminalEvent: (event, args) => channel(TERMINAL_CHANNEL).listen(event, args),
 		git: (command, args) => channel(GIT_CHANNEL).call(command, args),
+		onGitEvent: (event, args) => channel(GIT_CHANNEL).listen(event, args),
 		dispose: () => {
 			files.dispose();
 			connection.dispose();
