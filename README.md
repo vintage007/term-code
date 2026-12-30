@@ -6,7 +6,7 @@ Projekt nie jest produktem Microsoftu ani nie jest przez niego wspierany.
 
 ## Stan
 
-Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe, mysz oraz Git: lista zmian, porównanie obok siebie, commit, historia z odwracaniem i kopiowaniem commitów, gałęzie, `pull` i `push`.
+Działa pierwsza część wersji lokalnej: menu File, Edit i Selection, eksplorator z tworzeniem, kopiowaniem, przenoszeniem, zmianą nazwy i usuwaniem plików, karty, edycja z kolorowaniem i poleceniami VS Code, zapis z ochroną przed utratą danych, paleta poleceń, szybkie otwieranie plików, szukanie i zamiana w pliku oraz w całym projekcie, terminal, własne skróty klawiszowe, mysz oraz Git: lista zmian, porównanie obok siebie, commit (także z poprawieniem ostatniego i od razu z wysłaniem), historia z odwracaniem i kopiowaniem commitów, gałęzie, `pull` i `push`.
 
 ## Uruchomienie
 
@@ -37,7 +37,7 @@ Obowiązują skróty VS Code dla Linuksa, także na Macu, bo terminal nie przeka
 | `Ctrl+F`, `Ctrl+H` | szukaj, zamień; `F3` i `Shift+F3` przechodzą między trafieniami |
 | `Ctrl+Shift+F`, `Ctrl+Shift+H` | szukaj, zamień w projekcie; bez rozszerzonych klawiszy: `F1` i „Find in Files” |
 | `F4`, `Shift+F4` | następne, poprzednie trafienie w projekcie |
-| `Ctrl+K G` | Git: zmienione pliki; `+` wybiera do commita, `-` wycofuje, `Spacja` pokazuje zmiany; [jak zrobić commit](docs/keymap.md#jak-zrobić-commit), [zmienić gałąź](docs/keymap.md#gałęzie), [pobrać i wysłać zmiany](docs/keymap.md#pobieranie-i-wysyłanie-pull-i-push) |
+| `Ctrl+K G` | Git: zmienione pliki; `+` wybiera do commita, `-` wycofuje, `Spacja` pokazuje zmiany; [jak zrobić commit](docs/keymap.md#jak-zrobić-commit), [poprawić go lub od razu wysłać](docs/keymap.md#inne-rodzaje-commita), [zmienić gałąź](docs/keymap.md#gałęzie), [pobrać i wysłać zmiany](docs/keymap.md#pobieranie-i-wysyłanie-pull-i-push) |
 | `Ctrl+K H` | historia commitów; `Enter` pokazuje, co zmienił commit, a `Spacja`, [co można z nim zrobić](docs/keymap.md#co-można-zrobić-z-commitem): revert, cherry-pick, reset… |
 | `F7`, `Shift+F7` | następna, poprzednia zmiana w porównaniu |
 | `Tab`, `Spacja` przy szukaniu | przejdź do opcji, włącz lub wyłącz |

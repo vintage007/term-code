@@ -473,9 +473,16 @@ const COMMANDS: readonly Definition[] = [
 	['git.stageAll', 'Git: Stage All Changes', w => w.changeAllInGit('stage')],
 	['git.unstageAll', 'Git: Unstage All Changes', w => w.changeAllInGit('unstage')],
 	['git.cleanAll', 'Git: Discard All Changes', w => w.changeAllInGit('discard')],
-	['git.commit', 'Git: Commit', w => w.commit('smart')],
-	['git.commitStaged', 'Git: Commit Staged', w => w.commit('staged')],
-	['git.commitAll', 'Git: Commit All', w => w.commit('all')],
+	['git.commit', 'Git: Commit', w => w.commit({ scope: 'smart' })],
+	['git.commitStaged', 'Git: Commit Staged', w => w.commit({ scope: 'staged' })],
+	['git.commitAll', 'Git: Commit All', w => w.commit({ scope: 'all' })],
+	['git.commitAmend', 'Git: Commit (Amend)', w => w.commit({ scope: 'smart', isAmend: true })],
+	// Lista przy przycisku „Commit”. VS Code wysyła commit przez `git.commit` z argumentem, a pozostałych trzech działań nie ma,
+	// więc te polecenia są nasze. W palecie wyprzedzałyby „Git: Push”, a wymuszone wysłanie także zwykłe.
+	['git.commitAndPush', undefined, w => w.commitAndPush({ scope: 'smart' })],
+	['git.commitToNewBranch', undefined, w => w.commit({ scope: 'smart', onNewBranch: true })],
+	['git.commitAndForcePush', undefined, w => w.commitAndPush({ scope: 'smart' }, true)],
+	['git.commitAmendAndForcePush', undefined, w => w.commitAndPush({ scope: 'smart', isAmend: true }, true)],
 	['git.checkout', 'Git: Checkout to...', w => w.pickIn(() => w.branches.checkout())],
 	['git.branch', 'Git: Create Branch...', (w, context) => w.createBranch(context)],
 	['git.branchFrom', 'Git: Create Branch From...', w => w.pickIn(() => w.branches.create(true))],
@@ -522,7 +529,7 @@ const COMMANDS: readonly Definition[] = [
 	['git.push', 'Git: Push', w => w.remotes.push()],
 	['git.sync', 'Git: Sync', w => w.remotes.sync()],
 	['git.publish', 'Git: Publish Branch...', w => w.remotes.publish()],
-	[ACCEPT_COMMIT, undefined, w => w.commit('smart'), [KeyMod.CtrlCmd | KeyCode.Enter], ContextKeyExpr.has('scmRepository')],
+	[ACCEPT_COMMIT, undefined, w => w.commit({ scope: 'smart' }), [KeyMod.CtrlCmd | KeyCode.Enter], ContextKeyExpr.has('scmRepository')],
 	// `F7` jest pierwszy, bo `Alt+F5` na klawiaturze Apple to cztery klawisze naraz. W VS Code `F7` robi to samo w podglądzie zmian.
 	[
 		'workbench.action.compareEditor.nextChange',

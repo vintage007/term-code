@@ -101,6 +101,14 @@ export const COMMIT_ALL_QUESTION: Question = {
 	answers: [YES],
 };
 
+/** VS Code bez pytania pomija zmiany, których nie wybrano, więc commit mógłby pozostać taki sam. */
+export const MESSAGE_ONLY = 'Change Message Only';
+export const amendAllQuestion = (hasMessage: boolean): Question => ({
+	message: COMMIT_ALL_QUESTION.message,
+	detail: 'Would you like to stage all your changes and add them to the last commit?',
+	answers: hasMessage ? [YES, MESSAGE_ONLY] : [YES],
+});
+
 /** Tyle znaków identyfikatora commita pokazują listy i pasek stanu, jak w VS Code. */
 export const SHORT_COMMIT_LENGTH = 7,
 	LONG_COMMIT_LENGTH = 8;
@@ -158,6 +166,12 @@ export const publishQuestion = (branch: string): Question => ({
 	detail: '',
 	answers: [OK],
 });
+/** Bez „Don't Ask Again” z VS Code: zastąpione commity znikają z serwera, więc zgoda dotyczy jednego razu. */
+export const forcePushQuestion = (upstream: string): Question => ({
+	message: `You are about to force push your changes to "${upstream}", this can be destructive and could inadvertently overwrite changes made by others.`,
+	detail: 'Are you sure to continue?',
+	answers: [OK],
+});
 export const syncQuestion = (upstream: string): Question => ({
 	message: `This action will pull and push commits from and to "${upstream}".`,
 	detail: '',
@@ -182,15 +196,14 @@ export const OPERATIONS: Readonly<Record<GitOperation, string>> = {
 	cherryPick: 'Cherry-picking',
 	revert: 'Reverting',
 };
-export const noOperation = (operation: GitOperation): string => {
-	const names: Readonly<Record<GitOperation, string>> = {
-		merge: 'merge',
-		rebase: 'rebase',
-		cherryPick: 'cherry pick',
-		revert: 'revert',
-	};
-	return `There is no ${names[operation]} in progress.`;
+const OPERATION_NAMES: Readonly<Record<GitOperation, string>> = {
+	merge: 'merge',
+	rebase: 'rebase',
+	cherryPick: 'cherry pick',
+	revert: 'revert',
 };
+export const noOperation = (operation: GitOperation): string => `There is no ${OPERATION_NAMES[operation]} in progress.`;
+export const finishFirst = (operation: GitOperation): string => `Finish or abort the ${OPERATION_NAMES[operation]} first.`;
 
 /** VS Code pyta tylko przy cofaniu. Odwrócenie i skopiowanie kończy się tam błędem Gita. */
 export const UNDO_MERGE_QUESTION: Question = {

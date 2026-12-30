@@ -81,3 +81,30 @@ export const editAll = (repository: TestRepository): void => {
 	repository.write('nowy.txt', 'nowy\n');
 };
 export const ALL = ['⌄ Changes 3', 'a.txt M', 'b.txt M', 'nowy.txt U'];
+
+/** Uruchamia polecenie z palety. */
+export const run = (command: string): string => KEY.f1 + command + KEY.enter;
+export const current = (repository: TestRepository): string => repository.git('branch', '--show-current').trim();
+/** Zakłada puste repozytorium, które udaje inny serwer, i wysyła do niego bieżącą gałąź. */
+export const addRemote = (repository: TestRepository, fixture: Fixture, name = 'origin'): string => {
+	const remote = path.join(fixture.root, `${name}.git`);
+	repository.git('init', '-q', '--bare', '-b', 'main', remote);
+	repository.git('remote', 'add', name, remote);
+	repository.git('push', '-q', '-u', name, 'HEAD');
+	return remote;
+};
+/** Ktoś inny wysyła commit na ten sam serwer. */
+export const pushFromElsewhere = (repository: TestRepository, fixture: Fixture, name: string, content: string): void => {
+	const other = path.join(fixture.root, 'inny'),
+		git = (...args: string[]): string => repository.git('-C', other, '-c', 'user.name=Inny', '-c', 'user.email=inny@example.com', ...args);
+	repository.git('clone', '-q', path.join(fixture.root, 'origin.git'), other);
+	fs.writeFileSync(path.join(other, name), content);
+	git('add', '-A');
+	git('commit', '-q', '-m', 'zdalny');
+	git('push', '-q', 'origin', 'main');
+};
+export const commit = (repository: TestRepository, name: string, content: string, message = name): void => {
+	repository.write(name, content);
+	repository.git('add', '-A');
+	repository.git('commit', '-q', '-m', message);
+};

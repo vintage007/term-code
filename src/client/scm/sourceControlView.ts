@@ -8,6 +8,7 @@ import type { RenderedView } from '../editor/renderer.js';
 import type { EditorServices } from '../editor/services.js';
 import { TextArea } from '../editor/textInput.js';
 import type { IQuickInputService } from '../../upstream/quickInput.js';
+import { COMMIT_MENU } from '../menu/contextMenus.js';
 import type { InputEvent } from '../terminal/input.js';
 import type { MouseTarget, Point } from '../terminal/mouse.js';
 import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
@@ -15,11 +16,11 @@ import { cellWidth, ellipsize, sanitize } from '../terminal/text.js';
 import { ListViewport, type ListView } from '../workbench/list.js';
 import { wrap } from '../workbench/views.js';
 import { ChangeList, isGroup, type ChangeItem } from './changeList.js';
-import type { CommitScope, GitActions } from './gitActions.js';
+import type { CommitOptions, GitActions } from './gitActions.js';
 import type { GitRepository, RepositoryState } from './gitRepository.js';
 import { HistoryView } from './historyView.js';
 import * as messages from './messages.js';
-import { changeRow, wideButton, type RowAction } from './renderer.js';
+import { changeRow, wideButton, type ButtonState, type RowAction } from './renderer.js';
 import { BRANCH_ICON, headLabel, PUBLISH_ICON, SYNC_ICON, syncLabel } from './statusItems.js';
 
 const BACKGROUND = 'sideBar.background';
@@ -27,6 +28,8 @@ const BACKGROUND = 'sideBar.background';
 const MAX_MESSAGE_ROWS = 6;
 /** Menu otwarte z klawiatury nie zasłania grafu. */
 const MENU_INDENT = 2;
+/** Szerokość marginesu po lewej stronie przycisku. */
+const BUTTON_X = 1;
 /** Od nich zależy, które działanie można przerwać. Nazwy z VS Code, które nie ma odwracania commitów. */
 const OPERATION_KEYS: readonly (readonly [operation: GitOperation, key: string])[] = [
 	['merge', 'gitMergeInProgress'],
@@ -62,7 +65,9 @@ interface MainButton {
 	readonly label: string;
 	/** Naciśnięcie teraz nic nie da. */
 	readonly isDimmed: boolean;
-	readonly press: () => Promise<void>;
+	/** Obok jest lista innych rodzajów commita. */
+	readonly hasMenu: boolean;
+	readonly press: () => Promise<unknown>;
 }
 
 export const ACCEPT_COMMIT = 'scm.acceptInput';
@@ -83,6 +88,8 @@ export class SourceControlView extends Disposable implements ListView {
 	private listRows = 1;
 	/** Wiersz widoku, od którego zaczyna się historia. */
 	private historyY = 0;
+	/** Wiersz widoku z przyciskiem „Commit”. */
+	private commitY = 0;
 	private isCommitting = false;
 	/** Czego brakuje do commita. */
 	private problem: string | undefined;
@@ -170,8 +177,12 @@ export class SourceControlView extends Disposable implements ListView {
 		const row = hasFocus && this.isHistoryFocused ? this.history.focused : undefined;
 		contextKeys.createKey<string>('scmHistoryRow', '').set(row?.kind ?? '');
 		contextKeys.createKey<boolean>('scmHistoryItemIsCurrent', false).set(row?.kind === 'commit' && row.node.isCurrent);
-		const { head } = this.repository;
+		const { head, status } = this.repository;
 		contextKeys.createKey<boolean>('scmCurrentHistoryItemRefHasRemote', false).set(head?.upstream !== undefined);
+		// Scalanie bez konfliktów można zatwierdzić także wtedy, gdy nic nie zmieniło.
+		contextKeys.createKey<boolean>('scmCanCommit', false).set(!!status?.changes.length || status?.operation === 'merge');
+		contextKeys.createKey<boolean>('scmCanAmend', false).set(status?.commit !== undefined && !status.operation);
+		contextKeys.createKey<boolean>('scmCanPush', false).set(status?.branch !== undefined && status.remotes.length > 0);
 		for (const [operation, key] of OPERATION_KEYS) {
 			contextKeys.createKey<boolean>(key, false).set(head?.operation === operation);
 		}
@@ -216,6 +227,10 @@ export class SourceControlView extends Disposable implements ListView {
 			this.focusNeighbour(-1);
 			return true;
 		}
+		if (event.key === 'right' && this.stop === 'commit' && this.mainButton.hasMenu) {
+			this.openCommitMenu();
+			return true;
+		}
 		return false;
 	}
 
@@ -227,45 +242,63 @@ export class SourceControlView extends Disposable implements ListView {
 		}
 	}
 
+	private openCommitMenu(): void {
+		this.host.showMenuAt(COMMIT_MENU, { x: BUTTON_X, y: this.commitY + 1 });
+	}
+
 	//#region Działania
-	/** Jak w VS Code: najpierw commit, a gdy nie ma zmian, wysłanie gałęzi na serwer. */
+	/**
+	 * Jak w VS Code: najpierw commit, a gdy nie ma zmian, wysłanie gałęzi na serwer. Lista obok jest też wtedy, bo zaraz po
+	 * commicie najłatwiej zauważyć, że trzeba go poprawić.
+	 */
 	private get mainButton(): MainButton {
 		const { status, activity, isChanging } = this.repository,
 			hasChanges = status !== undefined && status.changes.length > 0;
-		const commit = (label: string, isDimmed = false): MainButton => ({ label, isDimmed, press: () => this.commit('smart') });
+		const commit = (label: string, isDimmed = false, hasMenu = true): MainButton => ({
+			label,
+			isDimmed,
+			hasMenu,
+			press: () => this.commit({ scope: 'smart' }),
+		});
 		if (this.isCommitting && isChanging) {
-			return commit('Committing...');
+			return commit('Committing...', false, false);
 		}
 		if (status?.operation && status.operation !== 'merge') {
-			return commit('✓ Continue');
+			return commit('✓ Continue', false, false);
 		}
 		if (hasChanges || !status?.remotes.length || status.operation || status.branch === undefined || !status.commit) {
 			return commit('✓ Commit', !hasChanges);
 		}
 		if (activity === 'sync') {
-			return { label: `${SYNC_ICON} ${messages.ACTIVITIES.sync}`, isDimmed: true, press: () => Promise.resolve() };
+			return { label: `${SYNC_ICON} ${messages.ACTIVITIES.sync}`, isDimmed: true, hasMenu: false, press: () => Promise.resolve() };
 		}
 		if (!status.upstream) {
-			return { label: `${PUBLISH_ICON} Publish Branch`, isDimmed: false, press: () => this.host.execute('git.publish') };
+			return { label: `${PUBLISH_ICON} Publish Branch`, isDimmed: false, hasMenu: true, press: () => this.host.execute('git.publish') };
 		}
 		const difference = syncLabel(status);
 		return difference
-			? { label: `${SYNC_ICON} Sync Changes ${difference}`, isDimmed: false, press: () => this.host.execute('git.sync') }
+			? { label: `${SYNC_ICON} Sync Changes ${difference}`, isDimmed: false, hasMenu: true, press: () => this.host.execute('git.sync') }
 			: commit('✓ Commit', true);
 	}
 
-	async commit(scope: CommitScope): Promise<void> {
+	/** Zwraca `true`, gdy commit powstał. */
+	async commit(options: CommitOptions): Promise<boolean> {
 		if (this.isCommitting) {
-			return;
+			return false;
 		}
 		this.isCommitting = true;
 		this.didChange.fire();
 		const { value } = this.input;
 		try {
+			const isDone = await this.actions.commit(options, {
+				read: () => this.input.value.trim(),
+				require: () => this.requireMessage(),
+			});
 			// Commit może trwać długo, a w tym czasie użytkownik mógł zacząć pisać następny opis.
-			if ((await this.actions.commit(scope, () => this.requireMessage())) && this.input.value === value) {
+			if (isDone && this.input.value === value) {
 				this.input.value = '';
 			}
+			return isDone;
 		} finally {
 			this.isCommitting = false;
 			this.didChange.fire();
@@ -418,8 +451,10 @@ export class SourceControlView extends Disposable implements ListView {
 			if (this.problem) {
 				lines.push(...this.textRows(this.problem, width, 'errorForeground'));
 			}
-			const { label, isDimmed } = this.mainButton;
-			cursor = this.pushButton(lines, width, hasFocus, 'commit', label, isDimmed) ?? cursor;
+			const { label, isDimmed, hasMenu } = this.mainButton,
+				menuTarget = hasMenu ? { press: () => this.focusStop('commit'), click: () => this.openCommitMenu() } : undefined;
+			this.commitY = lines.length;
+			cursor = this.pushButton(lines, width, hasFocus, 'commit', { label, isDimmed, menuTarget }) ?? cursor;
 			lines.push([]);
 			if (state.isIncomplete) {
 				lines.push(...this.textRows(messages.tooManyChanges(MAX_GIT_CHANGES), width, 'editorWarning.foreground'));
@@ -429,7 +464,7 @@ export class SourceControlView extends Disposable implements ListView {
 			lines.push(...this.textRows(text, width, color));
 			if (state.kind === 'untrusted') {
 				lines.push([], ...this.textRows(state.root, width, 'sideBar.foreground'), []);
-				cursor = this.pushButton(lines, width, hasFocus, 'trust', messages.TRUST, false);
+				cursor = this.pushButton(lines, width, hasFocus, 'trust', { label: messages.TRUST, isDimmed: false });
 			}
 		}
 		const available = Math.max(0, rows - lines.length),
@@ -455,11 +490,16 @@ export class SourceControlView extends Disposable implements ListView {
 	}
 
 	/** Zwraca położenie kursora, gdy przycisk ma fokus. */
-	private pushButton(lines: Row[], width: number, hasFocus: boolean, stop: Stop, label: string, isDimmed: boolean): RenderedView['cursor'] {
+	private pushButton(
+		lines: Row[],
+		width: number,
+		hasFocus: boolean,
+		stop: Stop,
+		button: Pick<ButtonState, 'label' | 'isDimmed' | 'menuTarget'>,
+	): RenderedView['cursor'] {
 		const isFocused = hasFocus && this.stop === stop;
 		const { row, cursor } = wideButton(this.services.theme, width, {
-			label,
-			isDimmed,
+			...button,
 			hasFocus: isFocused,
 			target: { press: () => this.focusStop(stop), click: () => this.press(stop) },
 		});

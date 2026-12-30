@@ -306,6 +306,8 @@ Z palety (`F1`): „Open in Integrated Terminal” otwiera terminal w wybranym k
 
 Gdy niczego nie wybierzesz, program zapyta, czy zatwierdzić wszystkie zmiany.
 
+Commit możesz też [od razu wysłać, poprawić albo zrobić na nowej gałęzi](#inne-rodzaje-commita).
+
 Na liście zmian:
 
 | Skrót | Działanie |
@@ -324,6 +326,25 @@ Na liście zmian:
 - **Zmiany zrobione w terminalu**, np. przez `git add`, lista pokaże po kilku sekundach. `F1` i „Git: Refresh” odświeża ją od razu.
 - **Konflikt** (`!`) otwiera się jako zwykły plik. [Jak go rozwiązać](#gdy-jest-konflikt).
 - Z palety (`F1`) działają też polecenia dla otwartego pliku, np. „Git: Open Changes” i „Git: Stage Changes”.
+
+### Inne rodzaje commita
+
+Przycisk `✓ Commit` ma na końcu strzałkę `⌄`. Żeby otworzyć listę, przejdź na przycisk (`Tab`) i naciśnij `→` albo kliknij strzałkę.
+
+| Pozycja | Co się stanie |
+|---|---|
+| `Commit & Push` | powstanie commit i od razu trafi na serwer |
+| `Commit (Amend)` | wybrane zmiany dołączą do ostatniego commita, a wpisany opis zastąpi jego opis; puste pole zostawia dotychczasowy |
+| `Create New Branch & Commit` | program zapyta o nazwę, utworzy gałąź i na niej zrobi commit; poprzednia gałąź się nie zmieni |
+| `Commit & Force Push` | powstanie commit, a gałąź na serwerze zostanie zastąpiona Twoją |
+| `Amend & Force Push` | ostatni commit zostanie poprawiony i zastąpi na serwerze poprzednią wersję |
+
+- **Którą opcją poprawić commit?** Jeszcze niewysłany: `Commit (Amend)`. Już wysłany: `Amend & Force Push`, bo na serwerze jest jego poprzednia wersja.
+- **Poprawienie samego opisu:** wpisz nowy i wybierz `Commit (Amend)`. Gdy masz niewybrane zmiany, program zapyta, czy je dołączyć (`Yes`), czy zmienić tylko opis (`Change Message Only`).
+- **`Force Push` zmienia historię na serwerze.** Program za każdym razem pyta o zgodę i podaje gałąź, którą zastąpi. Na gałęzi, na której pracują też inni, użyj zwykłego `Commit & Push`.
+- **„Can't force push”:** ktoś wysłał na tę gałąź commity, których nie masz. Program ich nie skasuje. Commit został u Ciebie; najpierw [pobierz zmiany](#pobieranie-i-wysyłanie-pull-i-push).
+- **Wyszarzona pozycja** nie ma teraz zastosowania, np. nie ma zmian albo repozytorium nie ma serwera. W trakcie scalania nie da się poprawić commita ani utworzyć gałęzi.
+- `Commit (Amend)` jest też w palecie (`F1`), a pozostałe tylko na tej liście.
 
 ### Co się zmieniło
 

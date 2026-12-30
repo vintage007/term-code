@@ -1,6 +1,8 @@
 import { GitError, GitErrorCodes } from '../upstream/git.js';
 
 const MAX_ERROR_LENGTH = 500;
+const FORCE_PUSH_REJECTED =
+	'Can\'t force push refs to remote. The tip of the remote-tracking branch has been updated since the last checkout. Try running "Pull" first to pull the latest changes from the remote branch first.';
 /** Hasło w adresie, np. `https://ja:tajne@serwer`. Nie ma go po co pokazywać na ekranie. */
 const URL_PASSWORD = /(\/\/[^/:@\s]*):[^/@\s]*@/g;
 
@@ -12,6 +14,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
 	[GitErrorCodes.NoUserEmailConfigured]: 'Make sure you configure your "user.name" and "user.email" in git.',
 	[GitErrorCodes.Conflict]: 'There are merge conflicts. Please resolve them before committing your changes.',
 	[GitErrorCodes.StashConflict]: 'There are merge conflicts while applying the stash. Please resolve them before committing your changes.',
+	[GitErrorCodes.ForcePushWithLeaseRejected]: FORCE_PUSH_REJECTED,
+	[GitErrorCodes.ForcePushWithLeaseIfIncludesRejected]: FORCE_PUSH_REJECTED,
 };
 const PUSH_REJECTED = 'Can\'t push refs to remote. Try running "Pull" first to integrate your changes.';
 

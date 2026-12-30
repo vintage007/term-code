@@ -8,6 +8,7 @@ import type {
 	GitChannelCommands,
 	GitCheckout,
 	GitCommitCopy,
+	GitCommitRequest,
 	GitCommits,
 	GitFileCommit,
 	GitHead,
@@ -283,11 +284,11 @@ export class GitRepositories {
 	clean(folder: string, paths: readonly string[]): Promise<void> {
 		return this.change(folder, repository => repository.clean([...paths]));
 	}
-	async commit(folder: string, message: string, all: boolean): Promise<void> {
+	async commit({ folder, message, all, amend = false }: GitCommitRequest): Promise<void> {
 		if (all) {
 			await this.change(folder, repository => repository.add([]));
 		}
-		await this.change(folder, repository => repository.commit(message));
+		await this.change(folder, repository => repository.commit(message, { amend }));
 	}
 
 	async refs(folder: string): Promise<GitChannelCommands['refs']['result']> {
@@ -344,8 +345,8 @@ export class GitRepositories {
 	pull({ folder, ...options }: GitPull): Promise<GitChannelCommands['pull']['result']> {
 		return this.transfer(folder, repository => branches.pull(repository, options));
 	}
-	push(folder: string): Promise<void> {
-		return this.transfer(folder, branches.push);
+	push(folder: string, overwriteBranch: string | undefined): Promise<void> {
+		return this.transfer(folder, repository => branches.push(repository, overwriteBranch));
 	}
 	publish(folder: string, remote: string): Promise<void> {
 		return this.transfer(folder, repository => branches.publish(repository, remote));

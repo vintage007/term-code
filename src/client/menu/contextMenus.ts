@@ -3,6 +3,9 @@ import { ContextKeyExpr } from '../../upstream/editor.js';
 import { SearchContext } from '../../upstream/textSearch.js';
 import { MenuContext, registerMenu } from './fileMenu.js';
 
+/** Lista obok przycisku „Commit”. VS Code buduje ją bez rejestru menu, więc nie ma dla niej nazwy. */
+export const COMMIT_MENU = new MenuId('SCMActionButton');
+
 /**
  * Menu pod prawym przyciskiem myszy: nazwy, grupy i kolejność są z VS Code (`fileActions.contribution.ts`,
  * `editor.contribution.ts`, `searchActions*.ts`, `clipboard.ts`, `terminalMenus.ts`). Każda pozycja
@@ -54,7 +57,24 @@ function registerSourceControlMenus(): void {
 		'1_modification': actions,
 	});
 	registerMenu(MenuId.SCMResourceGroupContext, { '1_modification': actions });
+	registerCommitMenu();
 	registerHistoryMenus();
+}
+
+/** Zestaw i kolejność wybrał autor. Z VS Code są dwie pierwsze pozycje. Z klawiatury menu otwiera `→` na przycisku. */
+function registerCommitMenu(): void {
+	const { canCommit, canAmend, canPush, isMerging } = MenuContext;
+	registerMenu(COMMIT_MENU, {
+		'1_commit': [
+			['git.commitAndPush', 'Commit & Push', ContextKeyExpr.and(canCommit, canPush)],
+			['git.commitAmend', 'Commit (Amend)', canAmend],
+			['git.commitToNewBranch', 'Create New Branch & Commit', ContextKeyExpr.and(canCommit, isMerging.negate())],
+		],
+		'2_force': [
+			['git.commitAndForcePush', 'Commit & Force Push', ContextKeyExpr.and(canCommit, canPush)],
+			['git.commitAmendAndForcePush', 'Amend & Force Push', ContextKeyExpr.and(canAmend, canPush)],
+		],
+	});
 }
 
 /** Nazwy i kolejność są z VS Code. Odwracania, cofania i resetu commita VS Code w tym menu nie ma. */

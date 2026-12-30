@@ -48,7 +48,13 @@ export class GitChannel implements IServerChannel<unknown> {
 			remove: ({ folder, paths }) => git.remove(parseFolder(folder), parsePaths(paths)),
 			restore: ({ folder, paths }) => git.restore(parseFolder(folder), parsePaths(paths)),
 			clean: ({ folder, paths }) => git.clean(parseFolder(folder), parsePaths(paths)),
-			commit: ({ folder, message, all }) => git.commit(parseFolder(folder), parseMessage(message), all === true),
+			commit: ({ folder, message, all, amend }) =>
+				git.commit({
+					folder: parseFolder(folder),
+					message: message === undefined && amend === true ? undefined : parseMessage(message),
+					all: all === true,
+					amend: amend === true,
+				}),
 			refs: ({ folder }) => git.refs(parseFolder(folder)),
 			checkout: ({ folder, ref, newBranch, localChanges }) =>
 				git.checkout({
@@ -63,7 +69,8 @@ export class GitChannel implements IServerChannel<unknown> {
 				git.fetch(parseFolder(folder), remote === undefined ? undefined : parseRefName(remote), all === true),
 			pull: ({ folder, mode, evenIfRebased }) =>
 				git.pull({ folder: parseFolder(folder), mode: parseChoice(mode, PULL_MODES), evenIfRebased: evenIfRebased === true }),
-			push: ({ folder }) => git.push(parseFolder(folder)),
+			push: ({ folder, overwriteBranch }) =>
+				git.push(parseFolder(folder), overwriteBranch === undefined ? undefined : parseRefName(overwriteBranch)),
 			publish: ({ folder, remote }) => git.publish(parseFolder(folder), parseRefName(remote)),
 			history: ({ folder, scope, limit }) => git.history(parseFolder(folder), parseScope(scope), parseLimit(limit)),
 			fileHistory: ({ folder, path: file, limit }) => git.fileHistory(parseFolder(folder), parsePath(file), parseLimit(limit)),

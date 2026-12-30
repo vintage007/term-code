@@ -2,6 +2,7 @@ import type {
 	GitChange,
 	GitChannelCommands,
 	GitCheckout,
+	GitCommitRequest,
 	GitCommits,
 	GitFileCommit,
 	GitHead,
@@ -158,8 +159,8 @@ export class GitRepository extends Disposable {
 			changes.filter(({ type }) => type !== 'untracked'),
 		);
 	}
-	async commit(message: string, all: boolean): Promise<void> {
-		await this.change(folder => this.connection.git('commit', { folder, message, all }));
+	async commit(request: Omit<GitCommitRequest, 'folder'>): Promise<void> {
+		await this.change(folder => this.connection.git('commit', { folder, ...request }));
 	}
 
 	async refs(): Promise<GitChannelCommands['refs']['result']> {
@@ -184,8 +185,9 @@ export class GitRepository extends Disposable {
 	pull(options: Omit<GitPull, 'folder'>): Promise<GitChannelCommands['pull']['result']> {
 		return this.change(folder => this.connection.git('pull', { folder, ...options }));
 	}
-	push(): Promise<void> {
-		return this.change(folder => this.connection.git('push', { folder }));
+	/** `overwriteBranch` to bieżąca gałąź, o ile użytkownik zgodził się zastąpić ją na serwerze. */
+	push(overwriteBranch?: string): Promise<void> {
+		return this.change(folder => this.connection.git('push', { folder, overwriteBranch }));
 	}
 	publish(remote: string): Promise<void> {
 		return this.change(folder => this.connection.git('publish', { folder, remote }));

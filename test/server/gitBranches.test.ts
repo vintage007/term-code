@@ -336,6 +336,38 @@ describe('gałęzie i inne serwery', () => {
 			await assert.rejects(work.run('push', {}), /Git: .*Gałąź main jest chroniona/);
 		});
 
+		describe('zastępowanie gałęzi na serwerze', () => {
+			const onRemote = (): string[] => work.repository.git('-C', remote, 'log', '--format=%s', 'main').trim().split('\n');
+			const amend = (): string => work.repository.git('commit', '-q', '--amend', '-m', 'poprawiony');
+			beforeEach(() => {
+				work.commit('n.txt', 'n\n', 'z błędem');
+				work.repository.git('push', '-q');
+			});
+
+			it('wysyła poprawiony commit, ale tylko za zgodą', async () => {
+				amend();
+				await assert.rejects(work.run('push', {}), /Try running "Pull" first/);
+				assert.deepEqual(onRemote(), ['z błędem', 'Początek']);
+				await work.run('push', { overwriteBranch: 'main' });
+				assert.deepEqual(onRemote(), ['poprawiony', 'Początek']);
+			});
+
+			it('nie kasuje cudzych commitów, także tych, które pobrał już `fetch`', async () => {
+				work.pushFromElsewhere(remote, 'z.txt', 'z\n');
+				amend();
+				await assert.rejects(work.run('push', { overwriteBranch: 'main' }), /Try running "Pull" first/);
+				await work.run('fetch', { remote: undefined, all: false });
+				await assert.rejects(work.run('push', { overwriteBranch: 'main' }), /Can't force push refs to remote/);
+				assert.deepEqual(onRemote(), ['zdalny z.txt', 'z błędem', 'Początek']);
+			});
+
+			it('zgoda dotyczy tylko gałęzi, o którą program pytał', async () => {
+				amend();
+				await assert.rejects(work.run('push', { overwriteBranch: 'inna' }), /current branch has changed/);
+				assert.deepEqual(onRemote(), ['z błędem', 'Początek']);
+			});
+		});
+
 		it('łączy się tylko z serwerem z ustawień repozytorium', async () => {
 			for (const name of [remote, '../inne', 'nie-ma']) {
 				await assert.rejects(work.run('publish', { remote: name }), /does not exist/);
@@ -387,6 +419,8 @@ describe('gałęzie i inne serwery', () => {
 			['opcja w miejscu usuwanej gałęzi', 'deleteBranch', { name: '-r' }],
 			['opcja w miejscu serwera', 'fetch', { remote: '--upload-pack=touch x' }],
 			['opcja w miejscu serwera przy publikowaniu', 'publish', { remote: '--force' }],
+			['opcja w miejscu zastępowanej gałęzi', 'push', { overwriteBranch: '--force' }],
+			['`null` w miejscu zastępowanej gałęzi', 'push', { overwriteBranch: null }],
 			['nieznany sposób łączenia', 'pull', { mode: '--force' }],
 			['odpowiedź z końcem wiersza', 'answer', { id: 1, answer: 'a\nb' }],
 			['za długa odpowiedź', 'answer', { id: 1, answer: 'x'.repeat(10_001) }],

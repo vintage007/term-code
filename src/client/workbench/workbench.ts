@@ -38,7 +38,7 @@ import { BranchActions } from '../scm/branchActions.js';
 import { CommitActions } from '../scm/commitActions.js';
 import { CommitRow } from '../scm/commitList.js';
 import { CredentialPrompts } from '../scm/credentialPrompts.js';
-import { GitActions, type CommitScope } from '../scm/gitActions.js';
+import { GitActions, type CommitOptions } from '../scm/gitActions.js';
 import type { GitHost } from '../scm/gitHost.js';
 import { GitRepository } from '../scm/gitRepository.js';
 import { CANCEL, type Question } from '../scm/messages.js';
@@ -1092,6 +1092,7 @@ export class Workbench extends Disposable {
 			openDiff: (source, moveFocus) => this.openDiff(source, moveFocus),
 			navigate: change => this.navigate(change),
 			ask: question => this.askInGit(question),
+			createBranch: () => this.pickIn(() => this.branches.createForCommit()),
 			notify: message => this.notify('info', message),
 			showStatus: message => this.showStatus(message),
 		});
@@ -1182,9 +1183,13 @@ export class Workbench extends Disposable {
 		await this.loadGit();
 		await this.gitActions[action]((this.git.status?.changes ?? []).filter(({ group }) => group !== 'merge'));
 	}
-	async commit(scope: CommitScope): Promise<void> {
+	/** Zwraca `true`, gdy commit powstał. */
+	async commit(options: CommitOptions): Promise<boolean> {
 		await this.loadGit();
-		await this.scm.commit(scope);
+		return this.scm.commit(options);
+	}
+	commitAndPush(options: CommitOptions, isForced = false): Promise<void> {
+		return this.remotes.commitAndPush(() => this.commit(options), isForced);
 	}
 
 	/** Przechodzi do historii commitów. */

@@ -47,7 +47,38 @@ export class RemoteActions {
 		}
 	}
 
-	async push(): Promise<void> {
+	push(): Promise<void> {
+		return this.send();
+	}
+
+	/**
+	 * Robi commit i od razu go wysyła. Przeszkody i zgodę na zastąpienie gałęzi na serwerze sprawdza przedtem, żeby nie
+	 * zostawić commita, którego nie ma dokąd wysłać. `commit` zwraca `false`, gdy commit nie powstał.
+	 */
+	async commitAndPush(commit: () => Promise<boolean>, isForced: boolean): Promise<void> {
+		const head = await this.start(messages.NO_REMOTES_TO_PUSH);
+		if (!head) {
+			return;
+		}
+		if (head.operation && head.operation !== 'merge') {
+			this.host.notify(messages.finishFirst(head.operation));
+			return;
+		}
+		if (head.branch === undefined) {
+			this.host.notify(messages.NO_BRANCH_TO_PUSH);
+			return;
+		}
+		// Gałęzi, której nie ma jeszcze na serwerze, nie da się tam nadpisać.
+		const overwritten = isForced && isConnected(head) ? head : undefined;
+		if (overwritten && !(await this.host.ask(messages.forcePushQuestion(nameOf(overwritten.upstream))))) {
+			return;
+		}
+		if (await commit()) {
+			await this.send(overwritten?.branch);
+		}
+	}
+
+	private async send(overwriteBranch?: string): Promise<void> {
 		const head = await this.start(messages.NO_REMOTES_TO_PUSH);
 		if (!head) {
 			return;
@@ -55,7 +86,7 @@ export class RemoteActions {
 		if (head.branch === undefined) {
 			this.host.notify(messages.NO_BRANCH_TO_PUSH);
 		} else if (isConnected(head)) {
-			await this.transfer(() => this.repository.push());
+			await this.transfer(() => this.repository.push(overwriteBranch));
 			this.host.showStatus(`Pushed to ${nameOf(head.upstream)}`);
 		} else if (await this.host.ask(messages.publishQuestion(head.branch))) {
 			await this.publishBranch(head);
