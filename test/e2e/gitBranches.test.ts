@@ -248,6 +248,8 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 				await stopsDrawing(app);
 				assert.match(text(app), /discard changes in 'a\.txt'\?/);
 				await app.press(KEY.enter, 'have new commits');
+				// Następne pytanie pojawia się od razu, a zmiany Git odrzuca jeszcze w tle.
+				await app.until(hasNot(app, 'a.txt'), 'zmiany odrzucone');
 				assert.deepEqual(repository.status(), []);
 				await app.press(KEY.enter, 'Pulled from origin/main');
 			}).finally(ssh.remove);
