@@ -1,7 +1,8 @@
-import type { GitChange } from '../../shared/protocol.js';
+import type { GitChange, GitFileChange, GitVersion } from '../../shared/protocol.js';
 import { URI } from '../../upstream/editor.js';
 import type { DiffSource, ReadOnlyVersion } from '../diff/diffEditor.js';
 import { decode, type TextDocument } from '../editor/document.js';
+import { keyOfChange, type CommitRange } from './commitList.js';
 import type { GitRepository } from './gitRepository.js';
 import { nameOf } from './messages.js';
 
@@ -45,12 +46,10 @@ export async function createGitDiff(
 ): Promise<DiffSource | undefined> {
 	const originalPath = comparison.original === 'head' ? (change.originalPath ?? change.path) : change.path,
 		resource = repository.uriOf(change.path);
-	const read = async (path: string, version: Version): Promise<string> => {
-		const bytes = version === 'head' || version === 'index' ? await repository.content(path, version) : undefined;
-		return bytes ? decode(bytes).replace(/^\ufeff/, '') : '';
-	};
+	const read = (path: string, version: Version): Promise<string> =>
+		readVersion(repository, path, version === 'head' || version === 'index' ? version : undefined);
 	const side = async (path: string, version: Version): Promise<ReadOnlyVersion> => ({
-		uri: URI.from({ scheme: 'git', path: repository.uriOf(path).path, query: version }),
+		uri: versionUri(repository, path, version),
 		text: await read(path, version),
 	});
 	const [original, modified] = await Promise.all([
@@ -74,4 +73,37 @@ export async function createGitDiff(
 			}),
 		}
 	);
+}
+
+/** Zmiana w pliku między dwoma commitami. Treść w nich jest stała, więc nie ma czego odświeżać. */
+export async function createCommitDiff(repository: GitRepository, range: CommitRange, change: GitFileChange): Promise<DiffSource> {
+	const { path, originalPath = path, type } = change,
+		original = type === 'added' ? undefined : range.original,
+		modified = type === 'deleted' ? undefined : range.modified;
+	const side = async (file: string, commit: string | undefined): Promise<ReadOnlyVersion> => ({
+		uri: versionUri(repository, file, commit ?? 'none'),
+		text: await readVersion(repository, file, commit === undefined ? undefined : { commit }),
+	});
+	const [left, right] = await Promise.all([side(originalPath, original), side(path, modified)]);
+	return {
+		name: `${nameOf(change)} (${range.label})`,
+		key: keyOfChange(range, change),
+		resource: repository.uriOf(path),
+		original: left,
+		modified: right,
+		labels: {
+			original: [original === undefined ? LABELS.none : range.sideLabels[0], ...(originalPath === path ? [] : [originalPath])],
+			modified: [modified === undefined ? LABELS.none : range.sideLabels[1], ...path.split('/')],
+		},
+		reload: () => Promise.resolve({}),
+	};
+}
+
+const versionUri = (repository: GitRepository, path: string, version: string): URI =>
+	URI.from({ scheme: 'git', path: repository.uriOf(path).path, query: version });
+
+/** Bez wersji tekst jest pusty, bo po tej stronie pliku nie ma. */
+async function readVersion(repository: GitRepository, path: string, version: GitVersion | undefined): Promise<string> {
+	const bytes = version && (await repository.content(path, version));
+	return bytes ? decode(bytes).replace(/^\ufeff/, '') : '';
 }

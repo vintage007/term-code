@@ -32,6 +32,7 @@ Działa w każdym terminalu, który ją przekazuje, także przez SSH i w `tmux`.
 | Karta | kliknięcie ją pokazuje, `×` albo środkowy przycisk zamyka; przeciąganie zmienia jej miejsce na pasku |
 | Ikony po lewej | pokaż widok; ikona widocznego widoku chowa pasek boczny, a gdy jest schowany, wystarczy na nią [najechać](#więcej-miejsca-na-porównanie) |
 | Lista zmian Gita | kliknięcie pokazuje zmiany w pliku, podwójne do nich przechodzi; `+` wybiera do commita, `-` wycofuje, `↶` odrzuca zmiany |
+| Historia commitów Gita | kliknięcie rozwija commit, a w pliku pokazuje zmiany; `…` w wybranym wierszu otwiera [menu commita](#co-można-zrobić-z-commitem) |
 | Gałąź i `↻` na pasku stanu | kliknięcie [zmienia gałąź](#gałęzie), [pobiera i wysyła commity](#pobieranie-i-wysyłanie-pull-i-push) |
 | Listy, pola, przyciski, menu na pasku, pytania | kliknięcie wybiera; w liście wyboru i menu kliknięcie obok zamyka, a kliknięcie nazwy innego menu od razu je otwiera |
 | Wyniki szukania w projekcie | kliknięcie pokazuje trafienie, podwójne przechodzi do niego |
@@ -56,11 +57,12 @@ Opcja dotyczy tylko programów, które obsługują mysz, więc w zwykłej powło
 
 | Miejsce | Co jest w menu |
 |---|---|
-| Plik lub katalog w eksploratorze | utwórz plik lub katalog, otwórz terminal w tym katalogu, szukaj w nim, wytnij, kopiuj, wklej, kopiuj ścieżkę, zmień nazwę, usuń |
+| Plik lub katalog w eksploratorze | utwórz plik lub katalog, otwórz terminal w tym katalogu, szukaj w nim, pokaż [historię pliku](#historia-jednego-pliku), wytnij, kopiuj, wklej, kopiuj ścieżkę, zmień nazwę, usuń |
 | Karta | zamknij ją, pozostałe, te po prawej, zapisane albo wszystkie; zapisz; kopiuj ścieżkę; pokaż plik w eksploratorze |
 | Edytor | zaznacz wszystkie wystąpienia słowa („Change All Occurrences”), wytnij, kopiuj, wklej, paleta poleceń |
 | Pole tekstowe | cofnij, ponów, wytnij, kopiuj, wklej, zaznacz wszystko |
 | Zmiana na liście Gita | pokaż zmiany, otwórz plik, wybierz do commita lub wycofaj, odrzuć zmiany |
+| Commit w historii | [wszystkie działania na commicie](#co-można-zrobić-z-commitem) |
 | Wynik szukania w projekcie | zamień, usuń z listy, kopiuj ten wiersz, ścieżkę albo wszystkie wyniki; pokaż plik w eksploratorze |
 | Terminal | kopiuj, wklej, zaznacz wszystko, wyczyść, zakończ; na jego karcie „Kill Terminal”, a obok kart „New Terminal” |
 | Lista skrótów | wszystkie działania na skrócie |
@@ -266,6 +268,7 @@ W polu jest ścieżka, a pod nią zawartość katalogu.
 | `Ctrl+0`\*, `Ctrl+1`\* | przejdź do paska bocznego, do edytora |
 | `Ctrl+Shift+F`\* | pokaż wyszukiwanie w projekcie |
 | `Ctrl+K G`, `Ctrl+Shift+G`\* | pokaż [Git](#git) |
+| `Ctrl+K H` | pokaż [historię commitów](#historia-commitów) |
 | `Ctrl+B` | pokaż lub ukryj pasek boczny |
 | `Ctrl+J` | otwórz terminal lub przejdź do niego; z terminala: ukryj go |
 
@@ -313,6 +316,7 @@ Na liście zmian:
 | `-` | wycofaj z commita; plik na dysku się nie zmienia |
 | `Delete`, `Backspace` | odrzuć zmiany, po potwierdzeniu; nowy plik znika z dysku |
 | `Tab`, `Shift+Tab` | przejdź między opisem, przyciskiem i listą |
+| `↓` z ostatniego pliku | przejdź do [historii commitów](#historia-commitów) |
 | `Ctrl+Enter`\* w opisie | zrób commit |
 
 - **Odrzuconych zmian nie da się odzyskać.** Plik wraca do wersji wybranej do commita, a gdy jej nie ma, do ostatniego commita.
@@ -335,6 +339,56 @@ Zmiany widać w dwóch kolumnach: po lewej poprzednia wersja, po prawej nowa. Us
 - **Po prawej możesz od razu poprawiać plik** i zapisać go przez `Ctrl+S`. Lewa strona jest tylko do odczytu, tak samo jak obie strony pliku wybranego już do commita.
 - Na drugą stronę przejdziesz kliknięciem albo przez `F1` i „Focus Other Side of Comparison”.
 - `F1` i „Git: Open File” otwiera sam plik w tym samym miejscu.
+
+### Historia commitów
+
+Naciśnij `Ctrl+K H`, czyli `Ctrl+K`, puść i samo `H`. Pod listą zmian jest sekcja „Graph” z commitami od najnowszego. Kreski po lewej pokazują gałęzie i miejsca, w których się łączą, `◉` to miejsce, w którym teraz jesteś, a kolorowe etykiety to gałęzie i tagi.
+
+**Żeby zobaczyć, co zmienił commit:**
+
+1. Strzałkami wybierz commit i naciśnij `Enter`. Pod nim pojawią się identyfikator, autor, data, opis i lista plików.
+2. Strzałką w dół przejdź na plik i naciśnij `Spację`. Po prawej zobaczysz [zmiany w dwóch kolumnach](#co-się-zmieniło).
+
+| Skrót | Działanie |
+|---|---|
+| `Enter` | commit: rozwiń lub zwiń; plik: pokaż zmiany i przejdź do nich |
+| `Spacja` | commit: pokaż, [co można z nim zrobić](#co-można-zrobić-z-commitem); plik: pokaż zmiany i zostań na liście |
+| `→`, `←` | rozwiń; zwiń lub wróć do commita |
+| `Home`, `End` | najnowszy, najstarszy wczytany commit; starsze wczytują się same |
+
+**Commity z innej gałęzi:** wybierz nagłówek „Graph” (`Home`) i naciśnij `Spację` albo kliknij napis „Auto” obok niego. „Auto” to bieżąca gałąź razem z jej odpowiednikiem na serwerze, a „All” wszystkie gałęzie i tagi. Możesz też wybrać jedną gałąź z listy. `Enter` na nagłówku zwija całą sekcję.
+
+### Co można zrobić z commitem
+
+Wybierz commit w historii i naciśnij `Spację`. Myszą: prawy przycisk albo `…` w wybranym wierszu.
+
+| Pozycja | Co się stanie |
+|---|---|
+| `Checkout (Detached)` | pliki wrócą do stanu z tego commita; żeby wrócić, [przełącz się na gałąź](#gałęzie) |
+| `Create Branch...` | powstanie gałąź, która zaczyna się w tym commicie |
+| `Create Tag...` | powstanie tag; opis można pominąć klawiszem `Enter` |
+| `Cherry Pick` | zmiany z tego commita zostaną powtórzone na bieżącej gałęzi jako nowy commit |
+| `Revert Commit` | powstanie nowy commit, który odwraca zmiany z tego; historia zostaje bez zmian |
+| `Undo Last Commit` | tylko najnowszy: commit zniknie, jego zmiany zostaną w plikach, a opis wróci do pola |
+| `Reset to Commit...` | gałąź wróci do tego commita, a nowsze z niej znikną; program zapyta, co z ich zmianami |
+| `Compare with Remote`, `Compare with...` | nad historią pojawi się lista plików, którymi ten commit różni się od gałęzi na serwerze albo od wybranej gałęzi lub tagu; `Delete` lub `Backspace` ją zamyka |
+| `Copy Commit ID`, `Copy Commit Message` | identyfikator albo opis trafi do schowka |
+
+- **Jak skopiować commit z innej gałęzi (cherry-pick):** przełącz się na gałąź, do której ma trafić, w historii wybierz „All” albo tamtą gałąź, zaznacz commit, naciśnij `Spację` i wybierz „Cherry Pick”.
+- **`Revert` czy `Reset`?** Gdy commit jest już na serwerze, użyj „Revert Commit”. „Undo Last Commit” i „Reset to Commit...” zmieniają historię, więc nadają się do commitów, których jeszcze nie wysłano. Wysłane wrócą przy następnym pobraniu.
+- **Pytanie przy resecie:** `Keep Changes` zostawia zmiany z nowszych commitów w plikach, wybrane do commita. `Discard Changes` je usuwa. Twoich niezatwierdzonych zmian program w żadnym przypadku nie nadpisze.
+- **Commit, który łączy gałęzie (merge):** przy `Revert` i `Cherry Pick` program zapyta o zgodę, bo obejmują wtedy wszystko, co wniosło scalenie.
+- **Konflikt** rozwiązujesz [tak samo jak przy pobieraniu](#gdy-jest-konflikt).
+- Z palety (`F1`) działają też „Git: Revert Commit...”, „Git: Cherry Pick...”, „Git: Reset to Commit...”, „Git: Undo Last Commit” i „Git: Create Tag...”. Gdy w historii nie jest wybrany żaden commit, trzy pierwsze pytają o jego identyfikator.
+
+### Historia jednego pliku
+
+Pod drzewem plików w eksploratorze jest zwinięta sekcja „Timeline”. Pokazuje commity, które zmieniły otwarty plik, także sprzed zmiany jego nazwy.
+
+1. Otwórz plik, naciśnij `F1`, wpisz `timeline` i naciśnij `Enter`. Dla pliku, który nie jest otwarty: prawy przycisk w eksploratorze i „Open Timeline”.
+2. Strzałkami wybierz commit i naciśnij `Spację`, żeby zobaczyć, co zmienił w tym pliku. `Enter` przechodzi do zmian.
+
+Do sekcji prowadzi też strzałka w dół z ostatniego pliku w drzewie. `Enter` na nagłówku ją zwija i rozwija.
 
 ### Gałęzie
 
@@ -394,16 +448,16 @@ Gdy serwer o coś zapyta, u góry okna pojawi się pole. Wpisz odpowiedź i naci
 
 ### Gdy jest konflikt
 
-Ten sam fragment zmieniono u Ciebie i na serwerze. Program powie „There are merge conflicts”, a przy gałęzi pojawi się „(Merging)” albo „(Rebasing)”.
+Ten sam fragment zmieniono w dwóch miejscach, np. u Ciebie i na serwerze. Program powie „There are merge conflicts”, a przy gałęzi pojawi się „(Merging)”, „(Rebasing)”, „(Cherry-picking)” albo „(Reverting)”.
 
 1. Otwórz widok Gita: `Ctrl+K G`. Pliki z konfliktem są w grupie „Merge Changes” i mają `!`.
-2. Otwórz plik przez `Enter`. Twoja wersja i wersja z serwera są między znakami `<<<<<<<`, `=======` i `>>>>>>>`. Zostaw właściwą treść, a te znaki usuń.
+2. Otwórz plik przez `Enter`. Twoja wersja i ta druga są między znakami `<<<<<<<`, `=======` i `>>>>>>>`. Zostaw właściwą treść, a te znaki usuń.
 3. Zapisz plik (`Ctrl+S`), wróć na listę i naciśnij `+`.
 4. Gdy wszystkie pliki są gotowe:
    - przy „(Merging)” wpisz opis i zrób commit,
-   - przy „(Rebasing)” naciśnij przycisk „✓ Continue”. Opis zostaje z Twojego commita. Następny commit też może mieć konflikt.
+   - w pozostałych przypadkach naciśnij przycisk „✓ Continue”. Opis jest już gotowy. Przy „(Rebasing)” następny commit też może mieć konflikt.
 
-Żeby zrezygnować i wrócić do stanu sprzed pobrania, naciśnij `F1` i wybierz „Git: Abort Merge” albo „Git: Abort Rebase”.
+Żeby zrezygnować i wrócić do poprzedniego stanu, naciśnij `F1`, wpisz `git abort` i naciśnij `Enter`. Paleta pokazuje tylko to polecenie, które przerywa trwające działanie, np. „Git: Abort Merge”.
 
 ### Więcej miejsca na porównanie
 

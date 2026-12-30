@@ -1,7 +1,16 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { MAX_GIT_REFS } from '../shared/limits.js';
-import type { GitChannelCommands, GitCheckout, GitHead, GitPull, GitRef, GitRefName, GitUpstream } from '../shared/protocol.js';
+import type {
+	GitChannelCommands,
+	GitCheckout,
+	GitHead,
+	GitOperation,
+	GitPull,
+	GitRef,
+	GitRevision,
+	GitUpstream,
+} from '../shared/protocol.js';
 import { GitError, GitErrorCodes, RefType, type Branch, type Repository } from '../upstream/git.js';
 import { withoutPassword } from './gitErrors.js';
 
@@ -13,19 +22,24 @@ const exists = (file: string): Promise<boolean> =>
 		() => false,
 	);
 
-/** Scalanie lub rebase, które Git zaczął i nie skończył, bo trafił na konflikt. */
-async function readProgress({ dotGit }: Repository): Promise<{ readonly isMerging: boolean; readonly isRebasing: boolean }> {
-	const [isMerging, ...rebases] = await Promise.all(
-		['MERGE_HEAD', 'rebase-merge', 'rebase-apply'].map(name => exists(path.join(dotGit.path, name))),
-	);
-	return { isMerging: isMerging!, isRebasing: rebases.includes(true) };
+/** Rebase jest pierwszy, bo sam scala i kopiuje commity, więc zostawia też pozostałe pliki. */
+const OPERATION_FILES: readonly (readonly [file: string, operation: GitOperation])[] = [
+	['rebase-merge', 'rebase'],
+	['rebase-apply', 'rebase'],
+	['MERGE_HEAD', 'merge'],
+	['CHERRY_PICK_HEAD', 'cherryPick'],
+	['REVERT_HEAD', 'revert'],
+];
+export async function readOperation({ dotGit }: Repository): Promise<GitOperation | undefined> {
+	const found = await Promise.all(OPERATION_FILES.map(([file]) => exists(path.join(dotGit.path, file))));
+	return OPERATION_FILES[found.indexOf(true)]?.[1];
 }
 
 export async function readHead(root: string, repository: Repository): Promise<GitHead> {
-	const [head, remotes, progress] = await Promise.all([
+	const [head, remotes, operation] = await Promise.all([
 		repository.getHEAD().catch(() => undefined),
 		repository.getRemotes(),
-		readProgress(repository),
+		readOperation(repository),
 	]);
 	// W repozytorium bez commitów gałąź ma nazwę, ale jeszcze nie istnieje.
 	const branch = head?.name === undefined ? undefined : await repository.getBranch(head.name).catch(() => undefined);
@@ -40,7 +54,7 @@ export async function readHead(root: string, repository: Repository): Promise<Gi
 			const url = pushUrl ?? fetchUrl;
 			return { name, url: url && withoutPassword(url), isReadOnly };
 		}),
-		...progress,
+		operation,
 	};
 }
 
@@ -96,12 +110,15 @@ export async function checkout(
 }
 
 /** Gałąź z innego serwera przełącza na połączoną z nią gałąź lokalną, a gdy jej nie ma, tworzy ją. */
-async function checkoutTarget(repository: Repository, ref: GitRefName | undefined): Promise<string[]> {
+async function checkoutTarget(repository: Repository, ref: GitRevision | undefined): Promise<string[]> {
 	if (!ref) {
 		throw new Error('Brak gałęzi, na którą można przełączyć');
 	}
 	if (ref.type === 'tag') {
 		return [`refs/tags/${ref.name}`];
+	}
+	if (ref.type === 'commit') {
+		return ['--detach', ref.name];
 	}
 	if (ref.type === 'branch') {
 		return [ref.name];
@@ -111,12 +128,14 @@ async function checkoutTarget(repository: Repository, ref: GitRefName | undefine
 }
 
 /** Pełna nazwa, bo gałąź i tag mogą nazywać się tak samo. */
-const REF_PREFIXES: Readonly<Record<GitRefName['type'], string>> = {
+const REF_PREFIXES: Readonly<Record<GitRevision['type'], string>> = {
 	branch: 'refs/heads/',
 	remoteBranch: 'refs/remotes/',
 	tag: 'refs/tags/',
+	commit: '',
 };
-const startPoint = (ref: GitRefName | undefined): string[] => (ref ? [REF_PREFIXES[ref.type] + ref.name] : []);
+export const fullName = ({ type, name }: GitRevision): string => REF_PREFIXES[type] + name;
+const startPoint = (ref: GitRevision | undefined): string[] => (ref ? [fullName(ref)] : []);
 
 /** VS Code pomija pliki, których Git nie śledzi, a też mogą przeszkadzać. */
 const isBlockedByChanges = (error: unknown): boolean =>
@@ -232,13 +251,17 @@ async function knownRemote(repository: Repository, name: string): Promise<string
 	return name;
 }
 
+/** Podpolecenia Gita o tych samych opcjach `--continue` i `--abort`. */
+const OPERATION_COMMANDS: Readonly<Record<GitOperation, string>> = {
+	merge: 'merge',
+	rebase: 'rebase',
+	cherryPick: 'cherry-pick',
+	revert: 'revert',
+};
 export async function abort(repository: Repository): Promise<void> {
-	const { isMerging, isRebasing } = await readProgress(repository);
-	if (isRebasing) {
-		await repository.rebaseAbort();
-	} else if (isMerging) {
-		await repository.mergeAbort();
-	} else {
-		throw new Error('There is no merge or rebase in progress.');
+	const operation = await readOperation(repository);
+	if (!operation) {
+		throw new Error('There is nothing to abort.');
 	}
+	await repository.exec([OPERATION_COMMANDS[operation], '--abort']);
 }

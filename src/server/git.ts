@@ -7,7 +7,11 @@ import type {
 	GitChangeType,
 	GitChannelCommands,
 	GitCheckout,
+	GitCommitCopy,
+	GitCommits,
+	GitFileCommit,
 	GitHead,
+	GitHistoryScope,
 	GitPull,
 	GitRepositoryStatus,
 	GitState,
@@ -30,6 +34,7 @@ import {
 import type { Askpass } from './askpass.js';
 import * as branches from './gitBranches.js';
 import { readableError } from './gitErrors.js';
+import * as history from './gitHistory.js';
 import type { TrustStore } from './trust.js';
 
 /**
@@ -50,7 +55,17 @@ const LITERAL_PATHS: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
  * Tym poleceniom nie podajemy nazw plików, a uruchamiają zaczepy i inne polecenia Gita, które używają wzorców. `stash`
  * zostawiałby wtedy na miejscu nowe pliki, bo sprząta je przez `git clean :/`.
  */
-const COMMANDS_WITHOUT_PATHS: ReadonlySet<string> = new Set(['commit', 'fetch', 'merge', 'pull', 'push', 'rebase', 'stash']);
+const COMMANDS_WITHOUT_PATHS: ReadonlySet<string> = new Set([
+	'cherry-pick',
+	'commit',
+	'fetch',
+	'merge',
+	'pull',
+	'push',
+	'rebase',
+	'revert',
+	'stash',
+]);
 
 /**
  * Te polecenia tylko czytają repozytorium, więc nie pytają o hasła: część z nich program wykonuje sam co kilka sekund.
@@ -59,6 +74,7 @@ const COMMANDS_WITHOUT_PATHS: ReadonlySet<string> = new Set(['commit', 'fetch', 
 const READING_COMMANDS: ReadonlySet<string> = new Set([
 	'cat-file',
 	'config',
+	'diff-tree',
 	'for-each-ref',
 	'log',
 	'ls-files',
@@ -168,7 +184,7 @@ export function toChanges({ x, y, path: first, rename }: IFileStatus): GitChange
 }
 
 /** Zapis wersji pliku w poleceniach Gita. */
-const REVISIONS: Readonly<Record<GitVersion, string>> = { head: 'HEAD', index: ':0' };
+const REVISIONS = { head: 'HEAD', index: ':0' } as const;
 const SUBMODULE_MODE = '160000';
 
 /** Komunikaty warstwy Gita z VS Code opisują zwykłe stany, np. brak innego serwera, i trafiałyby do dziennika co kilka sekund. */
@@ -231,7 +247,7 @@ export class GitRepositories {
 
 	async content(folder: string, file: string, version: GitVersion): Promise<Uint8Array | undefined> {
 		const repository = await this.trustedRepository(folder),
-			revision = REVISIONS[version];
+			revision = typeof version === 'string' ? REVISIONS[version] : version.commit;
 		try {
 			const { mode, size } = await repository.getObjectDetails(version === 'index' ? '' : revision, file);
 			if (mode === SUBMODULE_MODE) {
@@ -287,12 +303,41 @@ export class GitRepositories {
 	popStash(folder: string): Promise<void> {
 		return this.change(folder, branches.popStash);
 	}
-	continueRebase(folder: string): Promise<void> {
-		return this.change(folder, repository => repository.rebaseContinue());
+	continueOperation(folder: string): Promise<void> {
+		return this.change(folder, history.continueOperation);
 	}
 	abort(folder: string): Promise<void> {
 		return this.change(folder, branches.abort);
 	}
+
+	async history(folder: string, scope: GitHistoryScope, limit: number): Promise<GitCommits> {
+		const repository = await this.trustedRepository(folder);
+		return run(() => history.readHistory(repository, scope, limit));
+	}
+	async fileHistory(folder: string, file: string, limit: number): Promise<GitCommits<GitFileCommit>> {
+		const repository = await this.trustedRepository(folder);
+		return run(() => history.readFileHistory(repository, file, limit));
+	}
+	async compare(folder: string, original: string | undefined, modified: string): Promise<GitChannelCommands['compare']['result']> {
+		const repository = await this.trustedRepository(folder);
+		return run(() => history.compare(repository, original, modified));
+	}
+	revert({ folder, commit, evenIfMerge }: GitCommitCopy): Promise<'done' | 'merge'> {
+		return this.change(folder, repository => history.copyCommit(repository, 'revert', commit, evenIfMerge));
+	}
+	cherryPick({ folder, commit, evenIfMerge }: GitCommitCopy): Promise<'done' | 'merge'> {
+		return this.change(folder, repository => history.copyCommit(repository, 'cherry-pick', commit, evenIfMerge));
+	}
+	reset(folder: string, commit: string, keepChanges: boolean): Promise<void> {
+		return this.change(folder, repository => history.reset(repository, commit, keepChanges));
+	}
+	undoCommit(folder: string, evenIfMerge: boolean): Promise<GitChannelCommands['undoCommit']['result']> {
+		return this.change(folder, repository => history.undoCommit(repository, evenIfMerge));
+	}
+	createTag(folder: string, name: string, message: string | undefined, commit: string | undefined): Promise<void> {
+		return this.change(folder, repository => repository.tag({ name, message, ref: commit }));
+	}
+
 	fetch(folder: string, remote: string | undefined, all: boolean): Promise<void> {
 		return this.transfer(folder, repository => branches.fetch(repository, remote, all));
 	}
@@ -382,6 +427,7 @@ async function readStatus(root: string, repository: Repository, cancellationToke
 	]);
 	return {
 		...head,
+		refsVersion: await history.readRefsVersion(repository, head.commit),
 		changes: status.flatMap(toChanges),
 		isIncomplete: didHitLimit,
 		version: [head.commit, index?.mtimeMs, index?.size].join(':'),

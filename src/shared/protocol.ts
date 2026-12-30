@@ -169,13 +169,16 @@ export type GitChangeType =
 	| 'bothAdded'
 	| 'bothModified';
 
-export interface GitChange {
-	readonly group: GitChangeGroup;
+export interface GitFileChange {
 	readonly type: GitChangeType;
 	/** Ścieżka względem katalogu repozytorium. */
 	readonly path: string;
 	/** Poprzednia ścieżka pliku o zmienionej nazwie albo ścieżka pierwowzoru kopii. */
 	readonly originalPath: string | undefined;
+}
+/** Zmiana, której nie ma jeszcze w żadnym commicie. */
+export interface GitChange extends GitFileChange {
+	readonly group: GitChangeGroup;
 }
 
 /** Gałąź na innym serwerze, z którą połączona jest bieżąca. */
@@ -195,6 +198,9 @@ export interface GitRemote {
 	readonly isReadOnly: boolean;
 }
 
+/** Działanie, które Git zaczął i nie skończył, bo trafił na konflikt. */
+export type GitOperation = 'merge' | 'rebase' | 'cherryPick' | 'revert';
+
 /** Miejsce w historii, na którym pracuje użytkownik. */
 export interface GitHead {
 	readonly kind: 'ready';
@@ -208,10 +214,7 @@ export interface GitHead {
 	readonly commit: string | undefined;
 	readonly upstream: GitUpstream | undefined;
 	readonly remotes: readonly GitRemote[];
-	/** Trwa scalanie, więc commit jest potrzebny także bez zmian. */
-	readonly isMerging: boolean;
-	/** Trwa przenoszenie commitów (rebase), wstrzymane przez konflikt. */
-	readonly isRebasing: boolean;
+	readonly operation: GitOperation | undefined;
 }
 
 export interface GitRepositoryStatus extends GitHead {
@@ -220,6 +223,8 @@ export interface GitRepositoryStatus extends GitHead {
 	readonly isIncomplete: boolean;
 	/** Inna wartość oznacza, że zmienił się commit albo wybrane do niego zmiany. */
 	readonly version: string;
+	/** Inna wartość oznacza, że zmieniły się gałęzie lub tagi, więc historia też mogła. */
+	readonly refsVersion: string;
 }
 
 /** Powód, dla którego nie ma danych z repozytorium. */
@@ -238,6 +243,9 @@ export interface GitRefName {
 	/** Bez przedrostka `refs/…/`. Gałąź z innego serwera ma na początku jego nazwę, np. `origin/main`. */
 	readonly name: string;
 }
+
+/** Miejsce w historii: gałąź, tag albo sam commit. */
+export type GitRevision = GitRefName | { readonly type: 'commit'; readonly name: string };
 
 export interface GitRef extends GitRefName {
 	readonly commit: string | undefined;
@@ -258,7 +266,7 @@ export type GitLocalChanges = 'keep' | 'stash' | 'migrate' | 'discard';
 export interface GitCheckout {
 	readonly folder: string;
 	/** Bez niego obowiązuje bieżące miejsce w historii. */
-	readonly ref: GitRefName | undefined;
+	readonly ref: GitRevision | undefined;
 	/** Nazwa gałęzi do utworzenia w miejscu `ref`. */
 	readonly newBranch: string | undefined;
 	readonly localChanges: GitLocalChanges;
@@ -284,8 +292,45 @@ export interface GitChannelEvents {
 	prompt: { args: undefined; event: GitPromptEvent };
 }
 
-/** Wersja pliku z ostatniego commita albo wybrana do następnego. */
-export type GitVersion = 'head' | 'index';
+/** Wersja pliku z ostatniego commita, wybrana do następnego albo z podanego. */
+export type GitVersion = 'head' | 'index' | { readonly commit: string };
+
+export interface GitCommit {
+	/** Pełny identyfikator. */
+	readonly id: string;
+	/** Pierwszy commit w repozytorium nie ma żadnego, a scalający ma co najmniej dwa. */
+	readonly parents: readonly string[];
+	readonly message: string;
+	readonly author: string;
+	/** Czas w milisekundach. */
+	readonly date: number | undefined;
+	/** Gałęzie i tagi, które wskazują ten commit. */
+	readonly refs: readonly GitRefName[];
+}
+/** Commit, który zmienił plik. */
+export interface GitFileCommit extends GitCommit {
+	/** Ścieżka pliku w tym commicie. Później plik mógł zmienić nazwę. */
+	readonly path: string;
+}
+/** Od najnowszych. */
+export interface GitCommits<T extends GitCommit = GitCommit> {
+	readonly commits: readonly T[];
+	/** Starszych commitów jest więcej. */
+	readonly isIncomplete: boolean;
+}
+/** Czyja historia: bieżącej gałęzi razem z jej odpowiednikiem na serwerze, wszystkich gałęzi i tagów albo jednej wybranej. */
+export type GitHistoryScope = 'auto' | 'all' | GitRefName;
+
+/** Commit, na którym wykonuje się działanie. */
+export interface GitCommitTarget {
+	readonly folder: string;
+	/** Identyfikator commita, pełny albo skrócony. */
+	readonly commit: string;
+}
+export interface GitCommitCopy extends GitCommitTarget {
+	/** Commit scalający działa tylko z tą zgodą, a liczą się wtedy wszystkie zmiany, które wniósł do gałęzi. */
+	readonly evenIfMerge: boolean;
+}
 
 export interface GitPaths {
 	/** Katalog otwarty w programie. */
@@ -336,9 +381,33 @@ export interface GitChannelCommands {
 	push: { args: { readonly folder: string }; result: void };
 	/** Tworzy bieżącą gałąź na innym serwerze i ją z nią łączy. */
 	publish: { args: { readonly folder: string; readonly remote: string }; result: void };
-	/** Kontynuuje rebase po rozwiązaniu konfliktów. */
-	continueRebase: { args: { readonly folder: string }; result: void };
-	/** Rezygnuje z rozpoczętego scalania albo rebase i wraca do stanu sprzed niego. */
+	history: { args: { readonly folder: string; readonly scope: GitHistoryScope; readonly limit: number }; result: GitCommits };
+	/** Commity, które zmieniły plik, także pod wcześniejszą nazwą. */
+	fileHistory: { args: { readonly folder: string; readonly path: string; readonly limit: number }; result: GitCommits<GitFileCommit> };
+	/** Pliki, którymi różnią się dwa commity. Bez `original` są to wszystkie pliki z `modified`. */
+	compare: {
+		args: { readonly folder: string; readonly original: string | undefined; readonly modified: string };
+		result: { readonly changes: readonly GitFileChange[]; readonly isIncomplete: boolean };
+	};
+	/** Tworzy commit, który odwraca zmiany z podanego. `merge` oznacza, że to commit scalający i potrzebna jest zgoda. */
+	revert: { args: GitCommitCopy; result: 'done' | 'merge' };
+	/** Powtarza zmiany z podanego commita na bieżącej gałęzi. */
+	cherryPick: { args: GitCommitCopy; result: 'done' | 'merge' };
+	/**
+	 * Przesuwa bieżącą gałąź na podany commit. Z `keepChanges` zmiany z pominiętych commitów zostają w plikach, wybrane do
+	 * następnego. Niezatwierdzonych zmian nie rusza: gdy musiałoby je nadpisać, kończy się błędem.
+	 */
+	reset: { args: GitCommitTarget & { readonly keepChanges: boolean }; result: void };
+	/** Usuwa ostatni commit, a jego zmiany zostawia wybrane do następnego. Zwraca opis usuniętego. */
+	undoCommit: { args: { readonly folder: string; readonly evenIfMerge: boolean }; result: { readonly message: string } | 'merge' };
+	/** Bez `commit` tag wskazuje bieżące miejsce w historii. */
+	createTag: {
+		args: { readonly folder: string; readonly name: string; readonly message: string | undefined; readonly commit: string | undefined };
+		result: void;
+	};
+	/** Kontynuuje rebase, cherry-pick albo revert po rozwiązaniu konfliktów. */
+	continueOperation: { args: { readonly folder: string }; result: void };
+	/** Rezygnuje z działania wstrzymanego przez konflikt i wraca do stanu sprzed niego. */
 	abort: { args: { readonly folder: string }; result: void };
 	/** Bez `answer` jest to odmowa, która przerywa polecenie. */
 	answer: { args: { readonly id: number; readonly answer: string | undefined }; result: void };

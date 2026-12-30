@@ -84,10 +84,10 @@ describe('Git na serwerze', () => {
 		repository.write('a.txt', 'zmiana\n');
 		repository.write('nowy ą.txt', 'x');
 		repository.git('mv', 'ab.txt', 'b.txt');
-		const { branch, commit, root: found, isMerging, isIncomplete } = await status();
+		const { branch, commit, root: found, operation, isIncomplete } = await status();
 		assert.deepEqual(
-			{ branch, commit, found, isMerging, isIncomplete },
-			{ branch: 'main', commit: repository.git('rev-parse', 'HEAD').trim(), found: work, isMerging: false, isIncomplete: false },
+			{ branch, commit, found, operation, isIncomplete },
+			{ branch: 'main', commit: repository.git('rev-parse', 'HEAD').trim(), found: work, operation: undefined, isIncomplete: false },
 		);
 		assert.deepEqual(await changes(), ['workingTree modified a.txt', 'index renamed ab.txt -> b.txt', 'workingTree untracked nowy ą.txt']);
 	});

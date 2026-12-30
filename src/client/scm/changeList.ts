@@ -1,4 +1,4 @@
-import type { GitChange, GitChangeGroup } from '../../shared/protocol.js';
+import type { GitChange, GitChangeGroup, GitFileChange } from '../../shared/protocol.js';
 import { comparePaths } from '../../upstream/textSearch.js';
 
 export interface ChangeGroup {
@@ -9,7 +9,7 @@ export interface ChangeGroup {
 /** Wiersz listy: nagłówek grupy albo zmieniony plik. */
 export type ChangeItem = ChangeGroup | GitChange;
 
-export const isGroup = (item: ChangeItem | undefined): item is ChangeGroup => item !== undefined && 'changes' in item;
+export const isGroup = (item: ChangeItem | GitFileChange | undefined): item is ChangeGroup => item !== undefined && 'changes' in item;
 
 /** Nazwy i kolejność grup z VS Code. */
 const GROUPS: readonly Pick<ChangeGroup, 'group' | 'label'>[] = [

@@ -278,7 +278,9 @@ describe('gałęzie w programie', { concurrency: 4 }, () => {
 				pushFromElsewhere(repository, fixture, 'a.txt', 'z serwera\n');
 				commit(repository, 'a.txt', 'moje\n');
 				await app.until(statusShows(app, '⎇ main'), 'gałąź');
-				await app.press(run('git abort merge'), 'There is no merge in progress');
+				await app.press(KEY.f1 + 'git abort merge', 'similar commands');
+				assert.doesNotMatch(text(app), /│ Git: Abort/, 'nie ma czego przerywać');
+				await app.press(KEY.escape, hasNot(app, 'similar commands'));
 				await app.press(run('git pull'), 'have new commits');
 				await app.press(KEY.enter, 'merge conflicts');
 				await app.until(statusShows(app, '(Merging)'), 'scalanie w toku');

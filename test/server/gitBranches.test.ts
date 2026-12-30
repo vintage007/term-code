@@ -276,10 +276,10 @@ describe('gałęzie i inne serwery', () => {
 			work.commit('a.txt', 'moje\n');
 			await work.pull();
 			await assert.rejects(work.pull('merge'), /There are merge conflicts/);
-			assert.equal((await work.head()).isMerging, true);
+			assert.equal((await work.head()).operation, 'merge');
 			await work.run('abort', {});
-			assert.deepEqual([(await work.head()).isMerging, work.repository.read('a.txt')], [false, 'moje\n']);
-			await assert.rejects(work.run('abort', {}), /no merge or rebase in progress/);
+			assert.deepEqual([(await work.head()).operation, work.repository.read('a.txt')], [undefined, 'moje\n']);
+			await assert.rejects(work.run('abort', {}), /nothing to abort/);
 		});
 
 		it('rebase wstrzymany przez konflikt można dokończyć albo przerwać', async () => {
@@ -287,20 +287,20 @@ describe('gałęzie i inne serwery', () => {
 			work.commit('a.txt', 'moje\n', 'mój pierwszy');
 			work.commit('a.txt', 'moje znowu\n', 'mój drugi');
 			await assert.rejects(work.pull('rebase'), /There are merge conflicts/);
-			const { isRebasing, isMerging, branch: name } = await work.head();
-			assert.deepEqual([isRebasing, isMerging, name], [true, false, undefined]);
+			const { operation, branch: name } = await work.head();
+			assert.deepEqual([operation, name], ['rebase', undefined]);
 			await work.run('abort', {});
 			assert.deepEqual([work.current(), work.subjects()[0]], ['main', 'mój drugi']);
 
 			await assert.rejects(work.pull('rebase'), /There are merge conflicts/);
 			work.repository.write('a.txt', 'razem\n');
 			await work.run('stage', { paths: ['a.txt'] });
-			await assert.rejects(work.run('continueRebase', {}), /There are merge conflicts/, 'drugi commit też jest w konflikcie');
+			await assert.rejects(work.run('continueOperation', {}), /There are merge conflicts/, 'drugi commit też jest w konflikcie');
 			work.repository.write('a.txt', 'razem znowu\n');
 			await work.run('stage', { paths: ['a.txt'] });
-			await work.run('continueRebase', {});
+			await work.run('continueOperation', {});
 			assert.deepEqual(work.subjects(), ['mój drugi', 'mój pierwszy', 'zdalny a.txt', 'Początek']);
-			assert.equal((await work.head()).isRebasing, false);
+			assert.equal((await work.head()).operation, undefined);
 		});
 	});
 
@@ -363,7 +363,7 @@ describe('gałęzie i inne serwery', () => {
 			work.pull(),
 			work.run('push', {}),
 			work.run('publish', { remote: 'origin' }),
-			work.run('continueRebase', {}),
+			work.run('continueOperation', {}),
 			work.run('abort', {}),
 		];
 		for (const result of await Promise.allSettled(refused)) {

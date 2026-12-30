@@ -2,8 +2,8 @@
 export interface ListView {
 	readonly pageSize: number;
 	move(delta: number): void;
-	/** Przewija bez zmiany wybranej pozycji. */
-	scroll(lines: number): void;
+	/** Przewija bez zmiany wybranej pozycji. `y` to wiersz widoku pod wskaźnikiem myszy. */
+	scroll(lines: number, y: number): void;
 	/** Strzałka w lewo: zwija pozycję albo przechodzi do nadrzędnej. */
 	collapseOrFocusParent(): void;
 	/** Strzałka w prawo: rozwija pozycję albo przechodzi do pierwszej podrzędnej. */
@@ -28,6 +28,10 @@ export class ListViewport {
 	/** Wybór się zmienił, więc wybrana pozycja znów ma być widoczna. */
 	follow(): void {
 		this.isFollowing = true;
+	}
+	/** Odsłania wiersze aż do `last`, o ile `first` też zostanie widoczny. */
+	reveal(first: number, last: number, visible: number): void {
+		this.top = Math.min(first, Math.max(this.top, last - visible + 1));
 	}
 	/** Wraca na początek, bo lista ma nową zawartość. */
 	reset(): void {

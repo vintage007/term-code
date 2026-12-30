@@ -32,7 +32,7 @@ const { inExplorer, inTerminal } = MenuContext,
 	inList = ContextKeyExpr.has('listFocus'),
 	inTerminalSelection = ContextKeyExpr.and(inTerminal, MenuContext.hasTerminalSelection),
 	{ SearchViewFocusedKey: inSearchView, ReplaceActiveKey: isReplaceActive } = SearchContext,
-	{ inMergeGroup, inStagedGroup, inChangesGroup } = MenuContext,
+	{ inMergeGroup, inStagedGroup, inChangesGroup, inHistory, inComparison, inTimeline } = MenuContext,
 	inChangeList = ContextKeyExpr.or(inMergeGroup, inStagedGroup, inChangesGroup),
 	inTextInput = EditorContextKeys.textInputFocus,
 	hasNotification = ContextKeyExpr.has('notificationToastsVisible'),
@@ -477,12 +477,45 @@ const COMMANDS: readonly Definition[] = [
 	['git.commitStaged', 'Git: Commit Staged', w => w.commit('staged')],
 	['git.commitAll', 'Git: Commit All', w => w.commit('all')],
 	['git.checkout', 'Git: Checkout to...', w => w.pickIn(() => w.branches.checkout())],
-	['git.branch', 'Git: Create Branch...', w => w.pickIn(() => w.branches.create(false))],
+	['git.branch', 'Git: Create Branch...', (w, context) => w.createBranch(context)],
 	['git.branchFrom', 'Git: Create Branch From...', w => w.pickIn(() => w.branches.create(true))],
 	['git.deleteBranch', 'Git: Delete Branch...', w => w.pickIn(() => w.branches.delete())],
 	['git.stashPopLatest', 'Git: Pop Latest Stash', w => w.branches.popStash()],
 	['git.mergeAbort', 'Git: Abort Merge', w => w.branches.abort('merge')],
 	['git.rebaseAbort', 'Git: Abort Rebase', w => w.branches.abort('rebase')],
+	['git.cherryPickAbort', 'Git: Abort Cherry Pick', w => w.branches.abort('cherryPick')],
+	// VS Code nie odwraca commitów ani nie resetuje do nich gałęzi, więc te polecenia są nasze.
+	['git.revertAbort', 'Git: Abort Revert', w => w.branches.abort('revert')],
+	['git.graph.revert', 'Git: Revert Commit...', (w, context) => w.changeCommit(context, 'revert')],
+	['git.graph.reset', 'Git: Reset to Commit...', (w, context) => w.changeCommit(context, 'reset')],
+	['git.cherryPick', 'Git: Cherry Pick...', (w, context) => w.changeCommit(context, 'cherryPick')],
+	['git.graph.cherryPick', undefined, (w, context) => w.changeCommit(context, 'cherryPick')],
+	['git.graph.checkoutDetached', undefined, (w, context) => w.checkoutCommit(context)],
+	['git.undoCommit', 'Git: Undo Last Commit', w => w.commits.undo()],
+	['git.createTag', 'Git: Create Tag...', (w, context) => w.createTag(context)],
+	['git.graph.compareRef', undefined, (w, context) => w.compareCommit(context)],
+	['git.graph.compareWithRemote', undefined, (w, context) => w.compareCommitWithRemote(context)],
+	['git.copyCommitId', undefined, (w, context) => w.copyCommit(context, 'id')],
+	['git.copyCommitMessage', undefined, (w, context) => w.copyCommit(context, 'message')],
+	// W VS Code historia nie ma skrótu. Ten zaczyna się od `Ctrl+K`, więc działa w każdym terminalu.
+	[
+		'workbench.scm.history.focus',
+		'Source Control: Focus on Graph View',
+		w => w.showHistory(),
+		[KeyChord(KeyMod.CtrlCmd | KeyCode.KeyK, KeyCode.KeyH)],
+	],
+	['workbench.scm.action.graph.pickHistoryItemRefs', 'Source Control: History Item Reference Picker', w => w.pickHistoryScope()],
+	['workbench.scm.action.graph.openFile', undefined, w => w.openFileFromHistory()],
+	['timeline.focus', 'Explorer: Focus on Timeline View', w => w.openTimeline()],
+	['files.openTimeline', undefined, w => w.openTimeline()],
+	// Klawiatura Apple nie ma osobnego Delete.
+	[
+		'workbench.scm.action.graph.closeComparison',
+		undefined,
+		w => w.scm.history.closeComparison(),
+		[KeyCode.Delete, KeyCode.Backspace],
+		inComparison,
+	],
 	['git.fetch', 'Git: Fetch', w => w.remotes.fetch()],
 	['git.pull', 'Git: Pull', w => w.remotes.pull()],
 	['git.pullRebase', 'Git: Pull (Rebase)', w => w.remotes.pull('rebase')],
@@ -586,15 +619,15 @@ const COMMANDS: readonly Definition[] = [
 		ContextKeyExpr.and(inKeybindingsSearch, CONTEXT_KEYBINDINGS_SEARCH_HAS_VALUE),
 	],
 
-	['list.focusDown', undefined, w => w.list?.move(1), [KeyCode.DownArrow], inList],
-	['list.focusUp', undefined, w => w.list?.move(-1), [KeyCode.UpArrow], inList],
+	['list.focusDown', undefined, w => w.moveInList(1), [KeyCode.DownArrow], inList],
+	['list.focusUp', undefined, w => w.moveInList(-1), [KeyCode.UpArrow], inList],
 	['list.focusPageDown', undefined, w => w.list?.move(w.list.pageSize), PAGE_DOWN, inList],
 	['list.focusPageUp', undefined, w => w.list?.move(-w.list.pageSize), PAGE_UP, inList],
 	['list.focusFirst', undefined, w => w.list?.move(-Infinity), [KeyCode.Home], inList],
 	['list.focusLast', undefined, w => w.list?.move(Infinity), [KeyCode.End], inList],
 	['list.collapse', undefined, w => w.list?.collapseOrFocusParent(), [KeyCode.LeftArrow], inList],
 	['list.expand', undefined, w => w.expandInList(), [KeyCode.RightArrow], inList],
-	['list.select', undefined, w => w.openFocused(true), [KeyCode.Enter], inExplorer],
+	['list.select', undefined, w => w.openListItem(), [KeyCode.Enter], ContextKeyExpr.or(inExplorer, inHistory, inTimeline)],
 	['list.toggleExpand', undefined, w => w.previewInList(), [KeyCode.Space], inList],
 
 	['quickInput.next', undefined, w => w.moveInQuickInput(QuickPickFocus.Next), [KeyCode.DownArrow], inQuickInput],
@@ -620,6 +653,14 @@ const COMMANDS: readonly Definition[] = [
 		inFilePicker,
 	],
 ];
+
+/** Tych poleceń nie ma w palecie, dopóki nie trwa to, co przerywają. Warunki i nazwy są z VS Code, oprócz ostatniego. */
+const PALETTE_CONDITIONS: Readonly<Record<string, ContextKeyExpression>> = {
+	'git.mergeAbort': ContextKeyExpr.has('gitMergeInProgress'),
+	'git.rebaseAbort': ContextKeyExpr.has('gitRebaseInProgress'),
+	'git.cherryPickAbort': ContextKeyExpr.has('gitCherryPickInProgress'),
+	'git.revertAbort': ContextKeyExpr.has('gitRevertInProgress'),
+};
 
 const ADD_NEXT_OCCURRENCE = 'editor.action.addSelectionToNextFindMatch';
 
@@ -666,7 +707,7 @@ export function registerWorkbenchCommands(workbench: Workbench): void {
 	for (const [id, title, run, keys = [], when] of COMMANDS) {
 		CommandsRegistry.registerCommand(id, (_services, context: unknown) => run(workbench, context));
 		if (title) {
-			MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id, title } });
+			MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id, title }, when: PALETTE_CONDITIONS[id] });
 		}
 		const [primary = 0, ...secondary] = keys;
 		KeybindingsRegistry.registerKeybindingRule({ id, weight: KeybindingWeight.WorkbenchContrib, when, primary, secondary });

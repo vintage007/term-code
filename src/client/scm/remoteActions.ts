@@ -1,6 +1,6 @@
 import type { GitHead, GitPull, GitUpstream } from '../../shared/protocol.js';
 import type { SessionSettings } from '../editor/settings.js';
-import type { GitHost } from './branchActions.js';
+import { startAction, type GitHost } from './gitHost.js';
 import type { GitRepository } from './gitRepository.js';
 import * as messages from './messages.js';
 
@@ -139,12 +139,7 @@ export class RemoteActions {
 
 	/** Zwraca bieżącą gałąź, o ile jest z czym się połączyć i nic innego właśnie nie trwa. */
 	private async start(noRemotes: string): Promise<GitHead | undefined> {
-		const { activity } = this.repository;
-		if (activity) {
-			this.host.showStatus(messages.ACTIVITIES[activity]);
-			return undefined;
-		}
-		const head = await this.host.requireHead();
+		const head = await startAction(this.repository, this.host);
 		if (head && !head.remotes.length) {
 			this.host.notify(noRemotes);
 			return undefined;

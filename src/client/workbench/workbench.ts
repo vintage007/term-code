@@ -1,5 +1,5 @@
 import { MAX_TERMINAL_CLIPBOARD_BYTES, PRESERVE_TIMEOUT_MS } from '../../shared/limits.js';
-import type { GitChange } from '../../shared/protocol.js';
+import type { GitChange, GitCommit } from '../../shared/protocol.js';
 import { getSelectionSearchString, MenuId } from '../../upstream/commands.js';
 import {
 	CommandsRegistry,
@@ -34,14 +34,18 @@ import { UserKeybindings } from '../keybindings/userKeybindings.js';
 import { BAR_MENUS, MenuBar } from '../menu/menuBar.js';
 import { menu, TITLE_BAR_ROWS, titleBar, type TitleBarMenu } from '../menu/renderer.js';
 import { TerminalPanel } from '../panel/terminalPanel.js';
-import { BranchActions, type GitHost } from '../scm/branchActions.js';
+import { BranchActions } from '../scm/branchActions.js';
+import { CommitActions } from '../scm/commitActions.js';
+import { CommitRow } from '../scm/commitList.js';
 import { CredentialPrompts } from '../scm/credentialPrompts.js';
 import { GitActions, type CommitScope } from '../scm/gitActions.js';
+import type { GitHost } from '../scm/gitHost.js';
 import { GitRepository } from '../scm/gitRepository.js';
 import { CANCEL, type Question } from '../scm/messages.js';
 import { RemoteActions } from '../scm/remoteActions.js';
 import { SourceControlView } from '../scm/sourceControlView.js';
 import { gitStatusItems } from '../scm/statusItems.js';
+import { TimelineCommit, TimelineView } from '../scm/timelineView.js';
 import { SearchView } from '../search/searchView.js';
 import { TextSearch } from '../search/textSearch.js';
 import { characterKey, type InputEvent, type KeyEvent } from '../terminal/input.js';
@@ -138,8 +142,10 @@ export class Workbench extends Disposable {
 	readonly git: GitRepository;
 	readonly gitActions: GitActions;
 	readonly branches: BranchActions;
+	readonly commits: CommitActions;
 	readonly remotes: RemoteActions;
 	readonly scm: SourceControlView;
+	readonly timeline: TimelineView;
 	readonly panel: TerminalPanel;
 	readonly fileOperations: FileOperations;
 	readonly menuBar: MenuBar;
@@ -171,6 +177,8 @@ export class Workbench extends Disposable {
 	private isPanelVisible = false;
 	private isPanelMaximized = false;
 	private sideBarView: SideBarView = 'explorer';
+	/** W eksploratorze fokus ma historia pliku, a nie drzewo. */
+	private isInTimeline = false;
 	private readonly activityHover = new ActivityHover<SideBarView>(view => this.peekSideBar(view));
 	/** Pasek otworzyło samo wskazanie ikony, więc jej kliknięcie ma do niego przejść, a nie go schować. */
 	private isSideBarPeeked = false;
@@ -239,11 +247,22 @@ export class Workbench extends Disposable {
 		this.git = this._register(new GitRepository(connection));
 		this.gitActions = this.createGitActions();
 		this.branches = new BranchActions(this.git, this.gitHost);
+		this.commits = new CommitActions(this.git, {
+			...this.gitHost,
+			restoreMessage: message => this.scm.restoreMessage(message),
+			showComparison: async range => {
+				this.showSourceControl();
+				this.scm.focusHistory();
+				await this.navigate(this.scm.history.showComparison(range));
+			},
+		});
 		this.remotes = new RemoteActions(this.git, this.services.settings, this.gitHost);
 		this._register(new CredentialPrompts(connection, this.quickInput.service));
 		this.scm = this._register(this.createSourceControl());
 		this._register(this.scm.onDidChange(() => this.requestRender()));
 		this._register(this.git.onDidChangeVersion(() => this.reloadDiffs()));
+		this.timeline = this._register(this.createTimeline());
+		this._register(this.timeline.onDidChange(() => this.requestRender()));
 		this.panel = this._register(
 			new TerminalPanel(theme, connection, {
 				folder: () => this.explorer?.root.uri.path,
@@ -345,7 +364,7 @@ export class Workbench extends Disposable {
 		return this.sideBarList;
 	}
 	private get sideBarList(): ListView | undefined {
-		return { explorer: this.explorer, search: this.search, scm: this.scm }[this.sideBarView];
+		return { explorer: this.isTimelineActive ? this.timeline : this.explorer, search: this.search, scm: this.scm }[this.sideBarView];
 	}
 	/** Coś zasłania okno i przejmuje klawisze. */
 	private get isCovered(): boolean {
@@ -369,7 +388,14 @@ export class Workbench extends Disposable {
 		return this.hasSideBarFocus && this.sideBarView === 'scm';
 	}
 	private get hasExplorerFocus(): boolean {
-		return this.hasSideBarFocus && this.sideBarView === 'explorer' && this.explorer !== undefined;
+		return this.hasSideBarFocus && this.sideBarView === 'explorer' && this.explorer !== undefined && !this.isTimelineActive;
+	}
+	private get isTimelineActive(): boolean {
+		return this.isInTimeline && this.timeline.isAvailable;
+	}
+	/** Fokus jest w historii pliku pod drzewem. */
+	private get hasTimelineFocus(): boolean {
+		return this.hasSideBarFocus && this.sideBarView === 'explorer' && this.isTimelineActive;
 	}
 	/** Edytor albo pole tekstowe, do którego trafia pisanie. */
 	private get focusedInput(): TerminalCodeEditor | undefined {
@@ -680,6 +706,7 @@ export class Workbench extends Disposable {
 		this.showSideBar('scm');
 	}
 	private showSideBar(view: SideBarView): void {
+		this.isInTimeline = false;
 		this.revealSideBar(view);
 		this.setFocus('sideBar');
 	}
@@ -739,6 +766,10 @@ export class Workbench extends Disposable {
 			await this.keybindingsEditor?.showActions();
 			return;
 		}
+		if (this.hasTimelineFocus) {
+			await this.navigate(this.timeline.openFocused(false));
+			return;
+		}
 		await (this.sideBarView === 'explorer' ? this.openFocused(false) : this.navigate(this[this.sideBarView].toggleOrPreviewFocused()));
 	}
 
@@ -780,14 +811,25 @@ export class Workbench extends Disposable {
 		this.menuBar.openBarMenu(BAR_MENUS.find(candidate => candidate.name === name));
 		this.requestRender();
 	}
-	/** Menu w miejscu kliknięcia. Jego pozycje dotyczą tego, co ma teraz fokus, albo podanej karty. */
-	private openContextMenu(menu: MenuId, tab?: Tab): void {
+	/**
+	 * Menu w miejscu kliknięcia albo w podanym. Jego pozycje dotyczą tego, co ma teraz fokus, albo podanej karty. Commit
+	 * z historii menu pamięta samo, bo lista może się pod nim odświeżyć.
+	 */
+	private openContextMenu(menu: MenuId, { tab, origin = this.mousePosition }: { tab?: Tab; origin?: Point } = {}): void {
 		this.updateContextKeys();
 		if (tab) {
 			this.updateTabContextKeys(tab);
 		}
-		this.menuBar.open(menu, this.mousePosition, tab);
+		this.menuBar.open(menu, origin, tab ?? this.commitUnder(menu));
 		this.requestRender();
+	}
+
+	private commitUnder(menu: MenuId): CommitRow | TimelineCommit | undefined {
+		return menu === MenuId.SCMHistoryItemContext
+			? this.scm.history.focusedCommit
+			: menu === MenuId.TimelineItemContext
+				? this.timeline.focusedCommit
+				: undefined;
 	}
 
 	//#region Katalog i okna wyboru pliku
@@ -841,6 +883,7 @@ export class Workbench extends Disposable {
 		const explorer = folder && new Explorer(folder, this.connection.files, error => this.notify('error', error.message));
 		this.openedFolder.value = explorer;
 		this.git.setFolder(folder);
+		this.timeline.setFile(undefined);
 		this.search.clear();
 		if (explorer) {
 			explorer.onDidChange(() => this.requestRender());
@@ -1075,8 +1118,10 @@ export class Workbench extends Disposable {
 	}
 	private createSourceControl(): SourceControlView {
 		return new SourceControlView(this.services, this.git, this.gitActions, {
+			quickInput: this.quickInput.service,
 			focus: () => this.showSourceControl(),
 			showMenu: menu => this.openContextMenu(menu),
+			showMenuAt: (menu, { x, y }) => this.openContextMenu(menu, { origin: { x: views.ACTIVITY_WIDTH + x, y: TITLE_BAR_ROWS + y } }),
 			navigate: action => this.navigate(action),
 			reportError: error => this.reportError(error),
 			execute: command => this.executeCommand(command),
@@ -1106,10 +1151,10 @@ export class Workbench extends Disposable {
 
 	/** Zmiany, których dotyczy polecenie: z listy, gdy ma fokus, a inaczej w pliku z aktywnej karty. */
 	get targetChanges(): readonly GitChange[] {
-		return this.hasSourceControlFocus && this.scm.isListFocused ? this.scm.focusedChanges : this.git.changesIn(this.activeFile);
+		return this.hasSourceControlFocus && this.scm.isChangeListFocused ? this.scm.focusedChanges : this.git.changesIn(this.activeFile);
 	}
 	async openChange(): Promise<void> {
-		if (this.hasSourceControlFocus && this.scm.isListFocused) {
+		if (this.hasSourceControlFocus && this.scm.isChangeListFocused) {
 			await this.navigate(this.scm.openFocused(true));
 			return;
 		}
@@ -1141,6 +1186,122 @@ export class Workbench extends Disposable {
 		await this.loadGit();
 		await this.scm.commit(scope);
 	}
+
+	/** Przechodzi do historii commitów. */
+	async showHistory(): Promise<void> {
+		this.showSourceControl();
+		await this.navigate(this.loadGit());
+		this.scm.focusHistory();
+	}
+	async pickHistoryScope(): Promise<void> {
+		await this.showHistory();
+		await this.pickIn(() => this.scm.history.pickScope());
+	}
+	/** `Enter` na liście. Listę zmian i wyniki szukania otwierają osobne polecenia. */
+	async openListItem(): Promise<void> {
+		if (this.hasExplorerFocus) {
+			await this.openFocused(true);
+		} else {
+			await this.navigate(this.hasTimelineFocus ? this.timeline.openFocused(true) : this.scm.history.openFocused(true));
+		}
+	}
+	/** Strzałka z końca drzewa plików przechodzi do historii pliku pod nim, a z jej początku wraca. */
+	moveInList(delta: 1 | -1): void {
+		const { explorer } = this;
+		if (this.hasTimelineFocus) {
+			if (!this.timeline.moveBy(delta) && delta === -1) {
+				this.showSideBar('explorer');
+			}
+		} else if (
+			delta === 1 &&
+			explorer &&
+			this.hasExplorerFocus &&
+			this.timeline.isAvailable &&
+			explorer.focused === explorer.items.at(-1)
+		) {
+			this.timeline.focusFirst();
+			this.focusTimeline();
+		} else {
+			this.list?.move(delta);
+		}
+	}
+
+	//#region Historia pliku
+	private createTimeline(): TimelineView {
+		return new TimelineView(this.theme, this.git, {
+			focus: () => this.focusTimeline(),
+			showMenu: menu => this.openContextMenu(menu),
+			openChange: (range, change, moveFocus) => this.gitActions.openCommitChange(range, change, moveFocus),
+			navigate: action => this.navigate(action),
+			run: action => this.run(action),
+		});
+	}
+	private focusTimeline(): void {
+		this.showSideBar('explorer');
+		this.isInTimeline = true;
+	}
+	/** Historia pliku zaznaczonego w eksploratorze albo z aktywnej karty. */
+	async openTimeline(): Promise<void> {
+		const isFolder = this.hasExplorerFocus && this.explorer?.focused?.isDirectory,
+			file = isFolder ? undefined : this.resourceFor(undefined);
+		if (!(await this.navigate(this.git.refreshHead())) || !this.explorer) {
+			// Widok mówi, dlaczego Git nie działa, i pozwala np. zaufać repozytorium.
+			this.showSourceControl();
+			return;
+		}
+		if (file) {
+			this.timeline.setFile(file);
+		}
+		this.timeline.open();
+		this.focusTimeline();
+	}
+	//#endregion
+	/** Commit, na którym otwarto menu, a bez menu wybrany w historii repozytorium albo pliku. */
+	private commitFor(context: unknown): GitCommit | undefined {
+		if (context instanceof CommitRow || context instanceof TimelineCommit) {
+			return context.commit;
+		}
+		if (this.hasTimelineFocus) {
+			return this.timeline.focusedCommit?.commit;
+		}
+		return this.hasSourceControlFocus && this.scm.isHistoryFocused ? this.scm.history.focusedCommit?.commit : undefined;
+	}
+	/** Wykonuje działanie na commicie. Gdy żadnego nie wybrano, zapyta ono o identyfikator. */
+	changeCommit(context: unknown, action: 'revert' | 'cherryPick' | 'reset'): Promise<void> {
+		const commit = this.commitFor(context);
+		// Pytanie o commit scalający ma dostać klawisze od razu, więc na pole czekamy tylko wtedy, gdy się pojawi.
+		return commit ? this.commits[action](commit) : this.pickIn(() => this.commits[action]());
+	}
+	async checkoutCommit(context: unknown): Promise<void> {
+		const commit = this.commitFor(context);
+		if (commit) {
+			await this.branches.checkoutCommit(commit);
+		}
+	}
+	/** Otwiera z dysku plik, który zmienił wybrany commit. */
+	async openFileFromHistory(): Promise<void> {
+		const { focused } = this.scm.history;
+		if (focused.kind === 'change') {
+			await this.navigate(this.openListedFile(this.git.uriOf(focused.change.path), undefined));
+		}
+	}
+	/** Te działania zawsze zaczynają od listy albo pola. Z palety tag i gałąź powstają w bieżącym miejscu historii. */
+	createTag(context: unknown): Promise<void> {
+		return this.pickIn(() => this.commits.createTag(context instanceof CommitRow ? context.commit : undefined));
+	}
+	createBranch(context: unknown): Promise<void> {
+		return this.pickIn(() => (context instanceof CommitRow ? this.branches.createAt(context.commit) : this.branches.create(false)));
+	}
+	compareCommit(context: unknown): Promise<void> {
+		return this.pickIn(() => this.commits.compare(this.commitFor(context)));
+	}
+	compareCommitWithRemote(context: unknown): Promise<void> {
+		return this.commits.compareWithRemote(this.commitFor(context));
+	}
+	copyCommit(context: unknown, part: 'id' | 'message'): void {
+		this.copyText(this.commitFor(context)?.[part] ?? '');
+	}
+
 	/** Z palety polecenie działa też wtedy, gdy widoku nie było jeszcze na ekranie. */
 	private async loadGit(): Promise<void> {
 		if (!this.git.status) {
@@ -1448,6 +1609,10 @@ export class Workbench extends Disposable {
 		if (isDocument(tab)) {
 			this.rememberFile(tab.uri);
 			this.revealing = this.explorer?.reveal(tab.uri);
+		}
+		// Zmiana z historii mogła dotyczyć pliku pod wcześniejszą nazwą, a lista ma zostać taka, jaka była.
+		if (!(tab instanceof DiffEditor) || tab.document) {
+			this.timeline.setFile(fileOf(tab));
 		}
 		if (moveFocus) {
 			this.focusEditor();
@@ -1774,10 +1939,15 @@ export class Workbench extends Disposable {
 			isExplorerFocused = this.hasExplorerFocus && !this.explorer?.edit,
 			keybindingsEditor = this.hasEditorFocus ? this.keybindingsEditor : undefined;
 		contextKeys.createKey<boolean>('filesExplorerFocus', false).set(isExplorerFocused);
+		contextKeys.createKey<boolean>('timelineFocus', false).set(this.hasTimelineFocus);
+		contextKeys
+			.createKey<boolean>('explorerResourceIsFolder', false)
+			.set(isExplorerFocused && this.explorer?.focused?.isDirectory === true);
 		contextKeys
 			.createKey<boolean>('listFocus', false)
 			.set(
 				isExplorerFocused ||
+					this.hasTimelineFocus ||
 					(this.hasSearchFocus && !this.search.focusedInput) ||
 					(this.hasSourceControlFocus && this.scm.isListFocused) ||
 					(keybindingsEditor?.isListFocused ?? false),
@@ -1877,13 +2047,22 @@ export class Workbench extends Disposable {
 		} else if (part === 'panel') {
 			this.panel.scroll({ ...event, x: event.x - this.editorX, y: event.y - this.panelY }, lines);
 		} else if (part === 'sideBar') {
-			this.sideBarList?.scroll(lines);
+			this.scrollSideBar(lines, event.y - TITLE_BAR_ROWS);
 		} else if (part === 'editor') {
 			// Terminale bez poziomego kółka przewijają w bok z Shiftem, jak przeglądarki.
 			this.activeEditor?.scroll(event.shift ? 0 : lines, event.shift ? lines : columns);
 			this.keybindingsEditor?.scroll(lines);
 		}
 		this.requestRender();
+	}
+
+	/** Kółko przewija tę listę, nad którą jest wskaźnik. */
+	private scrollSideBar(lines: number, y: number): void {
+		if (this.sideBarView === 'explorer') {
+			(y >= this.bodyRows - this.timelineRows ? this.timeline : this.explorer)?.scroll(lines);
+		} else {
+			this.sideBarList?.scroll(lines, y);
+		}
 	}
 
 	private targetAt(point: Point): MouseHit | undefined {
@@ -1934,7 +2113,7 @@ export class Workbench extends Disposable {
 				if (button === 'middle') {
 					close();
 				} else if (button === 'right') {
-					this.openContextMenu(MenuId.EditorTitleContext, tab);
+					this.openContextMenu(MenuId.EditorTitleContext, { tab });
 				}
 			};
 		const press = (event: MouseEvent): void => {
@@ -2194,13 +2373,22 @@ export class Workbench extends Disposable {
 		if (this.sideBarView === 'scm') {
 			return this.scm.render(width, this.bodyRows, this.hasSourceControlFocus);
 		}
-		return this.explorer ? this.renderExplorer(this.explorer, width) : { rows: [], cursor: undefined };
+		if (!this.explorer) {
+			return { rows: [], cursor: undefined };
+		}
+		const { timelineRows } = this,
+			{ rows, cursor } = this.renderExplorer(this.explorer, width, this.bodyRows - timelineRows);
+		return { rows: [...rows, ...this.timeline.render(width, timelineRows, this.hasTimelineFocus)], cursor };
+	}
+	/** Zwinięta historia pliku zostawia sam nagłówek, a rozwinięta zajmuje pół paska. */
+	private get timelineRows(): number {
+		return !this.timeline.isAvailable ? 0 : this.timeline.isExpanded ? Math.floor(this.bodyRows / 2) : 1;
 	}
 
-	private renderExplorer(explorer: Explorer, width: number): RenderedView {
+	private renderExplorer(explorer: Explorer, width: number, rows: number): RenderedView {
 		const { items, focused, edit } = explorer;
-		explorer.pageSize = Math.max(1, this.bodyRows - views.SIDE_BAR_HEADER_ROWS);
-		return views.sideBar(this.theme, this.bodyRows, width, {
+		explorer.pageSize = Math.max(1, rows - views.SIDE_BAR_HEADER_ROWS);
+		return views.sideBar(this.theme, rows, width, {
 			title: explorer.root.name,
 			isRootFocused: focused === explorer.root && !edit,
 			items,
@@ -2208,7 +2396,7 @@ export class Workbench extends Disposable {
 			activePath: this.active?.uri.path,
 			cutItem: this.fileOperations.cutItem,
 			dropFolder: this.draggedItem?.dropFolder,
-			hasFocus: this.hasSideBarFocus,
+			hasFocus: this.hasSideBarFocus && !this.isTimelineActive,
 			scrollTop: explorer.viewport.update(items.indexOf((edit?.item ?? focused)!), explorer.pageSize, items.length),
 			target: item => this.explorerTarget(explorer, item ?? explorer.root),
 			edit: edit && {

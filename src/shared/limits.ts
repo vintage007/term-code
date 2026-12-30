@@ -72,6 +72,15 @@ export const MAX_GIT_REFS = 10_000;
 
 export const MAX_GIT_REF_LENGTH = 1_000;
 
+/** Tyle commitów historia pokazuje na początku, jak w VS Code. */
+export const GIT_HISTORY_PAGE = 50;
+
+/** Dalej historia nie sięga. Tory grafu trzeba po każdym wczytaniu policzyć od początku. */
+export const MAX_GIT_COMMITS = 5_000;
+
+/** Dłuższy opis w historii tylko zajmowałby pamięć. */
+export const MAX_HISTORY_MESSAGE_LENGTH = 10_000;
+
 /** Dłuższe pytanie od Gita lub SSH odrzucamy. */
 export const MAX_GIT_PROMPT_LENGTH = 10_000;
 

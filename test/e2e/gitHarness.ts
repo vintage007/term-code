@@ -10,14 +10,17 @@ export const text = (app: App): string => app.screen.join('\n');
 export const has = (app: App, value: string | RegExp) => (): boolean =>
 	typeof value === 'string' ? text(app).includes(value) : value.test(text(app));
 export const hasNot = (app: App, value: string | RegExp) => (): boolean => !has(app, value)();
+const GRAPH = /^ [⌄›] GRAPH/;
 /** Wiersze listy zmian bez wcięcia i odstępów, np. `a.txt M`. */
 const changes = (app: App): string[] => {
 	const lines = app.screen.slice(1, -1).map(line => line.slice(4).replace(/ *│.*$/, '')),
-		first = lines.findIndex(line => /^ [⌄›] \S/.test(line));
+		first = lines.findIndex(line => /^ [⌄›] \S/.test(line)),
+		// Niżej jest historia commitów.
+		end = lines.findIndex(line => GRAPH.test(line));
 	return first < 0
 		? []
 		: lines
-				.slice(first)
+				.slice(first, end < 0 ? undefined : end)
 				.filter(line => line.trim())
 				.map(line =>
 					line
