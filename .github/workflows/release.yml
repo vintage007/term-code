@@ -13,11 +13,34 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    uses: ./.github/workflows/checks.yml
+  # The checks are not repeated: they have already run for this commit on main. A tag can point at any commit, so a release
+  # stops here if they have not all passed there. After they pass, it is enough to rerun this job.
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --event push \
+            --commit "$GITHUB_SHA" --status success --json url --jq '.[].url')
+          if [ -z "$passed" ]; then
+            echo "::error::Commit $GITHUB_SHA has no successful run of the checks on main. Wait for it or fix it, then rerun this job."
+            exit 1
+          fi
+          echo "$passed"
+      # A vulnerability may have been published since the checks on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make audit
 
   package:
-    needs: checks
+    needs: verify
     uses: ./.github/workflows/package.yml
 
   image:
