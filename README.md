@@ -122,7 +122,7 @@ CI builds and tests the packages and the image only after a tag is created, so a
 ### New release
 
 1. Change `version` in `package.json` in a pull request and merge it. Enter only the version, without the `rc` suffix.
-2. Wait until the checks on `main` are green, then create a tag on it and push it:
+2. Wait until the checks on `main` are green, then create a release candidate: a tag on `main` with the `rc` suffix.
 
    ```sh
    git fetch origin
@@ -130,11 +130,17 @@ CI builds and tests the packages and the image only after a tag is created, so a
    git push origin v0.1.0-rc1
    ```
 
-   The tag name decides the kind of release:
-   - `v0.1.0-rc1` makes a release candidate. The next ones are `rc2`, `rc3` and so on up to `rc99`, with no further change to `package.json`;
-   - `v0.1.0` makes the actual release.
+   The next candidates are `rc2`, `rc3` and so on up to `rc99`, with no further change to `package.json`.
 3. CI makes sure that this commit has passed all the checks on `main` and that no new vulnerabilities are known in the dependencies. Then it builds and tests the packages, builds the image from them and tests that too, one stage after another. If a stage fails, the next one does not start. If you pushed the tag too early, rerun the `verify` job once `main` is green; a new tag is not needed.
 4. The packages with checksums appear on the [Releases](https://github.com/vintage007/term-code/releases) page, and the image for both architectures in the `ghcr.io/vintage007/term-code` registry. These are the same files that passed the tests. They carry the `rc1` suffix in their names and in `term-code --version`.
+5. Try the candidate. If it needs a fix, merge the fix and release the next candidate. If it is good, make the actual release: a tag without the suffix on the same commit, even if `main` has moved on since then.
+
+   ```sh
+   git tag v0.1.0 v0.1.0-rc1
+   git push origin v0.1.0
+   ```
+
+   CI goes through the same stages again. It refuses a commit that has not been released successfully as a candidate for this version.
 
 If the number in the tag does not match `package.json`, no release is made. A tag in any other form, such as `v0.1.0-RC1`, starts nothing. Do not create a release by hand on the Releases page, because CI will then not add the packages to it.
 
