@@ -1,7 +1,11 @@
 # After the checks have passed on main, tags that commit as the next release candidate, such as v0.2.0-rc1, and starts its
 # release. This lasts until the version from package.json is released; then nothing happens until that number changes.
 name: candidate
-run-name: candidate after checks #${{ github.event.workflow_run.run_number }}
+# The number of the candidate cannot be here: GitHub sets this name before the job works the number out, and it cannot be
+# changed later. The tag is on the page of the run and in the name of the release that it starts.
+run-name: >-
+  candidate after checks #${{ github.event.workflow_run.run_number }}:
+  ${{ github.event.workflow_run.display_title }}
 
 # Not a job in checks.yml, because a release requires that the whole run of the checks has ended.
 # This event gives a token that can write, so nothing is checked out here and nothing from the other run is executed.
