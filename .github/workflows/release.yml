@@ -101,25 +101,63 @@ jobs:
           podman manifest add term-code docker-archive:image-arm64.tar
           podman manifest push --all term-code "docker://ghcr.io/$GITHUB_REPOSITORY:${GITHUB_REF_NAME#v}"
 
-  # Packages on the Releases page.
+  # Packages on the Releases page, with a description of what changed.
   release:
     needs: release-image
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
+      pull-requests: read
+    defaults:
+      run:
+        # Unlike the default shell, it also stops when a command before a pipe fails.
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
+      # The titles of the pull requests merged since the previous final version, without those that a user of the program
+      # does not notice, such as `ci:` or `docs:`. The latest release is never a candidate, so a candidate already has the
+      # description of the final version.
+      - run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$previous...$GITHUB_SHA?per_page=100" \
+            --jq '.commits[].sha' > commits.txt
+          gh pr list --repo "$GITHUB_REPOSITORY" --base main --state merged --limit 1000 \
+            --json number,title,mergeCommit > pulls.json
+          {
+            jq -r --rawfile commits commits.txt '
+              def section($heading; condition):
+                map(select(condition)) | select(length > 0) | "## \($heading)\n", (.[] | "- \(.text) (#\(.number))"), "";
+
+              ($commits | split("\n")) as $released
+              | map(select(.mergeCommit.oid | IN($released[])))
+              | sort_by(.number)
+              | map({number} + (.title | capture("^(?<type>[a-z]+)(\\([^)]*\\))?(?<breaking>!?): *(?<text>.+)$")))
+              | map(.text |= (.[:1] | ascii_upcase) + .[1:] | if .breaking == "!" then .type = "breaking" else . end)
+              | map(select(.type | IN("breaking", "feat", "perf", "fix")))
+              | if length == 0 then "This version changes nothing in how the program works.\n" else
+                  section("Breaking changes"; .type == "breaking"),
+                  section("New"; .type == "feat"),
+                  section("Faster"; .type == "perf"),
+                  section("Fixed"; .type == "fix")
+                end
+            ' pulls.json
+            echo "## Docker image"
+            echo
+            echo "\`ghcr.io/$GITHUB_REPOSITORY:${GITHUB_REF_NAME#v}\`"
+            echo
+            echo "[All changes since ${previous#v}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$GITHUB_REF_NAME)"
+          } | tee notes.md
       - env:
-          GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ contains(github.ref_name, '-rc') }}
         run: |
-          version=${GITHUB_REF_NAME#v}
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease="$PRERELEASE" \
-            --title "term-code $version" --notes "Docker image: \`ghcr.io/$GITHUB_REPOSITORY:$version\`"
+            --title "term-code ${GITHUB_REF_NAME#v}" --notes-file notes.md
 
   # The button that turns a tried candidate into the final version. The job waits until someone approves it, because the
   # `final-release` environment in the repository settings requires that. Then it tags the same commit without the suffix.

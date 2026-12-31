@@ -41,3 +41,4 @@ These rules apply to files being created or changed. Do not add CI, containers o
 - Every new feature has its own `feature/<name>` branch and its own PR. Other changes: `fix/<name>`, `ci/<name>`, `docs/<name>`, `upstream/<tag>`. Start a branch from the current `main`.
 - A PR is merged with a green `checks-passed` result.
 - Conventional Commits (`feat:`, `fix:`, `chore:`…), one logical change per commit.
+- The title of a PR has the same form, and the release description is made from it. `feat:`, `fix:` and `perf:` are only for changes that a user of the program notices, including a new VS Code version and a removed vulnerability; `!` marks a change that breaks something for them. Write such a title for that user. Changes to building, tests and CI are `build:`, `test:` and `ci:`, even when they fix something.

@@ -39,7 +39,7 @@ flowchart TD
     mac15 --> image
     mac26 --> image
     image --> registry["release-image<br>one image for both architectures in ghcr.io"]
-    registry --> release["release<br>packages and SHA256SUMS on the Releases page"]
+    registry --> release["release<br>packages, SHA256SUMS and a description of the changes on the Releases page"]
     release -->|candidate| final["final-release<br>waits for an approval, then tags vX.Y.Z"]
     release -->|final version| remove["remove-candidates<br>deletes the packages and images of the candidates"]
 ```
@@ -109,6 +109,22 @@ The jobs are named after the machine, so the list on the left shows only Ubuntu 
 The version in `package.json` decides when candidates are made. Raising it starts them: from then on every merge to `main` with green checks gives the next one, also a merge of documentation alone. The tag of the final version stops them. `candidate.yml` skips a commit that is no longer the newest on `main` or already is a candidate, and says so on the page of its run.
 
 A final version is the same commit as its candidate, but it goes through all the stages again, because the version number is inside the package. `verify` refuses a final version whose commit has not been released as a candidate.
+
+## Release description
+
+The `release` job writes the description from the titles of the pull requests merged since the previous final version. Only changes that a user of the program notices get there:
+
+| Title of the pull request | Section |
+|---|---|
+| `feat!: …`, `fix!: …` or another type with `!` | Breaking changes |
+| `feat: …` | New |
+| `perf: …` | Faster |
+| `fix: …` | Fixed |
+| any other, such as `ci:`, `build:`, `docs:`, `test:`, `refactor:` or `chore:` | left out |
+
+At the end there is a link to all the changes, also those left out.
+
+A candidate is compared with the previous final version, not with the previous candidate. Its description is therefore the one that the final version will get, and it can be read before the approval. To correct it, change the title of the pull request on GitHub, which also works after the merge: the final version reads the titles again. A description that is already published can be edited on the Releases page.
 
 ## What is not tested
 
