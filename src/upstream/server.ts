@@ -1,3 +1,5 @@
+export type { CancellationToken } from 'vs/base/common/cancellation.js';
+export { isCancellationError } from 'vs/base/common/errors.js';
 export { Emitter, Event } from 'vs/base/common/event.js';
 export { toDisposable, type DisposableStore, type IDisposable } from 'vs/base/common/lifecycle.js';
 export { URI, type UriComponents } from 'vs/base/common/uri.js';
@@ -23,8 +25,7 @@ export {
 export { IInstantiationService } from 'vs/platform/instantiation/common/instantiation.js';
 export { InstantiationService } from 'vs/platform/instantiation/common/instantiationService.js';
 export { ServiceCollection } from 'vs/platform/instantiation/common/serviceCollection.js';
-export { AbstractLogger, ILogService, LogLevel } from 'vs/platform/log/common/log.js';
-export { LogService } from 'vs/platform/log/common/logService.js';
+export { ILogService } from 'vs/platform/log/common/log.js';
 export { product } from './product.js';
 export { IProductService } from 'vs/platform/product/common/productService.js';
 export type { RemoteAgentConnectionContext } from 'vs/platform/remote/common/remoteAgentEnvironment.js';

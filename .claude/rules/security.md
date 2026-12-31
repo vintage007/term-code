@@ -20,7 +20,7 @@ Security takes precedence over convenience and speed. The program runs on bastio
 - Clipboard through OSC 52 for writing only, and only at the user's command.
 
 ## Files, processes and network
-- Do not log file content, keyboard input, tokens or environment variables.
+- Do not log file content, keyboard input, tokens or environment variables. The one exception is keyboard input at the `trace` level, which the user turns on with `--log trace` for a test; even there, not the answers to the program's own password questions. A new field in a log entry has to be allowed explicitly (`src/server/loggedChannel.ts`).
 - Program data is in its own folder: files `0600`, folders `0700`. This also applies to copies of unsaved files. Do not read or change the data of an installed VS Code.
 - Saving must not corrupt the file when interrupted, and it keeps the owner and permissions. Take symbolic links into account.
 - Start processes with an array of arguments, without gluing shell commands together.

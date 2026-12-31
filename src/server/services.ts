@@ -4,7 +4,8 @@
  */
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { trustedFoldersFile, userDirectory } from '../shared/userData.js';
+import { logEntry } from '../shared/log.js';
+import { logDirectory, trustedFoldersFile, userDirectory } from '../shared/userData.js';
 import {
 	ENVIRONMENT_CHANNEL,
 	GIT_CHANNEL,
@@ -13,6 +14,7 @@ import {
 	TERMINAL_CHANNEL,
 	type RecoveredFile,
 } from '../shared/protocol.js';
+import { FileLogService, LogLevel, parseLogLevel } from '../upstream/log.js';
 import {
 	Emitter,
 	Event,
@@ -25,7 +27,6 @@ import {
 	IProductService,
 	IServerLifetimeService,
 	ITelemetryService,
-	LogService,
 	NullTelemetryService,
 	product,
 	REMOTE_FILE_SYSTEM_CHANNEL_NAME,
@@ -44,7 +45,7 @@ import {
 import { Askpass } from './askpass.js';
 import { FileSystemChannel, RecoverableFileSystemProvider } from './files.js';
 import { GitChannel } from './gitChannel.js';
-import { FileLogger } from './log.js';
+import { FILES_LOG, GIT_LOG, LoggedChannel, RECOVERY_LOG, SEARCH_LOG, TERMINAL_LOG, type ChannelLog } from './loggedChannel.js';
 import { RecoveryStore } from './recovery.js';
 import { SearchChannel } from './searchChannel.js';
 import { TerminalChannel } from './terminal.js';
@@ -80,7 +81,7 @@ export async function setupServerServices(
 	const services = new ServiceCollection();
 	const productService: IProductService = { _serviceBrand: undefined, ...product };
 	const environment = new ServerEnvironmentService(args, productService);
-	const log = disposables.add(new LogService(new FileLogger(path.join(dataDirectory, 'logs'), 'server')));
+	const log = createLog(args, dataDirectory, disposables);
 	services.set(IProductService, productService);
 	services.set(IEnvironmentService, environment);
 	services.set(INativeEnvironmentService, environment);
@@ -99,16 +100,35 @@ export async function setupServerServices(
 	const recovery = new RecoveryStore(path.join(dataDirectory, 'recovery'));
 	files = new RecoverableFileSystemProvider(log, recovery, userDirectory(dataDirectory));
 	const socketServer = new SocketServer<RemoteAgentConnectionContext>();
-	socketServer.registerChannel(REMOTE_FILE_SYSTEM_CHANNEL_NAME, disposables.add(new FileSystemChannel(files, log, environment)));
+	const logged = (
+		channel: IServerChannel<RemoteAgentConnectionContext>,
+		options: ChannelLog,
+	): LoggedChannel<RemoteAgentConnectionContext> => new LoggedChannel(channel, log, options);
+	socketServer.registerChannel(
+		REMOTE_FILE_SYSTEM_CHANNEL_NAME,
+		logged(disposables.add(new FileSystemChannel(files, log, environment)), FILES_LOG),
+	);
 	socketServer.registerChannel(ENVIRONMENT_CHANNEL, new EnvironmentChannel());
-	socketServer.registerChannel(RECOVERY_CHANNEL, new RecoveryChannel(recovery));
-	socketServer.registerChannel(SEARCH_CHANNEL, new SearchChannel());
-	socketServer.registerChannel(TERMINAL_CHANNEL, new TerminalChannel(log, productService));
+	socketServer.registerChannel(RECOVERY_CHANNEL, logged(new RecoveryChannel(recovery), RECOVERY_LOG));
+	socketServer.registerChannel(SEARCH_CHANNEL, logged(new SearchChannel(log), SEARCH_LOG));
+	socketServer.registerChannel(TERMINAL_CHANNEL, logged(new TerminalChannel(log, productService), TERMINAL_LOG));
 	// Next to the server's socket, because this folder is private and its path fits in the length limit.
 	const askpass = disposables.add(new Askpass(path.join(path.dirname(args['socket-path']!), 'a'), import.meta.dirname));
 	await askpass.listen();
-	socketServer.registerChannel(GIT_CHANNEL, new GitChannel(new TrustStore(trustedFoldersFile(dataDirectory)), askpass, log));
+	const trust = new TrustStore(trustedFoldersFile(dataDirectory));
+	socketServer.registerChannel(GIT_CHANNEL, logged(new GitChannel(trust, askpass, log), GIT_LOG));
 	return { socketServer, instantiationService };
+}
+
+function createLog(args: ServerParsedArgs, dataDirectory: string, disposables: DisposableStore): ILogService {
+	const level = args.log?.[0],
+		log = new FileLogService(args.logsPath ?? logDirectory(dataDirectory), 'server', level ? parseLogLevel(level) : LogLevel.Info);
+	disposables.add(log);
+	log.info(logEntry('server started', { version: product.version, commit: product.commit, pid: process.pid }));
+	process.on('exit', code => log.info(logEntry('server stopped', { code })));
+	// It only looks: the server still ends with this error.
+	process.on('uncaughtExceptionMonitor', error => log.error(error));
+	return log;
 }
 
 class EnvironmentChannel implements IServerChannel<RemoteAgentConnectionContext> {

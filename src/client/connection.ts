@@ -16,13 +16,13 @@ import {
 	type TerminalChannelCommands,
 	type TerminalChannelEvents,
 } from '../shared/protocol.js';
+import { NullLogService, type ILogService } from '../upstream/log.js';
 import {
 	connectRemoteAgentManagement,
 	DiskFileSystemProviderClient,
 	FileService,
 	makeRawSocketHeaders,
 	NodeSocket,
-	NullLogService,
 	product,
 	REMOTE_FILE_SYSTEM_CHANNEL_NAME,
 	RemoteConnectionType,
@@ -112,8 +112,10 @@ class UnixSocketFactory implements ISocketFactory<RemoteConnectionType.WebSocket
 	}
 }
 
-export async function connect({ socketPath, token, pathCaseSensitive }: ConnectionOptions): Promise<ServerConnection> {
-	const log = new NullLogService();
+export async function connect(
+	{ socketPath, token, pathCaseSensitive }: ConnectionOptions,
+	log: ILogService = new NullLogService(),
+): Promise<ServerConnection> {
 	const sockets = new RemoteSocketFactoryService();
 	sockets.register(RemoteConnectionType.WebSocket, new UnixSocketFactory(socketPath));
 	let timer: NodeJS.Timeout | undefined;

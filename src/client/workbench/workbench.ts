@@ -18,7 +18,9 @@ import {
 import { QuickInputHideReason, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
 import { FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
+import type { ILogService } from '../../upstream/log.js';
 import { parseExcludeExpression } from '../../upstream/settings.js';
+import { ActionLog } from '../actionLog.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 import { DiffEditor, type DiffSource } from '../diff/diffEditor.js';
 import type { TerminalCodeEditor } from '../editor/codeEditor.js';
@@ -217,6 +219,8 @@ export class Workbench extends Disposable {
 	private clipboard = '';
 	private scheduledRender: NodeJS.Immediate | undefined;
 	private readonly inputQueue: InputEvent[] = [];
+	/** The rest of an event that is already in the log. */
+	private requeuedInput: InputEvent | undefined;
 	private navigation: Promise<unknown> | undefined;
 	/** Selecting the open file in the Explorer. */
 	private revealing: Promise<unknown> | undefined;
@@ -227,6 +231,7 @@ export class Workbench extends Disposable {
 		private readonly connection: ServerConnection,
 		private readonly theme: Theme,
 		userFiles: UserFiles,
+		private readonly log: ActionLog,
 		private readonly exit: () => void,
 	) {
 		super();
@@ -333,13 +338,19 @@ export class Workbench extends Disposable {
 		);
 	}
 
-	static async create(terminal: Terminal, connection: ServerConnection, userFiles: UserFiles, exit: () => void): Promise<Workbench> {
+	static async create(
+		terminal: Terminal,
+		connection: ServerConnection,
+		userFiles: UserFiles,
+		log: ILogService,
+		exit: () => void,
+	): Promise<Workbench> {
 		const theme = await Theme.load();
 		registerThemeSetting(
 			theme.entries.map(({ id }) => id),
 			DEFAULT_THEME,
 		);
-		const workbench = new Workbench(terminal, connection, theme, userFiles, exit);
+		const workbench = new Workbench(terminal, connection, theme, userFiles, new ActionLog(log), exit);
 		const { languages, languageConfigurations } = workbench.services;
 		workbench.languages = workbench._register(
 			await Languages.register(languages, languageConfigurations, theme, message => workbench.notify('error', message)),
@@ -356,6 +367,8 @@ export class Workbench extends Disposable {
 		this._register(theme.onDidChange(() => this.requestRender()));
 		this._register(
 			settings.onDidChangeConfiguration(event => {
+				// The names alone, because a value may be private, e.g. a path.
+				this.log.event('settings changed', { keys: [...event.affectedKeys] });
 				if (event.affectsConfiguration(COLOR_THEME)) {
 					this.run(theme.use(settings.read(COLOR_THEME)));
 				}
@@ -705,6 +718,7 @@ export class Workbench extends Disposable {
 	/** Closes a file that is no longer visible on any tab. */
 	private releaseDocument(document: TextDocument): void {
 		if (!this.tabsOf(document).length && this.documents.includes(document)) {
+			this.log.event('file closed', { file: document.uri.path, isDirty: document.isDirty });
 			this.documents.splice(this.documents.indexOf(document), 1);
 			this.stopWatching(document);
 			document.dispose();
@@ -972,6 +986,7 @@ export class Workbench extends Disposable {
 		for (const tab of [...this.tabs]) {
 			this.removeTab(tab);
 		}
+		this.log.event(folder ? 'folder opened' : 'folder closed', { folder: (folder ?? this.explorer?.root.uri)?.path });
 		this.recentFiles = [];
 		// Before the tree is loaded, because the project may hide some files.
 		await this.settings.setFolder(folder);
@@ -1500,7 +1515,8 @@ export class Workbench extends Disposable {
 	}
 	//#endregion
 
-	private notify(severity: views.Severity, message: string): void {
+	notify(severity: views.Severity, message: string): void {
+		this.log.notification(severity, message);
 		this.notifications.push({ severity, message });
 		if (this.notifications.length === 1) {
 			this.scheduleNotificationEnd();
@@ -1543,6 +1559,7 @@ export class Workbench extends Disposable {
 
 	/** Shows a window and waits for a choice. Escape means no answer. */
 	private ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined> {
+		this.log.event('question', { message, buttons });
 		return new Promise(resolve => {
 			const dialog: OpenDialog = {
 				message,
@@ -1550,6 +1567,7 @@ export class Workbench extends Disposable {
 				buttons,
 				focusedButton: 0,
 				answer: button => {
+					this.log.event('answer', { message, button });
 					this.dialog = this.waitingDialogs.shift();
 					this.requestRender();
 					resolve(button);
@@ -1631,6 +1649,7 @@ export class Workbench extends Disposable {
 	}
 
 	private addDocument(document: TextDocument): void {
+		this.log.event('file opened', { file: document.uri.path, characters: document.editor.model.getValueLength() });
 		this.documents.push(document);
 		this.watchDocument(document);
 	}
@@ -1883,6 +1902,9 @@ export class Workbench extends Disposable {
 	}
 
 	private handleInput(event: InputEvent): void {
+		if (event !== this.requeuedInput) {
+			this.log.input(event, this.focusedInput?.isPassword === true);
+		}
 		if (event.type === 'mouse') {
 			this.handleMouse(event);
 			return;
@@ -1940,6 +1962,12 @@ export class Workbench extends Disposable {
 		}
 	}
 
+	/** Puts back the part of the typed text that concerns what its beginning has just opened. */
+	private requeue(text: string): void {
+		this.requeuedInput = { type: 'text', text };
+		this.inputQueue.unshift(this.requeuedInput);
+	}
+
 	private handleMenuInput(event: InputEvent): void {
 		if (event.type === 'key') {
 			this.menuBar.handleKey(event);
@@ -1947,7 +1975,7 @@ export class Workbench extends Disposable {
 			const [char, ...rest] = Array.from(event.text);
 			if (rest.length) {
 				// The first letter may have chosen a command, so the rest already concerns what it opened.
-				this.inputQueue.unshift({ type: 'text', text: rest.join('') });
+				this.requeue(rest.join(''));
 			}
 			if (char === ' ') {
 				this.menuBar.handleKey(characterKey(char));
@@ -1971,7 +1999,7 @@ export class Workbench extends Disposable {
 		}
 		const rest = chars.slice(index + 1).join('');
 		if (rest) {
-			this.inputQueue.unshift({ type: 'text', text: rest });
+			this.requeue(rest);
 		}
 		if (!this.handleKey(characterKey(chars[index]!))) {
 			this.focusedInput?.trigger('keyboard', 'type', { text: chars[index] });
@@ -1983,7 +2011,7 @@ export class Workbench extends Disposable {
 		const [char, ...rest] = Array.from(text);
 		if (rest.length) {
 			// The rest may already be text or concern the view opened by the first character.
-			this.inputQueue.unshift({ type: 'text', text: rest.join('') });
+			this.requeue(rest.join(''));
 		}
 		this.handleKey(characterKey(char!));
 	}
@@ -2024,7 +2052,7 @@ export class Workbench extends Disposable {
 		if (!command) {
 			throw new Error(`command '${id}' not found`);
 		}
-		await this.perform(() => this.services.instantiation.invokeFunction(command.handler, ...args));
+		await this.perform(id, args[0], () => this.services.instantiation.invokeFunction(command.handler, ...args));
 	}
 
 	/**
@@ -2033,23 +2061,23 @@ export class Workbench extends Disposable {
 	 */
 	private async executeMenuCommand(id: string, context: unknown): Promise<void> {
 		if (this.focusedInput?.isSimpleWidget && isEditorAction(id)) {
-			await this.perform(() => this.activeEditor?.getAction(id)?.run());
+			await this.perform(id, context, () => this.activeEditor?.getAction(id)?.run());
 		} else {
 			await this.executeCommand(id, context);
 		}
 	}
 
-	private async perform(command: () => unknown): Promise<void> {
+	private async perform(id: string, context: unknown, command: () => unknown): Promise<void> {
 		// From the palette and menus: closing them changed the focus, and the command's conditions depend on it.
 		this.updateContextKeys();
-		const result = command();
-		if (result instanceof Promise) {
+		await this.log.command(id, this.resourceFor(context)?.path, () => {
+			const result = command();
 			// Find moves the focus asynchronously, although it waits for nothing. The next key should already go to the new place.
-			if (!this.navigation) {
+			if (result instanceof Promise && !this.navigation) {
 				void this.navigate(Promise.race([result, new Promise(resolve => setImmediate(resolve))])).catch(() => undefined);
 			}
-			await result;
-		}
+			return result;
+		});
 	}
 
 	private handleDialogKey({ key, shift }: KeyEvent): void {

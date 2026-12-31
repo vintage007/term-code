@@ -12,7 +12,13 @@ import type { ServerParsedArgs } from '../upstream/server.js';
 import { whenWritesSettled } from './services.js';
 
 const { values } = parseArgs({
-	options: { 'socket-path': { type: 'string' }, 'connection-token-file': { type: 'string' }, 'data-dir': { type: 'string' } },
+	options: {
+		'socket-path': { type: 'string' },
+		'connection-token-file': { type: 'string' },
+		'data-dir': { type: 'string' },
+		'logs-path': { type: 'string' },
+		log: { type: 'string' },
+	},
 });
 const socketPath = required('socket-path'),
 	tokenFile = required('connection-token-file'),
@@ -38,6 +44,8 @@ const args = {
 	'connection-token-file': tokenFile,
 	'server-data-dir': dataDirectory,
 	'user-data-dir': dataDirectory,
+	log: values.log === undefined ? undefined : [values.log],
+	logsPath: values['logs-path'],
 } as unknown as ServerParsedArgs;
 const api = await createServer(socketPath, args, dataDirectory);
 

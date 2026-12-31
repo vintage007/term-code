@@ -17,7 +17,7 @@ import {
 	text,
 	withRepository,
 } from './gitHarness.js';
-import { copied, KEY, MOUSE, type App, type Fixture } from './harness.js';
+import { copied, KEY, MOUSE, PROGRAM, type App, type Fixture } from './harness.js';
 
 const statusShows = (app: App, value: string | RegExp) => (): boolean =>
 	typeof value === 'string' ? app.status.includes(value) : value.test(app.status);
@@ -271,17 +271,22 @@ describe('branches in the program', { concurrency: 4 }, () => {
 
 	describe('passwords', () => {
 		const PASSWORD = 'tajne ą"$(x)';
+		/** The most detailed log contains everything typed except for these passwords. */
+		const command = [...PROGRAM, '--log', 'trace'];
 		const withPassword = (run: (app: App, repository: TestRepository, fixture: Fixture) => Promise<void>): Promise<void> =>
-			withRepository(async (app, repository, fixture) => {
-				const remote = await serveRepository(addRemote(repository, fixture), { user: 'ja', password: PASSWORD });
-				repository.git('remote', 'set-url', 'origin', remote.url);
-				try {
-					await app.until(statusShows(app, '↻'), 'branch connected');
-					await run(app, repository, fixture);
-				} finally {
-					remote.close();
-				}
-			});
+			withRepository(
+				async (app, repository, fixture) => {
+					const remote = await serveRepository(addRemote(repository, fixture), { user: 'ja', password: PASSWORD });
+					repository.git('remote', 'set-url', 'origin', remote.url);
+					try {
+						await app.until(statusShows(app, '↻'), 'branch connected');
+						await run(app, repository, fixture);
+					} finally {
+						remote.close();
+					}
+				},
+				{ command },
+			);
 
 		it('asks in a window, and neither shows nor copies the password', () =>
 			withPassword(async (app, _repository, fixture) => {
@@ -299,7 +304,9 @@ describe('branches in the program', { concurrency: 4 }, () => {
 				await app.press(KEY.ctrl('p') + KEY.ctrl('z'), 'Search files by name');
 				assert.doesNotMatch(app.output, /tajne/);
 				for (const log of fs.readdirSync(path.join(fixture.data, 'logs'))) {
-					assert.doesNotMatch(fs.readFileSync(path.join(fixture.data, 'logs', log), 'utf8'), /tajne/);
+					const entries = fs.readFileSync(path.join(fixture.data, 'logs', log), 'utf8');
+					assert.doesNotMatch(entries, /tajne/);
+					assert.ok(log.includes('server') || entries.includes('[trace] input {"type":"text","isPassword":true}'));
 				}
 			}));
 

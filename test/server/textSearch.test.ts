@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { searchText } from '../../src/server/textSearch.js';
 import type { TextSearchEvent } from '../../src/shared/protocol.js';
+import { NullLogService } from '../../src/upstream/log.js';
 import { createSlowFolder } from '../slowFolder.js';
 
 /** The server looks for `rg` next to its own file, and here that is the test file. */
@@ -37,6 +38,7 @@ describe('search time limit', () => {
 				followSymlinks: true,
 				charsPerLine: 100,
 			},
+			new NullLogService(),
 			50,
 		);
 		const event = await new Promise<TextSearchEvent>(resolve => search(resolve));

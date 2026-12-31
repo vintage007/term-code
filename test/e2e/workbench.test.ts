@@ -12,6 +12,16 @@ const touchLater = (file: string, content: string): void => {
 };
 
 describe('window', { concurrency: 4 }, () => {
+	it('exits without an error also while the folder is still being loaded', () =>
+		withApp({ 'a.txt': 'raz' }, async app => {
+			// The window appears before the first answer of the server.
+			await app.until(() => app.output !== '', 'start');
+			app.send(KEY.ctrl('q'));
+			await app.exited();
+			assert.doesNotMatch(app.output, /Canceled/);
+			assert.equal(app.exitCode, 0);
+		}));
+
 	it('asks about unsaved changes on exit', () =>
 		withApp(
 			{ 'a.txt': 'raz' },

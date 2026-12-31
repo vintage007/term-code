@@ -7,5 +7,7 @@ export const keybindingsFile = (dataDirectory: string): string => path.join(user
 
 export const settingsFile = (dataDirectory: string): string => path.join(userDirectory(dataDirectory), 'settings.json');
 
+export const logDirectory = (dataDirectory: string): string => path.join(dataDirectory, 'logs');
+
 /** Repositories that the user trusts. Only the server reads and writes them. */
 export const trustedFoldersFile = (dataDirectory: string): string => path.join(dataDirectory, 'trusted-folders.json');

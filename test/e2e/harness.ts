@@ -191,6 +191,9 @@ export class App {
 		});
 	}
 
+	get pid(): number {
+		return this.child.pid;
+	}
 	get serverPid(): number {
 		const processes = execFileSync('ps', ['-axo', 'pid,ppid'], { encoding: 'utf8' }).split('\n');
 		return processes.map(line => line.trim().split(/\s+/).map(Number)).find(([, parent]) => parent === this.child.pid)![0]!;
@@ -285,7 +288,14 @@ export const copied = (app: App): string[] =>
 export async function withApp(
 	files: Record<string, string | Buffer>,
 	run: (app: App, fixture: Fixture) => Promise<void>,
-	options: AppOptions & { target?: string; keybindings?: string; settings?: object | string; prepare?: (fixture: Fixture) => void } = {},
+	options: AppOptions & {
+		target?: string;
+		keybindings?: string;
+		settings?: object | string;
+		prepare?: (fixture: Fixture) => void;
+		/** Variables with a path in the test folder. */
+		envFor?: (fixture: Fixture) => Record<string, string>;
+	} = {},
 ): Promise<void> {
 	const fixture = createFixture(files);
 	options.prepare?.(fixture);
@@ -296,7 +306,7 @@ export async function withApp(
 	if (settings !== undefined) {
 		writeUserFile(settingsFile(fixture), typeof settings === 'string' ? settings : JSON.stringify(settings));
 	}
-	const app = new App(fixture, options.target ?? '.', options);
+	const app = new App(fixture, options.target ?? '.', { ...options, env: { ...options.env, ...options.envFor?.(fixture) } });
 	try {
 		await run(app, fixture);
 	} finally {

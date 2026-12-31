@@ -1,5 +1,7 @@
 import { MAX_FILE_BYTES, MAX_TEXT_MATCHES, TEXT_SEARCH_TIMEOUT_MS } from '../shared/limits.js';
+import { logEntry } from '../shared/log.js';
 import type { TextSearchEvent, TextSearchFile, TextSearchQuery } from '../shared/protocol.js';
+import type { ILogService } from '../upstream/log.js';
 import {
 	CancellationTokenSource,
 	deserializeSearchError,
@@ -15,10 +17,10 @@ import {
 import { toFolderOptions } from './fileSearch.js';
 
 /** Searches from the first listener until the last one is unregistered, like `SearchService.textSearch` from VS Code. */
-export function searchText(query: TextSearchQuery, timeout = TEXT_SEARCH_TIMEOUT_MS): Event<TextSearchEvent> {
+export function searchText(query: TextSearchQuery, log: ILogService, timeout = TEXT_SEARCH_TIMEOUT_MS): Event<TextSearchEvent> {
 	const cancellation = new CancellationTokenSource();
 	const emitter = new Emitter<TextSearchEvent>({
-		onDidAddFirstListener: () => void run(query, cancellation, timeout, event => emitter.fire(event)),
+		onDidAddFirstListener: () => void run(query, cancellation, timeout, log, event => emitter.fire(event)),
 		onDidRemoveLastListener: () => cancellation.cancel(),
 	});
 	return emitter.event;
@@ -28,9 +30,22 @@ async function run(
 	query: TextSearchQuery,
 	cancellation: CancellationTokenSource,
 	timeout: number,
+	log: ILogService,
 	report: (event: TextSearchEvent) => void,
 ): Promise<void> {
-	let timedOut = false;
+	const { isRegExp, isCaseSensitive, isWordMatch, isMultiline } = query,
+		folders = query.folders.map(({ path }) => path),
+		start = performance.now();
+	let timedOut = false,
+		foundFiles = 0;
+	const logEnd = (result: object): void =>
+		// Without the searched text: people also search for passwords.
+		log.info(
+			logEntry('search.text', {
+				...{ folders, isRegExp, isCaseSensitive, isWordMatch, isMultiline, files: foundFiles },
+				...{ ms: Math.round(performance.now() - start), isCancelled: cancellation.token.isCancellationRequested, ...result },
+			}),
+		);
 	const timer = setTimeout(() => {
 		timedOut = true;
 		cancellation.cancel();
@@ -38,13 +53,20 @@ async function run(
 	try {
 		const { limitHit, messages } = await new TextSearchEngineAdapter(toEngineQuery(query)).search(
 			cancellation.token,
-			files => report({ type: 'files', files: files.map(toFile) }),
+			files => {
+				foundFiles += files.length;
+				report({ type: 'files', files: files.map(toFile) });
+			},
 			// The engine's messages contain the search text and paths, and we do not log those.
 			() => undefined,
 		);
+		logEnd({ limitHit, timedOut });
 		report({ type: 'done', limitHit, timedOut, warnings: messages.map(({ text }) => text) });
 	} catch (error) {
-		report({ type: 'error', message: deserializeSearchError(error).message });
+		const { message } = deserializeSearchError(error);
+		// The message of a wrong regular expression repeats it.
+		logEnd({ isFailed: true });
+		report({ type: 'error', message });
 	} finally {
 		clearTimeout(timer);
 	}

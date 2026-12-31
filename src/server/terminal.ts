@@ -1,6 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { MAX_TERMINAL_INPUT_LENGTH, MAX_TERMINAL_SIDE, MAX_TERMINALS } from '../shared/limits.js';
+import { logEntry } from '../shared/log.js';
 import type { TerminalEvent, TerminalLaunch } from '../shared/protocol.js';
 import {
 	DisposableStore,
@@ -104,7 +105,13 @@ export class TerminalChannel implements IServerChannel<unknown> {
 		}
 		const starting = this.start(launch, resources, report);
 		this.terminals.set(id, starting);
-		resources.add({ dispose: () => this.terminals.delete(id) });
+		resources.add({
+			dispose: () => {
+				if (this.terminals.delete(id)) {
+					this.log.info(logEntry('terminal closed', { id }));
+				}
+			},
+		});
 		try {
 			await starting;
 		} catch (error) {
@@ -147,13 +154,16 @@ export class TerminalChannel implements IServerChannel<unknown> {
 			terminal.onProcessExit(code => {
 				buffer.flushBuffer(id);
 				this.terminals.delete(id);
+				this.log.info(logEntry('terminal exited', { id, code }));
 				report({ type: 'exit', code });
 			}),
 		);
 		const failure = await terminal.start();
 		if (failure && 'message' in failure) {
+			this.log.warn(logEntry('terminal failed', { id, shell: executable, cwd, error: failure.message }));
 			throw new Error(failure.message);
 		}
+		this.log.info(logEntry('terminal started', { id, shell: executable, cwd, columns, rows }));
 		return terminal;
 	}
 }
