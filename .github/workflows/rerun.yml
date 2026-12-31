@@ -2,6 +2,11 @@
 # This starts such jobs again, at most twice for one run. A job that got a machine and failed stays red, because someone
 # has to look at it.
 name: rerun
+# Without this, all the runs are called `rerun` in the list. A pull request from a fork has no number here, only its branch.
+run-name: >-
+  ${{ github.event.workflow_run.name }} #${{ github.event.workflow_run.run_number }}
+  (${{ github.event.workflow_run.pull_requests[0].number && format('PR #{0}', github.event.workflow_run.pull_requests[0].number) || github.event.workflow_run.head_branch }}),
+  attempt ${{ github.event.workflow_run.run_attempt }}
 
 # This event always takes this file from main and gives it a token that can write, also after a pull request from a stranger.
 # That is why nothing is checked out here, and nothing from the other run is executed.
