@@ -105,7 +105,7 @@ Git is the `git` program installed on the server. It is run by the command layer
 
 ## Development
 
-`make check` runs formatting, lint, type checks and tests, and `make audit` checks for known vulnerabilities. GitHub Actions repeats this for every pull request (tests on Linux x64 and arm64 and on macOS) and scans the Git history for secrets; for a pull request that only touches documentation it only scans for secrets. After a merge, all the checks run again on `main`. If you have Docker, `make secrets` runs the same scan on your computer.
+`make check` runs formatting, lint, type checks and tests, and `make audit` checks for known vulnerabilities. GitHub Actions repeats this for every pull request (tests on Linux x64 and arm64 and on macOS 15 and 26) and scans the Git history for secrets; for a pull request that only touches documentation it only scans for secrets. After a merge, all the checks run again on `main`. If you have Docker, `make secrets` runs the same scan on your computer.
 
 | Command | Action |
 |---|---|
