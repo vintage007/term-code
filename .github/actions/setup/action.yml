@@ -10,8 +10,5 @@ runs:
       with:
         path: ~/.npm
         key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-    # `make` 3.81 from macOS runs simple commands with the system PATH, not the one from the Makefile.
-    - run: echo "$PWD/.tools/node/bin" >> "$GITHUB_PATH"
-      shell: bash
     - run: make setup
       shell: bash
