@@ -1,6 +1,8 @@
 # A release after a tag is created, such as v0.1.0, or a release candidate, from v0.1.0-rc1 to v0.1.0-rc99.
 # A stage starts only when the previous one has passed completely. The published files are the same ones that passed the tests.
 name: release
+# Without this, a release started by another workflow is called only `release` in the list.
+run-name: release ${{ github.ref_name }}
 
 on:
   push:
