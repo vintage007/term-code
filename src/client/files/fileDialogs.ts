@@ -1,4 +1,4 @@
-import { InMemoryStorageService, type IQuickInputService, type URI } from '../../upstream/editor.js';
+import { InMemoryStorageService, type Event, type IQuickInputService, type URI } from '../../upstream/editor.js';
 import {
 	SimpleFileDialog,
 	type IAccessibilityService,
@@ -13,6 +13,7 @@ import {
 	type IWorkbenchEnvironmentService,
 	type IWorkspaceContextService,
 } from '../../upstream/fileDialog.js';
+import type { IQuickPick, IQuickPickItem } from '../../upstream/quickInput.js';
 import { Schemas, type IFileService } from '../../upstream/remote.js';
 import { REMOTE_AUTHORITY } from '../../shared/protocol.js';
 import type { EditorServices } from '../editor/services.js';
@@ -64,7 +65,7 @@ export class FileDialogs {
 			userHome = (): Promise<URI> => host.userHome();
 		return new SimpleFileDialog(
 			host.files,
-			host.quickInput,
+			{ createQuickPick: () => createPathPick(host.quickInput) } as unknown as IQuickInputService,
 			{ getSeparator: () => '/' } as unknown as ILabelService,
 			{ getWorkspace: () => ({ folders: [] }) } as unknown as IWorkspaceContextService,
 			{ info: (message: string) => host.notify(message) } as unknown as INotificationService,
@@ -82,4 +83,29 @@ export class FileDialogs {
 			services.settings as unknown as IConfigurationService,
 		);
 	}
+}
+
+/**
+ * After each typed character the window asks the server about the path and then selects the matching item. The answers can come in
+ * another order, and then the one about an older text would have the last word: Enter would open another item than the typed one.
+ * That is why after such an answer the window reacts to the current text once more.
+ */
+function createPathPick(quickInput: IQuickInputService): IQuickPick<IQuickPickItem> {
+	const pick = quickInput.createQuickPick(),
+		{ onDidChangeValue } = pick;
+	const withLateAnswers: Event<string> = (listener, thisArgument, disposables) => {
+		let started = 0,
+			newestFinished = 0;
+		const react = async (value: string): Promise<void> => {
+			const turn = ++started;
+			await listener.call(thisArgument, value);
+			if (turn < newestFinished) {
+				await react(pick.value);
+			} else {
+				newestFinished = turn;
+			}
+		};
+		return onDidChangeValue(react, undefined, disposables);
+	};
+	return Object.assign(pick, { onDidChangeValue: withLateAnswers });
 }

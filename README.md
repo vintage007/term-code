@@ -166,25 +166,28 @@ Git is the `git` program installed on the server. It is run by the command layer
 
 The Node version and its checksums are in `scripts/node.txt`. The file explains why it is temporarily newer than in VS Code.
 
-CI builds and tests the packages and the image only after a tag is created, so after changing them run these commands yourself or make a release candidate. CI tests the Mac package on macOS 15 and 26.
+CI builds and tests the packages and the image only after a tag is created, so after changing them run these commands yourself or make a release candidate. How this works, on which systems the packages are tested and where to see the results: [docs/pipeline.md](docs/pipeline.md).
 
 GitHub sometimes has no free macOS machine. It then cancels the job after 15 minutes, and the whole run turns red although nothing is broken. The `rerun` workflow starts such jobs again by itself, at most twice for one run, so wait before you act: the run turns yellow again. It does not touch a run in which any job got a machine and failed. If there is still no machine at the third attempt, choose **Re-run jobs**, **Re-run failed jobs** on the page of that run.
 
 ### New release
 
 1. Change `version` in `package.json` in a pull request and merge it. Enter only the version, without the `rc` suffix.
-2. Wait until the checks on `main` are green, then create a release candidate: a tag on `main` with the `rc` suffix.
+2. When the checks on `main` are green, the `candidate` workflow tags that commit as a release candidate, such as `v0.1.0-rc1`, and starts its release. From then on every merge to `main` gives the next candidate: `rc2`, `rc3` and so on up to `rc99`, with no further change to `package.json`. This ends with the release of the final version, and nothing more is tagged until `version` changes again.
+
+   You can also push such a tag yourself, for example for an older commit:
 
    ```sh
    git fetch origin
-   git tag v0.1.0-rc1 origin/main
+   git tag v0.1.0-rc1 <commit>
    git push origin v0.1.0-rc1
    ```
 
-   The next candidates are `rc2`, `rc3` and so on up to `rc99`, with no further change to `package.json`.
-3. CI makes sure that this commit has passed all the checks on `main` and that no new vulnerabilities are known in the dependencies. Then it builds and tests the packages, builds the image from them and tests that too, one stage after another. If a stage fails, the next one does not start. If you pushed the tag too early, rerun the `verify` job once `main` is green; a new tag is not needed.
+3. CI makes sure that this commit has passed all the checks on `main` and that no new vulnerabilities are known in the dependencies. Then it builds and tests the packages, builds the image from them and tests that too, one stage after another. If a stage fails, the next one does not start. If you pushed a tag yourself before `main` was green, rerun the `verify` job later; a new tag is not needed.
 4. The packages with checksums appear on the [Releases](https://github.com/vintage007/term-code/releases) page, and the image for both architectures in the `ghcr.io/vintage007/term-code` registry. These are the same files that passed the tests. They carry the `rc1` suffix in their names and in `term-code --version`.
-5. Try the candidate. If it needs a fix, merge the fix and release the next candidate. If it is good, make the actual release: on the [Actions](https://github.com/vintage007/term-code/actions/workflows/release.yml) page open the run of this candidate and choose **Review deployments**, `final-release`, **Approve and deploy**. The `final-release` job, which has been waiting for this, creates the tag `v0.1.0` on the same commit and starts its release.
+5. Try the candidate. If it needs a fix, merge the fix and wait for the next candidate. If it is good, make the actual release: on the [Actions](https://github.com/vintage007/term-code/actions/workflows/release.yml) page open the run of this candidate and choose **Review deployments**, `final-release`, **Approve and deploy**. The `final-release` job, which has been waiting for this, creates the tag `v0.1.0` on the same commit and starts its release.
+
+   Every candidate has its own `final-release` job. Approve only the one you want to release and leave the others.
 
    The job appears only when all the earlier stages have passed. It waits up to 30 days and then fails, which changes nothing in the published candidate. GitHub does not let it create the tag if the files in `.github/workflows` have changed on `main` since the candidate. In both cases push the tag yourself, with the same effect:
 

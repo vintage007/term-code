@@ -1,0 +1,71 @@
+# After the checks have passed on main, tags that commit as the next release candidate, such as v0.2.0-rc1, and starts its
+# release. This lasts until the version from package.json is released; then nothing happens until that number changes.
+name: candidate
+run-name: candidate after checks #${{ github.event.workflow_run.run_number }}
+
+# Not a job in checks.yml, because a release requires that the whole run of the checks has ended.
+# This event gives a token that can write, so nothing is checked out here and nothing from the other run is executed.
+on:
+  workflow_run:
+    workflows: [checks]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    # The name of the branch is not enough: a pull request from a fork can also come from a branch called main.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+    defaults:
+      run:
+        # Unlike the default shell, it also stops when a command before a pipe fails.
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - run: |
+          main=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$main" != "$SHA" ]; then
+            echo "::notice::No candidate: main already has a newer commit, which gets its own after its checks."
+            exit 0
+          fi
+
+          version=v$(gh api "repos/$GH_REPO/contents/package.json?ref=$SHA" --jq '.content | @base64d | fromjson | .version')
+          if [[ ! $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version in package.json must have the form 1.2.3, without a suffix. With it the tag would start with $version."
+            exit 1
+          fi
+          # One page is enough: a version has at most 99 candidates.
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$version?per_page=100")
+          if jq --exit-status --arg ref "refs/tags/$version" 'any(.[]; .ref == $ref)' <<<"$tags" > /dev/null; then
+            echo "::notice::No candidate: $version is already released. The next one appears after the version in package.json changes."
+            exit 0
+          fi
+          existing=$(jq -r '.[] | select(.object.sha == env.SHA) | .ref | ltrimstr("refs/tags/")' <<<"$tags")
+          if [ -n "$existing" ]; then
+            echo "::notice::No new candidate: this commit already is $existing."
+            exit 0
+          fi
+
+          last=$(jq '[.[].ref | capture("-rc(?<number>[1-9][0-9]?)$").number | tonumber] | max // 0' <<<"$tags")
+          if [ "$last" -eq 99 ]; then
+            echo "::error::$version already has 99 candidates, and release.yml accepts no more. Change the version in package.json."
+            exit 1
+          fi
+          tag=$version-rc$((last + 1))
+          gh api "repos/$GH_REPO/git/refs" --silent -f ref="refs/tags/$tag" -f sha="$SHA"
+          # A tag created by a workflow does not start other workflows by itself.
+          if ! gh workflow run release.yml --ref "$tag"; then
+            echo "::error::The tag $tag exists, but its release has not started. On the Actions page choose release, Run workflow and the tag $tag."
+            exit 1
+          fi
+          echo "::notice::Created $tag and started its release."

@@ -46,16 +46,18 @@ if [ "$(uname -s)" = Darwin ] && ! command -v docker > /dev/null; then
 fi
 # The systems are tested at once, because they are independent. Each result goes to its own file, and a `.failed` file means an error.
 for image in $images; do
-	name="${image%@*} $arch"
-	log=$work/$(echo "$name" | tr '/: ' '___')
+	name=${image%@*}
+	name="${name##*/} $arch"
+	log=$work/$name
 	{
 		docker run --rm --init --network none --user 1000:1000 "$@" --workdir /repo \
 			"$image" sh -euc "$run_test" sh "dist/term-code-$version-$platform.tar.gz" /tmp > "$log.log" 2>&1 || echo "$name" > "$log.failed"
 	} &
 done
 if [ "$(uname -s)" = Darwin ]; then
+	name="macOS $(sw_vers -productVersion) $arch"
 	mkdir "$work/program"
-	sh -euc "$run_test" sh "dist/term-code-$version-darwin-arm64.tar.gz" "$work/program" > "$work/macOS.log" 2>&1 || echo macOS > "$work/macOS.failed"
+	sh -euc "$run_test" sh "dist/term-code-$version-darwin-arm64.tar.gz" "$work/program" > "$work/$name.log" 2>&1 || echo "$name" > "$work/$name.failed"
 fi
 wait
 
@@ -63,6 +65,17 @@ for log in "$work"/*.log; do
 	echo "== $(basename "$log" .log)"
 	cat "$log"
 done
+
+# GitHub also shows this table on the page of the run. The names of the jobs contain only the machine, not the systems tested on it.
+{
+	echo '| System | Result |'
+	echo '|---|---|'
+	for log in "$work"/*.log; do
+		if [ -e "${log%.log}.failed" ]; then result='❌ failed'; else result='✅ passed'; fi
+		echo "| $(basename "$log" .log) | $result |"
+	done
+} | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
 if cat "$work"/*.failed 2>/dev/null; then
 	echo "The package does not work on the systems listed above" >&2
 	exit 1
