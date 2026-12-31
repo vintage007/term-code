@@ -4,8 +4,8 @@ import type { ReadStream, WriteStream } from 'node:tty';
 import { describe, it, mock } from 'node:test';
 import { Terminal } from '../../src/client/terminal/terminal.js';
 
-describe('terminal użytkownika', () => {
-	it('wycisza konsolę, dopóki program zajmuje ekran, a potem ją przywraca', () => {
+describe("the user's terminal", () => {
+	it('silences the console while the program occupies the screen, and then restores it', () => {
 		const written = mock.method(process.stderr, 'write', () => true),
 			input = Object.assign(new PassThrough(), { setRawMode: () => undefined }) as unknown as ReadStream,
 			output = Object.assign(new PassThrough(), { columns: 80, rows: 24 }) as unknown as WriteStream;
@@ -18,10 +18,10 @@ describe('terminal użytkownika', () => {
 			assert.equal(written.mock.callCount(), 0);
 			terminal.restore();
 			console.error('awaria');
-			assert.equal(written.mock.callCount(), 1, 'błąd po wyjściu jest widoczny');
+			assert.equal(written.mock.callCount(), 1, 'an error after exit is visible');
 			terminal.restore();
 			console.error('awaria');
-			assert.equal(written.mock.callCount(), 2, 'ponowne przywrócenie nic nie zmienia');
+			assert.equal(written.mock.callCount(), 2, 'restoring again changes nothing');
 		} finally {
 			written.mock.restore();
 		}

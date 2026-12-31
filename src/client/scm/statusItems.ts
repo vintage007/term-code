@@ -9,17 +9,17 @@ export const BRANCH_ICON = '⎇',
 
 export interface GitStatusItem {
 	readonly text: string;
-	/** Polecenie pod kliknięciem. Nie ma go, gdy trwa już inne. */
+	/** The command under the click. There is none when another one is already running. */
 	readonly command: string | undefined;
 }
 
-/** Nazwa gałęzi albo tagu, a gdy żadnych nie wybrano, początek identyfikatora commita. */
+/** The name of a branch or tag, and when neither is chosen, the start of the commit identifier. */
 export function headLabel({ branch, tag, commit, operation }: GitHead): string {
 	const name = branch ?? tag ?? commit?.slice(0, messages.LONG_COMMIT_LENGTH) ?? '';
 	return operation ? `${name} (${messages.OPERATIONS[operation]})` : name;
 }
 
-/** Gałąź i synchronizacja na pasku stanu. Odpowiada `statusbar.ts` z rozszerzenia Git w VS Code. */
+/** The branch and sync on the status bar. Corresponds to `statusbar.ts` from the Git extension in VS Code. */
 export function gitStatusItems(head: GitHead, activity: GitActivity | undefined): GitStatusItem[] {
 	const checkout: GitStatusItem = {
 		text: `${BRANCH_ICON} ${activity === 'checkout' ? messages.ACTIVITIES.checkout : headLabel(head)}`,
@@ -41,7 +41,7 @@ function syncItem(head: GitHead, activity: GitActivity | undefined): GitStatusIt
 		: [{ text: `${PUBLISH_ICON} Publish`, command: activity ? undefined : 'git.publish' }];
 }
 
-/** Liczba commitów do pobrania i do wysłania. Pusty tekst oznacza, że obie strony są takie same. */
+/** The number of commits to pull and to push. Empty text means that both sides are the same. */
 export function syncLabel(head: GitHead): string {
 	const { ahead, behind } = head.upstream ?? { ahead: 0, behind: 0 };
 	if (!ahead && !behind) {

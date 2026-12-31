@@ -1,7 +1,7 @@
 import type { IQuickInputService } from '../../upstream/quickInput.js';
 import * as messages from './messages.js';
 
-/** Zamienia znaki, których Git nie przyjmuje w nazwie gałęzi ani tagu. Wyrażenie jest z `commands.ts` w VS Code. */
+/** Replaces characters that Git does not accept in the name of a branch or tag. The expression is from `commands.ts` in VS Code. */
 export const sanitizeBranchName = (name: string): string =>
 	name
 		.trim()
@@ -32,7 +32,7 @@ export const askBranchName = (quickInput: IQuickInputService, existing: Promise<
 export const askTagName = (quickInput: IQuickInputService, existing: Promise<ReadonlySet<string>>): Promise<string | undefined> =>
 	askName(quickInput, TAG, existing);
 
-/** Pyta o nazwę i od razu mówi, gdy będzie inna niż wpisana albo jest już zajęta. */
+/** Asks for a name and says right away when it will differ from the typed one or is already taken. */
 async function askName(
 	quickInput: IQuickInputService,
 	{ prompt, placeholder, exists, changed }: NameTexts,
@@ -63,7 +63,7 @@ async function askName(
 			taken = names;
 			validate();
 		},
-		// Zajętą nazwę odrzuci wtedy sam Git.
+		// Git itself will then reject a taken name.
 		() => undefined,
 	);
 	try {
@@ -73,7 +73,7 @@ async function askName(
 	}
 }
 
-/** Pyta o dowolny tekst. Bez wyniku użytkownik zrezygnował, a pusty tekst jest odpowiedzią. */
+/** Asks for any text. Without a result the user canceled, and empty text is an answer. */
 export async function askText(quickInput: IQuickInputService, prompt: string, placeholder: string): Promise<string | undefined> {
 	const input = quickInput.createInputBox();
 	input.title = prompt;

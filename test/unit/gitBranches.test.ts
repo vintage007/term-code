@@ -5,7 +5,7 @@ import { describePrompt } from '../../src/client/scm/credentialPrompts.js';
 import { gitStatusItems } from '../../src/client/scm/statusItems.js';
 import type { GitHead, GitUpstream } from '../../src/shared/protocol.js';
 
-describe('nazwa nowej gałęzi', () => {
+describe('name of a new branch', () => {
 	const cases: [string, string][] = [
 		['feature/nowa', 'feature/nowa'],
 		['nowa praca', 'nowa-praca'],
@@ -16,11 +16,11 @@ describe('nazwa nowej gałęzi', () => {
 		['zażółć', 'zażółć'],
 	];
 	for (const [typed, expected] of cases) {
-		it(`„${typed}”`, () => assert.equal(sanitizeBranchName(typed), expected));
+		it(`"${typed}"`, () => assert.equal(sanitizeBranchName(typed), expected));
 	}
 });
 
-describe('rozpoznawanie pytań Gita i SSH', () => {
+describe('recognizing questions from Git and SSH', () => {
 	const cases: [string, ReturnType<typeof describePrompt>][] = [
 		["Username for 'https://gitlab.com': ", { kind: 'text', title: "Username for 'https://gitlab.com'", placeholder: 'Username' }],
 		[
@@ -32,7 +32,7 @@ describe('rozpoznawanie pytań Gita i SSH', () => {
 			"Enter passphrase for key '/home/ja/.ssh/id_ed25519': ",
 			{ kind: 'password', title: "Enter passphrase for key '/home/ja/.ssh/id_ed25519'", placeholder: 'Passphrase' },
 		],
-		// Nieznane pytanie może dotyczyć hasła, więc odpowiedzi nie widać.
+		// An unknown question may concern a password, so the answer is not visible.
 		['Verification code: ', { kind: 'password', title: 'Verification code', placeholder: '' }],
 		['Username or password? ', { kind: 'text', title: 'Username or password?', placeholder: 'Username' }],
 		[
@@ -50,7 +50,7 @@ describe('rozpoznawanie pytań Gita i SSH', () => {
 	}
 });
 
-describe('Git na pasku stanu', () => {
+describe('Git on the status bar', () => {
 	const head = (values: Partial<GitHead>): GitHead => ({
 		kind: 'ready',
 		root: '/repo',
@@ -66,21 +66,21 @@ describe('Git na pasku stanu', () => {
 	const items = (values: Partial<GitHead>, activity?: 'checkout' | 'sync'): string[] =>
 		gitStatusItems(head(values), activity).map(({ text, command }) => `${text} | ${command ?? ''}`);
 	const cases: [string, string[], string[]][] = [
-		['gałąź bez połączenia można opublikować', items({}), ['⎇ main | git.checkout', '⇡ Publish | git.publish']],
-		['nie ma innego serwera', items({ remotes: [] }), ['⎇ main | git.checkout']],
-		['obie strony takie same', items({ upstream: upstream(0, 0) }), ['⎇ main | git.checkout', '↻ | git.sync']],
-		['różnica między stronami', items({ upstream: upstream(2, 1) }), ['⎇ main | git.checkout', '↻ 1↓ 2↑ | git.sync']],
+		['a branch without a connection can be published', items({}), ['⎇ main | git.checkout', '⇡ Publish | git.publish']],
+		['there is no other server', items({ remotes: [] }), ['⎇ main | git.checkout']],
+		['both sides the same', items({ upstream: upstream(0, 0) }), ['⎇ main | git.checkout', '↻ | git.sync']],
+		['difference between the sides', items({ upstream: upstream(2, 1) }), ['⎇ main | git.checkout', '↻ 1↓ 2↑ | git.sync']],
 		[
-			'serwer tylko do odczytu',
+			'read-only server',
 			items({ upstream: upstream(2, 1), remotes: [{ name: 'origin', url: undefined, isReadOnly: true }] }),
 			['⎇ main | git.checkout', '↻ 1↓ | git.sync'],
 		],
-		['commit zamiast gałęzi', items({ branch: undefined }), ['⎇ 01234567 | git.checkout']],
-		['tag zamiast gałęzi', items({ branch: undefined, tag: 'v1' }), ['⎇ v1 | git.checkout']],
-		['bez commitów', items({ commit: undefined }), ['⎇ main | git.checkout']],
-		['scalanie', items({ operation: 'merge', remotes: [] }), ['⎇ main (Merging) | git.checkout']],
-		['w trakcie synchronizacji nic nie da się kliknąć', items({ upstream: upstream(2, 1) }, 'sync'), ['⎇ main | ', '↻ Syncing... | ']],
-		['w trakcie przełączania', items({ upstream: upstream(0, 0) }, 'checkout'), ['⎇ Checking out... | ', '↻ | ']],
+		['commit instead of a branch', items({ branch: undefined }), ['⎇ 01234567 | git.checkout']],
+		['tag instead of a branch', items({ branch: undefined, tag: 'v1' }), ['⎇ v1 | git.checkout']],
+		['without commits', items({ commit: undefined }), ['⎇ main | git.checkout']],
+		['merging', items({ operation: 'merge', remotes: [] }), ['⎇ main (Merging) | git.checkout']],
+		['during a sync nothing can be clicked', items({ upstream: upstream(2, 1) }, 'sync'), ['⎇ main | ', '↻ Syncing... | ']],
+		['while switching', items({ upstream: upstream(0, 0) }, 'checkout'), ['⎇ Checking out... | ', '↻ | ']],
 	];
 	for (const [name, actual, expected] of cases) {
 		it(name, () => assert.deepEqual(actual, expected));

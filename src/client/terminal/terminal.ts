@@ -4,12 +4,14 @@ import { InputDecoder, type InputEvent } from './input.js';
 import { ClickCounter } from './mouse.js';
 import { Screen } from './screen.js';
 
-/** Tyle czekamy, zanim uznamy samotny znak ESC za klawisz Escape. */
+/** How long we wait before treating a lone ESC character as the Escape key. */
 const ESCAPE_TIMEOUT_MS = 50;
 
-/** Przyciski, ruch z wciśniętym przyciskiem i zapis bez limitu kolumn. Sam ruch myszy obciążałby tylko łącze SSH. */
+/**
+ * Buttons, movement with a pressed button and the notation without a column limit. Mouse movement alone would only load the SSH connection.
+ */
 const MOUSE_ON = '\x1b[?1000h\x1b[?1002h\x1b[?1006h',
-	/** Terminal ma jeden tryb śledzenia naraz, więc po wyłączeniu ruchu trzeba przywrócić poprzedni. */
+	/** The terminal has one tracking mode at a time, so after turning movement off the previous one must be restored. */
 	HOVER_ON = '\x1b[?1003h',
 	HOVER_OFF = '\x1b[?1003l\x1b[?1000h\x1b[?1002h',
 	FOCUS_ON = '\x1b[?1004h',
@@ -26,8 +28,9 @@ const LEAVE = `${MOUSE_OFF}${FOCUS_OFF}\x1b[?2004l\x1b[0 q\x1b[0m\x1b[?25h\x1b[?
 const CONSOLE_METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const;
 
 /**
- * Moduły VS Code wypisują ostrzeżenia przez `console`, czasem z treścią otwartego pliku. Na pełnym ekranie zepsułyby
- * obraz, a sekwencje sterujące z pliku ominęłyby filtr i trafiły do terminala. Zwraca funkcję, która cofa wyciszenie.
+ * VS Code modules print warnings through `console`, sometimes with the content of the open file. In full screen they would break the
+ * picture, and control sequences from the file would bypass the filter and reach the terminal. Returns a function that undoes the
+ * silencing.
  */
 function muteConsole(): () => void {
 	const original = { ...console };
@@ -37,12 +40,12 @@ function muteConsole(): () => void {
 	return () => Object.assign(console, original);
 }
 
-/** Terminal użytkownika: tryb pełnoekranowy, klawisze, mysz i rysowanie. `restore` zawsze przywraca stan sprzed startu. */
+/** The user's terminal: full-screen mode, keys, the mouse and drawing. `restore` always brings back the state from before the start. */
 export class Terminal {
 	readonly screen: Screen;
 	onInput: (events: InputEvent[]) => void = () => undefined;
 	onResize: () => void = () => undefined;
-	/** Terminal zniknął, np. po zerwaniu SSH. */
+	/** The terminal disappeared, e.g. after the SSH connection dropped. */
 	onLost: () => void = () => undefined;
 
 	private readonly decoder = new InputDecoder();
@@ -87,13 +90,13 @@ export class Terminal {
 	}
 
 	draw(cursor: { readonly x: number; readonly y: number } | undefined): void {
-		// `flush` zapamiętuje, co już widać. Przed startem nic nie trafia na ekran, więc pierwsza klatka byłaby niepełna.
+		// `flush` remembers what is already visible. Before the start nothing reaches the screen, so the first frame would be incomplete.
 		if (this.active) {
 			this.write(this.screen.flush(cursor));
 		}
 	}
 
-	/** Zgłaszanie ruchu myszy bez wciśniętego przycisku. */
+	/** Reporting mouse movement without a pressed button. */
 	setHoverReporting(isEnabled: boolean): void {
 		if (isEnabled !== this.reportsHover) {
 			this.reportsHover = isEnabled;
@@ -101,7 +104,7 @@ export class Terminal {
 		}
 	}
 
-	/** Zgłaszanie, że użytkownik przeszedł do innego okna. */
+	/** Reporting that the user switched to another window. */
 	setFocusReporting(isEnabled: boolean): void {
 		if (isEnabled !== this.reportsFocus) {
 			this.reportsFocus = isEnabled;
@@ -109,7 +112,7 @@ export class Terminal {
 		}
 	}
 
-	/** Kopiuje tekst do schowka komputera użytkownika, także przez SSH (OSC 52). */
+	/** Copies text to the clipboard of the user's computer, also over SSH (OSC 52). */
 	copyToClipboard(text: string): void {
 		this.write(`\x1b]52;c;${Buffer.from(text).toString('base64')}\x07`);
 	}
@@ -138,7 +141,7 @@ export class Terminal {
 		clearImmediate(this.escapeFlush);
 		this.dispatch(this.decoder.feed(data));
 		if (this.decoder.isIncomplete) {
-			// Długie rysowanie może opóźnić odczyt ponad limit. `setImmediate` pozwala najpierw odebrać dane, które już czekają.
+			// Long drawing may delay reading past the limit. `setImmediate` lets us first receive the data that is already waiting.
 			this.escapeTimer = setTimeout(() => {
 				this.escapeFlush = setImmediate(() => this.dispatch(this.decoder.flush()));
 			}, ESCAPE_TIMEOUT_MS);
@@ -150,7 +153,7 @@ export class Terminal {
 			if (event.type === 'extendedKeys') {
 				this.enableKeys(KITTY_KEYS_ON, KITTY_KEYS_OFF);
 			}
-			// Terminal.app wypisuje tę sekwencję na ekran, zamiast ją zignorować.
+			// Terminal.app prints this sequence on the screen instead of ignoring it.
 			if (event.type === 'deviceAttributes' && this.env['TERM_PROGRAM'] !== 'Apple_Terminal') {
 				this.enableKeys(XTERM_KEYS_ON, XTERM_KEYS_OFF);
 			}
@@ -160,7 +163,7 @@ export class Terminal {
 		}
 	}
 
-	/** Włącza pierwszy obsługiwany sposób rozróżniania skrótów takich jak `Ctrl+Shift+[`. */
+	/** Turns on the first supported way of telling apart shortcuts such as `Ctrl+Shift+[`. */
 	private enableKeys(on: string, off: string): void {
 		if (this.leaveKeys) {
 			return;

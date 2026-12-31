@@ -3,16 +3,16 @@ import { describe, it } from 'node:test';
 import { columnAt, measure } from '../../src/client/editor/renderer.js';
 import { ListViewport } from '../../src/client/workbench/list.js';
 
-describe('widoczna część listy', () => {
-	it('podąża za wyborem, dopóki kółko jej nie przewinie', () => {
+describe('the visible part of the list', () => {
+	it('follows the selection until the wheel scrolls it', () => {
 		const viewport = new ListViewport();
-		assert.equal(viewport.update(9, 5, 20), 5, 'tylko tyle, ile trzeba');
+		assert.equal(viewport.update(9, 5, 20), 5, 'only as much as needed');
 		viewport.scroll(6);
-		assert.equal(viewport.update(9, 5, 20), 11, 'wybranej pozycji nie widać');
+		assert.equal(viewport.update(9, 5, 20), 11, 'the selected item is not visible');
 		viewport.scroll(100);
-		assert.equal(viewport.update(9, 5, 20), 15, 'nie dalej niż do końca');
+		assert.equal(viewport.update(9, 5, 20), 15, 'no further than the end');
 		viewport.scroll(-3);
-		assert.equal(viewport.update(9, 5, 20), 12, 'bez zapasu z poprzedniego przewijania');
+		assert.equal(viewport.update(9, 5, 20), 12, 'without a remainder from the previous scrolling');
 		viewport.follow();
 		assert.equal(viewport.update(10, 5, 20), 10);
 		viewport.scroll(-100);
@@ -22,13 +22,13 @@ describe('widoczna część listy', () => {
 	});
 });
 
-describe('kolumna w miejscu komórki', () => {
+describe('column at a cell', () => {
 	const cases: [string, string, number[]][] = [
-		['zwykły tekst', 'ab', [1, 2, 3, 3]],
-		['tabulator', '\tx', [1, 1, 2, 2, 2, 3]],
-		['szeroki znak', '字x', [1, 2, 2, 3]],
-		['emoji z kilku znaków', '👨‍👩‍👧x', [1, 9, 9, 10]],
-		['pusty wiersz', '', [1, 1]],
+		['ordinary text', 'ab', [1, 2, 3, 3]],
+		['tab', '\tx', [1, 1, 2, 2, 2, 3]],
+		['wide character', '字x', [1, 2, 2, 3]],
+		['emoji of several characters', '👨‍👩‍👧x', [1, 9, 9, 10]],
+		['empty line', '', [1, 1]],
 	];
 	for (const [name, text, expected] of cases) {
 		it(name, () => {
@@ -36,7 +36,7 @@ describe('kolumna w miejscu komórki', () => {
 				expected.map((_, cell) => columnAt(text, cell, 4)),
 				expected,
 			);
-			assert.equal(columnAt(text, measure(text, 4), 4), text.length + 1, 'koniec tekstu');
+			assert.equal(columnAt(text, measure(text, 4), 4), text.length + 1, 'end of the text');
 		});
 	}
 });

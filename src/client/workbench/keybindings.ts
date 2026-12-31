@@ -15,19 +15,19 @@ import { Disposable, Emitter, type ContextKeyService } from '../../upstream/edit
 import { KeybindingParser, type IKeybindingService, type IUserKeybindingItem } from '../../upstream/keybindings.js';
 import type { KeyEvent } from '../terminal/input.js';
 
-/** Terminal nie przekazuje `Cmd`, więc na każdym systemie obowiązują skróty VS Code dla Linuksa. */
+/** The terminal does not pass on `Cmd`, so on every system the VS Code shortcuts for Linux apply. */
 export const KEYMAP = OperatingSystem.Linux;
 
 export type KeyResolution =
 	| { readonly kind: 'command'; readonly id: string; readonly args: unknown; readonly isChord: boolean }
-	/** Pierwsza część dwuczęściowego skrótu, np. `Ctrl+K`. */
+	/** The first part of a two-part shortcut, e.g. `Ctrl+K`. */
 	| { readonly kind: 'chord'; readonly label: string }
-	/** `failedChord` to dwuczęściowy skrót, który nic nie znaczy, np. `Ctrl+K, Q`. */
+	/** `failedChord` is a two-part shortcut that means nothing, e.g. `Ctrl+K, Q`. */
 	| { readonly kind: 'none'; readonly failedChord: string | undefined };
 
-/** Skróty VS Code, nasze i użytkownika, rozstrzygane tym samym kodem co w VS Code. */
+/** VS Code shortcuts, ours and the user's, resolved by the same code as in VS Code. */
 export class Keybindings extends Disposable {
-	/** Ta część usługi VS Code, której używają paleta poleceń oraz edytor skrótów. */
+	/** The part of the VS Code service used by the command palette and the shortcuts editor. */
 	readonly service = {
 		getKeybindings: () => this.resolver.getKeybindings(),
 		getDefaultKeybindings: () => this.resolver.getDefaultKeybindings(),
@@ -42,7 +42,7 @@ export class Keybindings extends Disposable {
 	readonly onDidChange = this.didChange.event;
 	private readonly defaults: ResolvedKeybindingItem[];
 	private resolver: KeybindingResolver;
-	/** Klawisze, od których zaczynają się skróty użytkownika. */
+	/** The keys that the user's shortcuts start with. */
 	private userKeys: ReadonlySet<string> = new Set();
 	private chords: { readonly dispatch: string; readonly label: string }[] = [];
 
@@ -55,10 +55,10 @@ export class Keybindings extends Disposable {
 		this.resolver = new KeybindingResolver(this.defaults, [], () => undefined);
 	}
 
-	/** Skróty użytkownika mają pierwszeństwo. Polecenie z minusem na początku usuwa skrót domyślny. */
+	/** The user's shortcuts take precedence. A command with a minus at the start removes a default shortcut. */
 	setUserKeybindings(items: readonly IUserKeybindingItem[]): void {
 		const overrides = items.flatMap(({ keybinding, command, commandArgs, when }) => {
-			// Bez klawisza wpis może nadal usuwać wszystkie skróty polecenia.
+			// Without a key the entry can still remove all shortcuts of a command.
 			const resolved = keybinding ? resolveKeybinding(keybinding) : [undefined];
 			return resolved.map(value => new ResolvedKeybindingItem(value, command, commandArgs, when, false, null, false));
 		});
@@ -88,12 +88,12 @@ export class Keybindings extends Disposable {
 			: { kind: 'none', failedChord: previous.length ? [...previous.map(part => part.label), label].join(', ') : undefined };
 	}
 
-	/** Użytkownik przypisał coś do tego klawisza. Domyślnie zwykłe znaki w polu tekstowym zawsze są pisaniem. */
+	/** The user assigned something to this key. By default, ordinary characters in a text field are always typing. */
 	isUserKey(event: KeyEvent): boolean {
 		return this.userKeys.has(dispatchOf(event));
 	}
 
-	/** Czeka na drugą część skrótu, np. po `Ctrl+K`. */
+	/** Waits for the second part of a shortcut, e.g. after `Ctrl+K`. */
 	get isChordPending(): boolean {
 		return this.chords.length > 0;
 	}
@@ -118,9 +118,9 @@ export function toChord({ key, ctrl, shift, alt, meta }: KeyEvent): KeyCodeChord
 
 export const toKeybinding = (chords: readonly KeyCodeChord[]): ResolvedKeybinding => new USLayoutResolvedKeybinding([...chords], KEYMAP);
 
-/** Terminal przesyła znaki, a nie położenie klawiszy, więc zawsze obowiązuje układ US. */
+/** The terminal sends characters, not key positions, so the US layout always applies. */
 export const resolveKeybinding = (keybinding: Keybinding): ResolvedKeybinding[] =>
 	USLayoutResolvedKeybinding.resolveKeybinding(keybinding, KEYMAP);
 
-/** Zapis klawisza, po którym VS Code szuka skrótu. */
+/** The notation of a key by which VS Code looks for a shortcut. */
 const dispatchOf = (event: KeyEvent): string => USLayoutResolvedKeybinding.getDispatchStr(toChord(event)) ?? event.key;

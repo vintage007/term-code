@@ -24,13 +24,13 @@ import { changeRow, wideButton, type ButtonState, type RowAction } from './rende
 import { BRANCH_ICON, headLabel, PUBLISH_ICON, SYNC_ICON, syncLabel } from './statusItems.js';
 
 const BACKGROUND = 'sideBar.background';
-/** Tyle wierszy opisu commita widać naraz, jak domyślne `scm.inputMaxLineCount` pomniejszone do rozmiaru terminala. */
+/** How many lines of the commit message are visible at once, like the default `scm.inputMaxLineCount` reduced to the terminal's size. */
 const MAX_MESSAGE_ROWS = 6;
-/** Menu otwarte z klawiatury nie zasłania grafu. */
+/** A menu opened from the keyboard does not cover the graph. */
 const MENU_INDENT = 2;
-/** Szerokość marginesu po lewej stronie przycisku. */
+/** The width of the margin on the left side of the button. */
 const BUTTON_X = 1;
-/** Od nich zależy, które działanie można przerwać. Nazwy z VS Code, które nie ma odwracania commitów. */
+/** They decide which operation can be aborted. Names from VS Code, which has no reverting of commits. */
 const OPERATION_KEYS: readonly (readonly [operation: GitOperation, key: string])[] = [
 	['merge', 'gitMergeInProgress'],
 	['rebase', 'gitRebaseInProgress'],
@@ -41,31 +41,31 @@ const STAGE = '+',
 	UNSTAGE = '-',
 	DISCARD = '↶';
 
-/** Miejsce, na którym może być fokus. */
+/** A place that can have the focus. */
 type Stop = 'message' | 'commit' | 'list' | 'history' | 'trust';
 
 export interface SourceControlHost {
 	readonly quickInput: IQuickInputService;
-	/** Pokazuje ten widok i przenosi do niego fokus. */
+	/** Shows this view and moves the focus to it. */
 	focus(): void;
-	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	/** Opens a menu at the place where the right mouse button was pressed. */
 	showMenu(menu: MenuId): void;
-	/** Otwiera menu w podanym miejscu tego widoku. */
+	/** Opens a menu at the given place of this view. */
 	showMenuAt(menu: MenuId, origin: Point): void;
-	/** Następne zdarzenia czekają na wynik, bo dotyczą już otwartego pliku. */
+	/** The following events wait for the result, because they already concern the open file. */
 	navigate<T>(action: Promise<T>): Promise<T>;
 	reportError(error: Error): void;
 	execute(command: string): Promise<void>;
-	/** Skrót polecenia, tak jak pokazują go listy. */
+	/** The command's shortcut, the way lists show it. */
 	keyLabel(command: string): string;
 }
 
-/** Przycisk nad listą zmian. */
+/** The button above the list of changes. */
 interface MainButton {
 	readonly label: string;
-	/** Naciśnięcie teraz nic nie da. */
+	/** Pressing it now does nothing. */
 	readonly isDimmed: boolean;
-	/** Obok jest lista innych rodzajów commita. */
+	/** Next to it is the list of other kinds of commits. */
 	readonly hasMenu: boolean;
 	readonly press: () => Promise<unknown>;
 }
@@ -73,8 +73,8 @@ interface MainButton {
 export const ACCEPT_COMMIT = 'scm.acceptInput';
 
 /**
- * Widok „Source Control” na pasku bocznym: opis commita, lista zmian i pod nią historia. Odpowiada `scmViewPane.ts` z VS
- * Code z jednym repozytorium i listą plików.
+ * The "Source Control" view on the side bar: the commit message, the list of changes and the history below it. Corresponds to
+ * `scmViewPane.ts` from VS Code with one repository and a list of files.
  */
 export class SourceControlView extends Disposable implements ListView {
 	private readonly didChange = this._register(new Emitter<void>());
@@ -86,12 +86,12 @@ export class SourceControlView extends Disposable implements ListView {
 	readonly history: HistoryView;
 	private stop: Stop = 'list';
 	private listRows = 1;
-	/** Wiersz widoku, od którego zaczyna się historia. */
+	/** The line of the view where the history starts. */
 	private historyY = 0;
-	/** Wiersz widoku z przyciskiem „Commit”. */
+	/** The line of the view with the "Commit" button. */
 	private commitY = 0;
 	private isCommitting = false;
-	/** Czego brakuje do commita. */
+	/** What is missing for a commit. */
 	private problem: string | undefined;
 
 	constructor(
@@ -125,14 +125,14 @@ export class SourceControlView extends Disposable implements ListView {
 		this._register(this.history.onDidChange(() => this.didChange.fire()));
 	}
 
-	//#region Fokus
+	//#region Focus
 	get focusedInput(): TerminalCodeEditor | undefined {
 		return this.stop === 'message' ? this.input.editor : undefined;
 	}
 	get isListFocused(): boolean {
 		return this.stop === 'list' || this.stop === 'history';
 	}
-	/** Fokus jest na liście zmian, a nie w historii. */
+	/** The focus is on the list of changes, not in the history. */
 	get isChangeListFocused(): boolean {
 		return this.stop === 'list';
 	}
@@ -158,7 +158,7 @@ export class SourceControlView extends Disposable implements ListView {
 	focusHistory(): void {
 		this.focusStop(this.stops.includes('history') ? 'history' : this.stops[0]!);
 	}
-	/** Bez zawijania, żeby strzałka na końcu widoku nie przeskakiwała na jego początek. */
+	/** Without wrapping, so that an arrow at the end of the view does not jump to its start. */
 	private focusNeighbour(delta: 1 | -1): void {
 		const next = this.stops[this.stops.indexOf(this.stop) + delta];
 		if (next) {
@@ -179,7 +179,7 @@ export class SourceControlView extends Disposable implements ListView {
 		contextKeys.createKey<boolean>('scmHistoryItemIsCurrent', false).set(row?.kind === 'commit' && row.node.isCurrent);
 		const { head, status } = this.repository;
 		contextKeys.createKey<boolean>('scmCurrentHistoryItemRefHasRemote', false).set(head?.upstream !== undefined);
-		// Scalanie bez konfliktów można zatwierdzić także wtedy, gdy nic nie zmieniło.
+		// A merge without conflicts can be committed also when it changed nothing.
 		contextKeys.createKey<boolean>('scmCanCommit', false).set(!!status?.changes.length || status?.operation === 'merge');
 		contextKeys.createKey<boolean>('scmCanAmend', false).set(status?.commit !== undefined && !status.operation);
 		contextKeys.createKey<boolean>('scmCanPush', false).set(status?.branch !== undefined && status.remotes.length > 0);
@@ -204,8 +204,8 @@ export class SourceControlView extends Disposable implements ListView {
 	}
 
 	/**
-	 * `Tab` z listy zmian prowadzi od razu do opisu, bo tak najszybciej robi się commit. Historię omija, o ile jest lista
-	 * zmian; prowadzi do niej strzałka w dół.
+	 * `Tab` from the list of changes leads straight to the message, because this is the fastest way to make a commit. It skips the history
+	 * if there is a list of changes; the down arrow leads to it.
 	 */
 	private nextTabStop(delta: 1 | -1): Stop {
 		const { stops } = this,
@@ -214,7 +214,7 @@ export class SourceControlView extends Disposable implements ListView {
 		return index < 0 && delta < 0 ? tabStops.at(-1)! : tabStops[(index + delta + tabStops.length) % tabStops.length]!;
 	}
 
-	/** Z opisu commita strzałka wychodzi dopiero z ostatniego wiersza. Na liście strzałki obsługują polecenia. */
+	/** An arrow leaves the commit message only from the last line. On the list the commands handle the arrows. */
 	private handleArrow(event: InputEvent, isButton: boolean): boolean {
 		if (event.type !== 'key' || event.ctrl || event.alt || event.shift || event.meta) {
 			return false;
@@ -246,10 +246,10 @@ export class SourceControlView extends Disposable implements ListView {
 		this.host.showMenuAt(COMMIT_MENU, { x: BUTTON_X, y: this.commitY + 1 });
 	}
 
-	//#region Działania
+	//#region Actions
 	/**
-	 * Jak w VS Code: najpierw commit, a gdy nie ma zmian, wysłanie gałęzi na serwer. Lista obok jest też wtedy, bo zaraz po
-	 * commicie najłatwiej zauważyć, że trzeba go poprawić.
+	 * As in VS Code: first the commit, and when there are no changes, pushing the branch to the server. The list next to it is there then
+	 * too, because right after a commit is when you most easily notice that it needs amending.
 	 */
 	private get mainButton(): MainButton {
 		const { status, activity, isChanging } = this.repository,
@@ -281,7 +281,7 @@ export class SourceControlView extends Disposable implements ListView {
 			: commit('✓ Commit', true);
 	}
 
-	/** Zwraca `true`, gdy commit powstał. */
+	/** Returns `true` when the commit was made. */
 	async commit(options: CommitOptions): Promise<boolean> {
 		if (this.isCommitting) {
 			return false;
@@ -294,7 +294,7 @@ export class SourceControlView extends Disposable implements ListView {
 				read: () => this.input.value.trim(),
 				require: () => this.requireMessage(),
 			});
-			// Commit może trwać długo, a w tym czasie użytkownik mógł zacząć pisać następny opis.
+			// A commit may take long, and in the meantime the user may have started typing the next message.
 			if (isDone && this.input.value === value) {
 				this.input.value = '';
 			}
@@ -305,7 +305,7 @@ export class SourceControlView extends Disposable implements ListView {
 		}
 	}
 
-	/** Opis cofniętego commita. Nie zastępuje tego, co użytkownik już wpisał. */
+	/** The message of an undone commit. Does not replace what the user has already typed. */
 	restoreMessage(message: string): void {
 		if (!this.input.value.trim()) {
 			this.input.value = message;
@@ -321,13 +321,13 @@ export class SourceControlView extends Disposable implements ListView {
 		return message || undefined;
 	}
 
-	/** Zmiany z wybranego wiersza. Nagłówek oznacza całą grupę. */
+	/** The changes from the selected line. A header means the whole group. */
 	get focusedChanges(): readonly GitChange[] {
 		const { focused } = this.list;
 		return isGroup(focused) ? focused.changes : focused ? [focused] : [];
 	}
 
-	/** Pokazuje zmiany w wybranym pliku, a grupę zwija lub rozwija. */
+	/** Shows the changes in the selected file, and collapses or expands a group. */
 	async openFocused(moveFocus: boolean): Promise<void> {
 		const { focused } = this.list;
 		if (isGroup(focused)) {
@@ -336,7 +336,7 @@ export class SourceControlView extends Disposable implements ListView {
 			await this.actions.openChange(focused, moveFocus);
 		}
 	}
-	/** Spacja: to samo co `Enter`, ale fokus zostaje na liście. W historii pokazuje też menu commita. */
+	/** The space bar: the same as `Enter`, but the focus stays on the list. In the history it also shows the commit menu. */
 	toggleOrPreviewFocused(): Promise<void> {
 		return this.isHistoryFocused ? this.history.previewFocused() : this.openFocused(false);
 	}
@@ -346,8 +346,8 @@ export class SourceControlView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Lista
-	/** Strzałka na końcu listy przechodzi do sąsiedniej części widoku. */
+	//#region List
+	/** An arrow at the end of the list goes to the neighboring part of the view. */
 	move(delta: number): void {
 		const hasMoved = this.isHistoryFocused ? this.history.moveBy(delta) : this.list.move(delta);
 		if (!hasMoved && (delta === 1 || delta === -1)) {
@@ -355,7 +355,7 @@ export class SourceControlView extends Disposable implements ListView {
 		}
 		this.changeList(() => undefined);
 	}
-	/** Przewija tę listę, nad którą jest wskaźnik. */
+	/** Scrolls the list that is under the pointer. */
 	scroll(lines: number, y: number): void {
 		if (y >= this.historyY) {
 			this.history.scroll(lines);
@@ -387,7 +387,7 @@ export class SourceControlView extends Disposable implements ListView {
 	private update(): void {
 		const { kind } = this.repository.state;
 		if (kind === 'loading' || kind === 'noFolder') {
-			// Otwarto inny katalog, a opis dotyczył zmian w poprzednim.
+			// Another folder was opened, and the message concerned the changes in the previous one.
 			this.input.value = '';
 		}
 		this.list.update(this.repository.status?.changes ?? []);
@@ -398,7 +398,7 @@ export class SourceControlView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Jak w VS Code: kliknięcie pokazuje zmiany w pliku, a podwójne przenosi tam fokus. Grupa zwija się i rozwija. */
+	/** As in VS Code: a click shows the changes in a file, and a double click moves the focus there. A group collapses and expands. */
 	private itemTarget(item: ChangeItem): MouseTarget {
 		return {
 			press: ({ button }) => {
@@ -431,7 +431,7 @@ export class SourceControlView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Rysowanie
+	//#region Drawing
 	render(width: number, rows: number, hasFocus: boolean): RenderedView {
 		const { theme } = this.services,
 			bg = theme.color(BACKGROUND),
@@ -481,15 +481,15 @@ export class SourceControlView extends Disposable implements ListView {
 		};
 	}
 
-	/** Historia bierze miejsce, którego nie potrzebuje lista zmian, ale co najmniej połowę. Zwinięta zostawia sam nagłówek. */
+	/** The history takes the space that the list of changes does not need, but at least half. When collapsed, it leaves only the header. */
 	private historyRowsIn(available: number): number {
 		const { items } = this.list,
-			// Pusty wiersz oddziela listę od historii.
+			// An empty line separates the list from the history.
 			free = available - (items.length ? items.length + 1 : 0);
 		return Math.min(available, this.history.isExpanded ? Math.max(Math.ceil(available / 2), free) : 1);
 	}
 
-	/** Zwraca położenie kursora, gdy przycisk ma fokus. */
+	/** Returns the cursor position when the button has the focus. */
 	private pushButton(
 		lines: Row[],
 		width: number,
@@ -507,7 +507,7 @@ export class SourceControlView extends Disposable implements ListView {
 		return isFocused ? { x: cursor, y: lines.length - 1 } : undefined;
 	}
 
-	/** Gałąź jest w tytule, bo podpowiedź w polu opisu w wąskim pasku się na nią nie mieści. Kliknięcie ją zmienia. */
+	/** The branch is in the title, because in a narrow bar the hint in the message field has no room for it. A click changes it. */
 	private titleRow(width: number): Row {
 		const { theme } = this.services,
 			bg = theme.color(BACKGROUND),
@@ -554,7 +554,7 @@ export class SourceControlView extends Disposable implements ListView {
 				isFocused,
 				hasListFocus: hasFocus && this.stop === 'list',
 				isExpanded: isGroup(item) && this.list.isExpanded(item),
-				// Na pozostałych wierszach byłoby gęsto; VS Code też pokazuje je dopiero pod wskaźnikiem.
+				// On the other lines it would be crowded; VS Code also shows them only under the pointer.
 				actions: isFocused || isGroup(item) ? this.rowActions(item) : [],
 			});
 			return withTarget(row, this.itemTarget(item));

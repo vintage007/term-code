@@ -11,14 +11,14 @@ const touchLater = (file: string, content: string): void => {
 	fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
 };
 
-describe('okno', { concurrency: 4 }, () => {
-	it('pyta o niezapisane zmiany przy wyjściu', () =>
+describe('window', { concurrency: 4 }, () => {
+	it('asks about unsaved changes on exit', () =>
 		withApp(
 			{ 'a.txt': 'raz' },
 			async (app, { file }) => {
 				await app.until('Ln 1, Col 1');
 				await app.press('X' + KEY.ctrl('q'), 'Do you want to save the changes you made to a.txt?');
-				await app.press(KEY.escape, () => !app.screen.join('').includes('Do you want to save'), 'Escape anuluje');
+				await app.press(KEY.escape, () => !app.screen.join('').includes('Do you want to save'), 'Escape cancels');
 				await app.press(KEY.ctrl('q'), '[Save]');
 				await app.press(KEY.right, "[Don't Save]");
 				app.send(KEY.enter);
@@ -29,7 +29,7 @@ describe('okno', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
-	it('zapisuje przy wyjściu i zostawia terminal oraz system w porządku', () =>
+	it('saves on exit and leaves the terminal and the system in order', () =>
 		withApp(
 			{ 'a.txt': 'raz' },
 			async (app, { file, root }) => {
@@ -39,13 +39,13 @@ describe('okno', { concurrency: 4 }, () => {
 				await app.exited();
 				assert.equal(read(file('a.txt')), 'Xraz');
 				assert.ok(app.isRestored);
-				assert.deepEqual(fs.readdirSync(path.join(root, 'r')), [], 'prywatny katalog znika');
-				assert.doesNotMatch(execFileSync('ps', ['-axo', 'args'], { encoding: 'utf8' }), new RegExp(root), 'serwer się zakończył');
+				assert.deepEqual(fs.readdirSync(path.join(root, 'r')), [], 'the private folder disappears');
+				assert.doesNotMatch(execFileSync('ps', ['-axo', 'args'], { encoding: 'utf8' }), new RegExp(root), 'the server exited');
 			},
 			{ target: 'a.txt' },
 		));
 
-	it('nie nadpisuje cudzych zmian bez pytania', () =>
+	it("does not overwrite someone else's changes without asking", () =>
 		withApp(
 			{ 'a.txt': 'raz' },
 			async (app, { file }) => {
@@ -54,7 +54,7 @@ describe('okno', { concurrency: 4 }, () => {
 				touchLater(file('a.txt'), 'cudze');
 				await app.press(KEY.ctrl('s'), 'The content of the file is newer');
 				assert.equal(read(file('a.txt')), 'cudze');
-				await app.press(KEY.right + KEY.enter, /1 {2}cudze/, 'Revert wczytuje wersję z dysku');
+				await app.press(KEY.right + KEY.enter, /1 {2}cudze/, 'Revert loads the version from disk');
 				await app.press('Y', /●/);
 				touchLater(file('a.txt'), 'znowu cudze');
 				await app.press(KEY.ctrl('s'), '[Overwrite]');
@@ -64,43 +64,43 @@ describe('okno', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
-	it('zauważa zmiany na dysku', () =>
+	it('notices changes on disk', () =>
 		withApp({ 'a.txt': 'raz' }, async (app, { file }) => {
-			await app.press(KEY.enter, 'Ln 1, Col 1', 'klawisz sprzed wczytania katalogu nie ginie');
-			// Obserwowanie plików w macOS zaczyna działać z opóźnieniem.
+			await app.press(KEY.enter, 'Ln 1, Col 1', 'a key from before the folder loaded is not lost');
+			// Watching files on macOS starts with a delay.
 			await new Promise(resolve => setTimeout(resolve, 300));
 			fs.writeFileSync(file('nowy.txt'), '');
-			await app.until('nowy.txt', 'nowy plik w eksploratorze');
+			await app.until('nowy.txt', 'new file in the Explorer');
 			touchLater(file('a.txt'), 'zmienione');
-			await app.until('zmienione', 'nowa treść w edytorze');
+			await app.until('zmienione', 'new content in the editor');
 			fs.rmSync(file('nowy.txt'));
-			await app.until(() => !app.screen.join('').includes('nowy.txt'), 'usunięty plik znika');
+			await app.until(() => !app.screen.join('').includes('nowy.txt'), 'a deleted file disappears');
 		}));
 
-	it('przełącza i zamyka karty', () =>
+	it('switches and closes tabs', () =>
 		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {
 			await app.until('b.txt');
 			await app.press(KEY.enter, /1 {2}AAA/);
 			await app.press(KEY.f6 + KEY.down + KEY.enter, /1 {2}BBB/);
-			await app.press('\x1d', /1 {2}AAA/, 'Ctrl+] następna karta');
-			await app.press('\x1b2', /1 {2}BBB/, 'Alt+2 druga karta');
-			await app.press(KEY.ctrl('w'), /1 {2}AAA/, 'po zamknięciu wraca poprzednia');
-			await app.press(KEY.ctrl('b'), () => !app.tabs.includes('EXPLORER'), 'Ctrl+B ukrywa pasek boczny');
+			await app.press('\x1d', /1 {2}AAA/, 'Ctrl+] next tab');
+			await app.press('\x1b2', /1 {2}BBB/, 'Alt+2 second tab');
+			await app.press(KEY.ctrl('w'), /1 {2}AAA/, 'after closing the previous one returns');
+			await app.press(KEY.ctrl('b'), () => !app.tabs.includes('EXPLORER'), 'Ctrl+B hides the side bar');
 		}));
 
-	it('Ctrl+] i Ctrl+[ przechodzą po kartach w pętli i nie zmieniają pliku', () =>
+	it('Ctrl+] and Ctrl+[ go around the tabs in a loop and do not change the file', () =>
 		withApp({ 'a.txt': '\tAAA', 'b.txt': '\tBBB', 'c.txt': '\tCCC' }, async app => {
 			await app.until('c.txt');
 			await app.press(' ' + KEY.down + ' ' + KEY.down + KEY.enter, 'CCC');
-			await app.press(KEY.nextTab, 'AAA', 'z ostatniej na pierwszą');
-			await app.press(KEY.previousTab, 'CCC', 'z pierwszej na ostatnią');
+			await app.press(KEY.nextTab, 'AAA', 'from the last to the first');
+			await app.press(KEY.previousTab, 'CCC', 'from the first to the last');
 			await app.press(KEY.previousTab, 'BBB');
-			await app.press('\x1b[27;5;91~', 'AAA', 'ten sam skrót w tmux i xterm');
-			await app.press('\x1b[5;5~', 'CCC', 'Ctrl+PageUp robi to samo');
+			await app.press('\x1b[27;5;91~', 'AAA', 'the same shortcut in tmux and xterm');
+			await app.press('\x1b[5;5~', 'CCC', 'Ctrl+PageUp does the same');
 			assert.doesNotMatch(app.tabs, /●/);
 		}));
 
-	it('Ctrl+K S zapisuje wszystko i nie dopisuje litery', () =>
+	it('Ctrl+K S saves everything and does not type a letter', () =>
 		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async (app, { file }) => {
 			await app.press(KEY.enter, /1 {2}AAA/);
 			await app.press('X' + KEY.ctrl('p') + 'b.txt' + KEY.enter, /1 {2}BBB/);
@@ -110,48 +110,48 @@ describe('okno', { concurrency: 4 }, () => {
 			assert.equal(read(file('b.txt')), 'YBBB');
 		}));
 
-	it('po nieznanym drugim klawiszu mówi o tym, a pisanie działa dalej', () =>
+	it('after an unknown second key says so, and typing keeps working', () =>
 		withApp(
 			{ 'a.txt': 'AAA' },
 			async app => {
 				await app.until('Ln 1, Col 1');
 				await app.press(KEY.ctrl('k') + 'q', 'The key combination (Ctrl+K, Q) is not a command.');
-				await app.press(KEY.ctrl('k') + 'ś', '(Ctrl+K, ś) is not a command', 'także znak spoza układu US');
-				await app.press(KEY.ctrl('k') + 'qXY', /1 {2}XYAAA/, 'ginie tylko drugi klawisz skrótu');
+				await app.press(KEY.ctrl('k') + 'ś', '(Ctrl+K, ś) is not a command', 'also a character outside the US layout');
+				await app.press(KEY.ctrl('k') + 'qXY', /1 {2}XYAAA/, 'only the second key of the shortcut is lost');
 			},
 			{ target: 'a.txt' },
 		));
 
-	it('spacja w eksploratorze pokazuje pliki bez opuszczania listy', () =>
+	it('the space bar in the Explorer shows files without leaving the list', () =>
 		withApp({ 'k/x.txt': '', 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {
 			await app.until('b.txt');
-			await app.press(' ', 'x.txt', 'rozwija katalog');
-			await app.press(' ', () => !app.screen.join('').includes('x.txt'), 'zwija katalog');
-			// Bez czekania: druga spacja dotyczy następnego pliku, choć pierwszy jeszcze się wczytuje.
+			await app.press(' ', 'x.txt', 'expands a folder');
+			await app.press(' ', () => !app.screen.join('').includes('x.txt'), 'collapses a folder');
+			// Without waiting: the second space concerns the next file, although the first one is still loading.
 			await app.press(KEY.down + ' ' + KEY.down + ' ', /1 {2}BBB/);
 			assert.match(app.tabs, /a\.txt × .b\.txt ×/);
-			await app.press(KEY.up + KEY.enter + 'X', /1 {2}XAAA/, 'dopiero Enter przenosi do pliku');
+			await app.press(KEY.up + KEY.enter + 'X', /1 {2}XAAA/, 'only Enter moves to the file');
 		}));
 
-	it('Ctrl+Shift+E przechodzi do eksploratora i z powrotem, a Ctrl+0 i Ctrl+1 w wybraną stronę', () =>
+	it('Ctrl+Shift+E goes to the Explorer and back, and Ctrl+0 and Ctrl+1 in the chosen direction', () =>
 		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {
 			await app.press(KEY.enter, /1 {2}AAA/);
 			await app.press(KEY.showExplorer + KEY.down + KEY.enter, /1 {2}BBB/);
-			await app.press(KEY.showExplorer + KEY.showExplorer + 'X', /1 {2}XBBB/, 'drugie naciśnięcie wraca');
-			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(0) + KEY.up + KEY.enter, /1 {2}AAA/, 'Ctrl+0 nie przełącza');
+			await app.press(KEY.showExplorer + KEY.showExplorer + 'X', /1 {2}XBBB/, 'the second press goes back');
+			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(0) + KEY.up + KEY.enter, /1 {2}AAA/, 'Ctrl+0 does not toggle');
 			await app.press(KEY.ctrlDigit(0) + KEY.ctrlDigit(1) + 'Y', /1 {2}YAAA/);
 			await app.press(KEY.ctrl('b'), () => !app.tabs.includes('EXPLORER'));
-			await app.press(KEY.ctrlDigit(0), 'EXPLORER', 'Ctrl+0 pokazuje ukryty pasek');
+			await app.press(KEY.ctrlDigit(0), 'EXPLORER', 'Ctrl+0 shows the hidden bar');
 		}));
 
-	it('pokazuje znaki sterujące, zamiast je wykonać', () =>
+	it('shows control characters instead of executing them', () =>
 		withApp({ 'zly\x1b[2J.txt': 'przed\x1b[2J\x1b]52;c;eA==\x07po' }, async app => {
 			await app.until('zly␛[2J.txt');
 			await app.press(KEY.enter, 'przed␛[2J␛]52;c;eA==␇po');
 			assert.match(app.tabs, /EXPLORER/);
 		}));
 
-	it('złożone emoji nie psują układu', () =>
+	it('composite emoji do not break the layout', () =>
 		withApp({ 'a.txt': 'a👩‍💻b 🇵🇱 世界\ndrugi\n' }, async app => {
 			await app.press(KEY.enter, 'drugi');
 			for (const line of app.screen.slice(1, 20)) {
@@ -159,7 +159,7 @@ describe('okno', { concurrency: 4 }, () => {
 			}
 		}));
 
-	it('dopasowuje się do rozmiaru okna', () =>
+	it('adjusts to the window size', () =>
 		withApp({ 'a.txt': 'raz' }, async app => {
 			await app.press(KEY.enter, 'Ln 1, Col 1');
 			app.resize(80, 24);
@@ -170,7 +170,7 @@ describe('okno', { concurrency: 4 }, () => {
 			await app.until(() => app.screen[44]!.includes('Ln 1, Col 1'));
 		}));
 
-	it('mówi, dlaczego nie zapisał pliku', { skip: process.getuid?.() === 0 }, () =>
+	it('says why it did not save the file', { skip: process.getuid?.() === 0 }, () =>
 		withApp(
 			{ 'a.txt': 'raz' },
 			async (app, { file }) => {
@@ -178,18 +178,18 @@ describe('okno', { concurrency: 4 }, () => {
 				fs.chmodSync(file('a.txt'), 0o444);
 				await app.press('X' + KEY.ctrl('s'), "Failed to save 'a.txt'");
 				await app.press(KEY.escape, () => !app.screen.join('').includes('Failed to save'));
-				assert.match(app.tabs, /●/, 'zmiany zostają w edytorze');
+				assert.match(app.tabs, /●/, 'the changes stay in the editor');
 			},
 			{ target: 'a.txt' },
 		),
 	);
 
 	for (const [name, signal, code, isServerSignalled] of [
-		['po zerwaniu połączenia', 'SIGHUP', 129, true],
-		['przy zamykaniu systemu', 'SIGTERM', 143, true],
-		['po zakończeniu z zewnątrz', 'SIGTERM', 143, false],
+		['after the connection drops', 'SIGHUP', 129, true],
+		['when the system shuts down', 'SIGTERM', 143, true],
+		['after being ended from outside', 'SIGTERM', 143, false],
 	] as const) {
-		it(`${name} zachowuje niezapisane zmiany`, async () => {
+		it(`keeps unsaved changes ${name}`, async () => {
 			const fixture = createFixture({ 'a.txt': 'raz' });
 			const first = new App(fixture, 'a.txt');
 			try {
@@ -216,7 +216,7 @@ describe('okno', { concurrency: 4 }, () => {
 		});
 	}
 
-	it('działa bez kolorów, a zaznaczenie nadal widać', () =>
+	it('works without colors, and the selection is still visible', () =>
 		withApp(
 			{ 'a.txt': 'raz' },
 			async app => {

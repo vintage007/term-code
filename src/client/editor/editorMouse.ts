@@ -4,12 +4,12 @@ import { dragScrollLines, type MouseEvent, type MouseTarget } from '../terminal/
 import type { TerminalCodeEditor } from './codeEditor.js';
 
 type ControllerArguments = ConstructorParameters<typeof ViewController>;
-/** Obsługa klawiatury i zdarzeń DOM. `dispatchMouse`, jedyna metoda, której używamy, z nich nie korzysta. */
+/** Keyboard and DOM event handling. `dispatchMouse`, the only method we use, does not need them. */
 const NOT_NEEDED = {} as unknown as ControllerArguments[2] & ControllerArguments[3];
 
 /**
- * Mysz w treści edytora i w polach tekstowych. Zastępuje `mouseHandler.ts` i `mouseTarget.ts` z VS Code, które liczą
- * położenie na elementach DOM. Co zrobi kliknięcie albo przeciągnięcie, decyduje oryginalny `ViewController`.
+ * The mouse in the editor content and in text fields. Replaces `mouseHandler.ts` and `mouseTarget.ts` from VS Code, which compute the
+ * position on DOM elements. The original `ViewController` decides what a click or a drag does.
  */
 export class EditorMouse implements MouseTarget {
 	private readonly controller: ViewController;
@@ -17,7 +17,7 @@ export class EditorMouse implements MouseTarget {
 
 	constructor(
 		private readonly editor: TerminalCodeEditor,
-		/** Przenosi fokus tam, gdzie kliknięto, zanim zmieni się kursor. */
+		/** Moves the focus to the clicked place before the cursor changes. */
 		private readonly focus: () => void,
 	) {
 		this.controller = new ViewController(editor.configuration, editor.viewModel, NOT_NEEDED, NOT_NEEDED);
@@ -34,7 +34,7 @@ export class EditorMouse implements MouseTarget {
 	}
 
 	drag(event: MouseEvent): boolean {
-		// Pole z nazwą pliku znika samo, gdy ktoś usunie katalog na dysku.
+		// The file name field disappears by itself when someone deletes the folder on disk.
 		if (this.editor.isDisposed || event.button === 'right') {
 			return false;
 		}
@@ -43,7 +43,8 @@ export class EditorMouse implements MouseTarget {
 		if (lines) {
 			this.editor.scroll(Math.min(lines, this.hiddenRowsBelow));
 		}
-		// Za ostatnią kolumnę okna nie da się wyjechać, więc na niej zaznaczenie obejmuje też jej znak i przewija treść.
+		// It is impossible to go past the last column of the window, so on it the selection also includes its character and scrolls the
+		// content.
 		const isAtRightEdge = event.x >= contentLeft + contentWidth - 1;
 		this.dispatch(event, this.edgePositionAt({ ...event, x: event.x + (isAtRightEdge ? 1 : 0) }), true);
 		return lines !== 0 || isAtRightEdge;
@@ -59,7 +60,7 @@ export class EditorMouse implements MouseTarget {
 	}
 
 	private dispatch(event: MouseEvent, position: Position, inSelectionMode: boolean): void {
-		// Na Macu VS Code dodaje kursor z `Cmd`. Terminal go nie przekazuje, więc na każdym systemie zastępuje go `Ctrl`.
+		// On a Mac, VS Code adds a cursor with `Cmd`. The terminal does not pass it on, so `Ctrl` replaces it on every system.
 		const isMetaForCursors = this.editor.getOption(EditorOption.multiCursorModifier) === 'metaKey';
 		this.controller.dispatchMouse({
 			position,
@@ -78,7 +79,7 @@ export class EditorMouse implements MouseTarget {
 		});
 	}
 
-	/** Jak w VS Code, prawy przycisk przenosi kursor, chyba że kliknięto w zaznaczenie. */
+	/** As in VS Code, the right button moves the cursor, unless the selection was clicked. */
 	private openMenu(event: MouseEvent): void {
 		const { editor } = this,
 			position = editor.viewModel.coordinatesConverter.convertViewPositionToModelPosition(this.positionAt(event));
@@ -88,12 +89,12 @@ export class EditorMouse implements MouseTarget {
 		editor.services.host.showContextMenu(editor.isSimpleWidget ? MenuId.SimpleEditorContext : MenuId.EditorContext);
 	}
 
-	/** Komórka licząc od początku wiersza, razem z przewiniętymi w lewo. */
+	/** The cell counted from the start of the line, including those scrolled off to the left. */
 	private cellAt(x: number): number {
 		return Math.max(0, x - this.layout.contentLeft + Math.floor(this.editor.viewModel.viewLayout.getCurrentScrollLeft()));
 	}
 
-	/** Pozycja w widoku. Pod ostatnim wierszem jest koniec treści, jak w VS Code. */
+	/** The position in the view. Below the last line is the end of the content, as in VS Code. */
 	private positionAt({ x, y }: Pick<MouseEvent, 'x' | 'y'>): Position {
 		const { viewModel } = this.editor,
 			{ viewLayout } = viewModel,
@@ -106,7 +107,7 @@ export class EditorMouse implements MouseTarget {
 		return new Position(line, this.editor.columnAt(line, this.cellAt(x)));
 	}
 
-	/** Poza widokiem liczy się jego skrajny wiersz, a nad pierwszym wierszem początek treści. */
+	/** Outside the view its outermost line counts, and above the first line the start of the content. */
 	private edgePositionAt({ x, y }: MouseEvent): Position {
 		const last = this.layout.height - 1;
 		if (y < 0 && this.editor.viewModel.viewLayout.getCurrentScrollTop() < 1) {

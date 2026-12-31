@@ -12,7 +12,7 @@ import { createRepository, type TestRepository } from '../gitRepository.js';
 const summary = ({ group, type, path: file, originalPath }: GitChange): string =>
 	`${group} ${type} ${originalPath ? `${originalPath} -> ` : ''}${file}`;
 
-describe('grupy zmian Gita', () => {
+describe('groups of Git changes', () => {
 	const cases: [string, string[]][] = [
 		['M ', ['index modified a']],
 		[' M', ['workingTree modified a']],
@@ -29,9 +29,9 @@ describe('grupy zmian Gita', () => {
 		['UD', ['merge deletedByThem a']],
 	];
 	for (const [code, expected] of cases) {
-		it(`„${code}”`, () => assert.deepEqual(toChanges({ x: code[0]!, y: code[1]!, path: 'a' }).map(summary), expected));
+		it(`"${code}"`, () => assert.deepEqual(toChanges({ x: code[0]!, y: code[1]!, path: 'a' }).map(summary), expected));
 	}
-	it('zmiana nazwy należy tylko do wybranych zmian', () => {
+	it('a rename belongs only to the staged changes', () => {
 		assert.deepEqual(toChanges({ x: 'R', y: 'M', path: 'stary', rename: 'nowy' }).map(summary), [
 			'index renamed stary -> nowy',
 			'workingTree modified nowy',
@@ -39,7 +39,7 @@ describe('grupy zmian Gita', () => {
 	});
 });
 
-describe('Git na serwerze', () => {
+describe('Git on the server', () => {
 	let root: string, data: string, work: string, server: LocalServer, connection: ServerConnection, repository: TestRepository;
 	const file = (name: string): string => path.join(work, name);
 	const git = <K extends keyof GitChannelCommands>(command: K, args: Omit<GitChannelCommands[K]['args'], 'folder'>, folder = work) =>
@@ -59,9 +59,9 @@ describe('Git na serwerze', () => {
 	before(async () => {
 		root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-git-')));
 		data = path.join(root, 'data');
-		// Serwer dziedziczy środowisko, a ustawienia osoby uruchamiającej testy nie mogą zmienić ich wyniku.
+		// The server inherits the environment, and the settings of the person running the tests must not change their result.
 		process.env['GIT_CONFIG_GLOBAL'] = process.env['GIT_CONFIG_SYSTEM'] = '/dev/null';
-		// Tak wygląda środowisko, gdy program działa jako edytor uruchomiony przez Gita.
+		// This is what the environment looks like when the program runs as an editor started by Git.
 		process.env['GIT_DIR'] = '/nie/ma';
 		server = await startLocalServer(path.resolve('out/server.mjs'), data);
 		delete process.env['GIT_DIR'];
@@ -80,7 +80,7 @@ describe('Git na serwerze', () => {
 		await git('trust', { root: work });
 	});
 
-	it('pokazuje gałąź, commit i zmiany', async () => {
+	it('shows the branch, commit and changes', async () => {
 		repository.write('a.txt', 'zmiana\n');
 		repository.write('nowy ą.txt', 'x');
 		repository.git('mv', 'ab.txt', 'b.txt');
@@ -92,13 +92,13 @@ describe('Git na serwerze', () => {
 		assert.deepEqual(await changes(), ['workingTree modified a.txt', 'index renamed ab.txt -> b.txt', 'workingTree untracked nowy ą.txt']);
 	});
 
-	it('znajduje repozytorium z podkatalogu, a poza repozytorium mówi, że go nie ma', async () => {
+	it('finds the repository from a subfolder, and outside a repository says that there is none', async () => {
 		fs.mkdirSync(file('src/ui'), { recursive: true });
 		assert.equal((await status(file('src/ui'))).root, work);
 		assert.deepEqual(await state(root), { kind: 'none' });
 	});
 
-	it('wersja zmienia się po wybraniu zmian i po commicie, a nie po samym zapisie pliku', async () => {
+	it('the version changes after staging and after a commit, not after just saving a file', async () => {
 		const first = await status();
 		repository.write('a.txt', 'zmiana\n');
 		assert.equal((await status()).version, first.version);
@@ -109,7 +109,7 @@ describe('Git na serwerze', () => {
 		assert.notEqual((await status()).version, staged.version);
 	});
 
-	it('wybiera zmiany do commita i z niego wycofuje', async () => {
+	it('stages changes for a commit and unstages them', async () => {
 		repository.write('a.txt', 'zmiana\n');
 		repository.write('katalog/nowy.txt', 'x');
 		fs.rmSync(file('ab.txt'));
@@ -119,7 +119,7 @@ describe('Git na serwerze', () => {
 		assert.deepEqual(repository.status(), [' M a.txt', 'D  ab.txt', '?? katalog/nowy.txt']);
 	});
 
-	it('nazwa pliku nie jest wzorcem: pozostałe pliki zostają bez zmian', async () => {
+	it('a file name is not a pattern: the other files stay unchanged', async () => {
 		repository.write('a*.txt', 'wzorzec\n');
 		repository.git('add', '-A');
 		repository.git('commit', '-q', '-m', 'x');
@@ -137,7 +137,7 @@ describe('Git na serwerze', () => {
 		assert.deepEqual(repository.status(), [' M a.txt', ' M ab.txt', '?? nowy']);
 	});
 
-	it('przywraca plik do wersji wybranej do commita, a nie do ostatniego commita', async () => {
+	it('restores a file to the staged version, not to the last commit', async () => {
 		repository.write('a.txt', 'wybrana\n');
 		await git('stage', { paths: ['a.txt'] });
 		repository.write('a.txt', 'późniejsza\n');
@@ -145,7 +145,7 @@ describe('Git na serwerze', () => {
 		assert.equal(repository.read('a.txt'), 'wybrana\n');
 	});
 
-	it('podaje treść z commita i wybraną do niego', async () => {
+	it('gives the content from the commit and the staged one', async () => {
 		repository.write('a.txt', 'wybrana ą\n');
 		repository.write('nowy.txt', 'nowy\n');
 		await git('stage', { paths: ['a.txt', 'nowy.txt'] });
@@ -157,7 +157,7 @@ describe('Git na serwerze', () => {
 		assert.equal(await content('nie-ma.txt', 'index'), undefined);
 	});
 
-	it('zatwierdza wybrane zmiany albo wszystkie, z opisem w kilku wierszach', async () => {
+	it('commits the staged changes or all of them, with a message of several lines', async () => {
 		repository.write('a.txt', 'zmiana\n');
 		repository.write('nowy.txt', 'x');
 		await git('stage', { paths: ['a.txt'] });
@@ -168,7 +168,7 @@ describe('Git na serwerze', () => {
 		assert.deepEqual(repository.status(), []);
 	});
 
-	it('poprawia ostatni commit, a bez opisu zostawia mu dotychczasowy', async () => {
+	it('amends the last commit, and without a message keeps its existing one', async () => {
 		repository.write('a.txt', 'zmiana\n');
 		repository.write('nowy.txt', 'x');
 		await git('stage', { paths: ['a.txt'] });
@@ -177,13 +177,13 @@ describe('Git na serwerze', () => {
 		assert.equal(repository.git('show', 'HEAD:a.txt'), 'zmiana\n');
 		await git('commit', { message: 'Inny opis', all: false, amend: true });
 		assert.equal(repository.git('log', '--format=%s').trim(), 'Inny opis');
-		assert.deepEqual(repository.status(), ['?? nowy.txt'], 'niewybrane zmiany zostały');
+		assert.deepEqual(repository.status(), ['?? nowy.txt'], 'the unstaged changes stayed');
 		await git('commit', { message: undefined, all: true, amend: true });
 		assert.deepEqual(repository.status(), []);
 		assert.equal(repository.git('rev-list', '--count', 'HEAD').trim(), '1');
 	});
 
-	it('działa w repozytorium bez commitów', async () => {
+	it('works in a repository without commits', async () => {
 		work = fs.mkdtempSync(path.join(root, 'puste-'));
 		repository = createRepository(work);
 		await git('trust', { root: work });
@@ -198,7 +198,7 @@ describe('Git na serwerze', () => {
 		assert.equal(repository.git('log', '--format=%s').trim(), 'Pierwszy');
 	});
 
-	it('zmiany zlecone naraz wykonuje po kolei', async () => {
+	it('runs changes requested at once one after another', async () => {
 		const names = Array.from({ length: 8 }, (_, i) => `plik-${i}.txt`);
 		names.forEach(name => repository.write(name, name));
 		await Promise.all(names.map(name => git('stage', { paths: [name] })));
@@ -208,7 +208,7 @@ describe('Git na serwerze', () => {
 		);
 	});
 
-	it('czeka, aż inny proces zwolni repozytorium', async () => {
+	it('waits until another process releases the repository', async () => {
 		repository.write('a.txt', 'zmiana\n');
 		fs.writeFileSync(file('.git/index.lock'), '');
 		setTimeout(() => fs.rmSync(file('.git/index.lock')), 200);
@@ -216,8 +216,8 @@ describe('Git na serwerze', () => {
 		assert.deepEqual(repository.status(), ['M  a.txt']);
 	});
 
-	describe('błędy', () => {
-		it('mówi, dlaczego zaczep repozytorium odrzucił commit', async () => {
+	describe('errors', () => {
+		it('says why a repository hook rejected the commit', async () => {
 			repository.write('a.txt', 'zmiana\n');
 			repository.write('.git/hooks/pre-commit', '#!/bin/sh\necho "Testy nie przeszły" >&2\nexit 1\n');
 			fs.chmodSync(file('.git/hooks/pre-commit'), 0o755);
@@ -225,27 +225,27 @@ describe('Git na serwerze', () => {
 			assert.equal(repository.git('rev-list', '--count', 'HEAD').trim(), '1');
 		});
 
-		it('mówi, jak ustawić autora', async () => {
+		it('says how to set the author', async () => {
 			repository.git('config', '--unset', 'user.email');
 			repository.write('a.txt', 'zmiana\n');
 			await assert.rejects(git('commit', { message: 'x', all: true }), /Make sure you configure your "user.name" and "user.email" in git/);
 		});
 
-		it('commit przerwany z zewnątrz nie uchodzi za udany', async () => {
+		it('a commit stopped from outside does not pass for a successful one', async () => {
 			repository.write('a.txt', 'zmiana\n');
 			repository.write('.git/hooks/pre-commit', '#!/bin/sh\nkill -KILL $PPID\n');
 			fs.chmodSync(file('.git/hooks/pre-commit'), 0o755);
 			await assert.rejects(git('commit', { message: 'x', all: true }), /was stopped by SIGKILL/);
 		});
 
-		it('zaczep repozytorium może używać wzorców nazw plików', async () => {
+		it('a repository hook can use file name patterns', async () => {
 			repository.write('a.txt', 'zmiana\n');
 			repository.write('.git/hooks/pre-commit', '#!/bin/sh\ntest "$(git ls-files "*.txt" | wc -l)" -eq 2\n');
 			fs.chmodSync(file('.git/hooks/pre-commit'), 0o755);
 			await git('commit', { message: 'x', all: true });
 		});
 
-		it('zaczep repozytorium nie ma dostępu do terminala', async () => {
+		it('a repository hook has no access to the terminal', async () => {
 			repository.write('a.txt', 'zmiana\n');
 			repository.write('.git/hooks/pre-commit', '#!/bin/sh\nif (: </dev/tty) 2>/dev/null; then echo "jest terminal" >&2; exit 1; fi\n');
 			fs.chmodSync(file('.git/hooks/pre-commit'), 0o755);
@@ -253,8 +253,8 @@ describe('Git na serwerze', () => {
 		});
 	});
 
-	describe('zaufanie', () => {
-		/** Git uruchamia ten program przy każdym `git status`. */
+	describe('trust', () => {
+		/** Git runs this program on every `git status`. */
 		const createTrap = (): string => {
 			const trap = file('pulapka.sh'),
 				mark = path.join(root, `uruchomiono-${path.basename(work)}`);
@@ -269,7 +269,7 @@ describe('Git na serwerze', () => {
 			repository.write('a.txt', 'zmiana\n');
 		};
 
-		it('bez zgody nie uruchamia Gita, więc konfiguracja repozytorium niczego nie wykona', async () => {
+		it('without approval does not run Git, so the repository configuration executes nothing', async () => {
 			untrusted();
 			const mark = createTrap();
 			assert.deepEqual(await state(), { kind: 'untrusted', root: work });
@@ -287,19 +287,19 @@ describe('Git na serwerze', () => {
 			}
 			assert.equal(fs.existsSync(mark), false);
 			assert.equal(repository.read('a.txt'), 'zmiana\n');
-			// Sprawdza samą pułapkę: po zgodzie Git ją uruchamia.
+			// Checks the trap itself: after the approval Git runs it.
 			await git('trust', { root: work });
 			await status();
 			assert.equal(fs.existsSync(mark), true);
 		});
 
-		it('zgoda dotyczy repozytorium, które widział użytkownik', async () => {
+		it('the approval concerns the repository that the user saw', async () => {
 			untrusted();
 			await assert.rejects(git('trust', { root }), /has changed/);
 			assert.equal((await state()).kind, 'untrusted');
 		});
 
-		it('podmiana katalogu na dowiązanie do innego repozytorium wymaga nowej zgody', async () => {
+		it('swapping the folder for a link to another repository requires a new approval', async () => {
 			const trusted = work;
 			untrusted();
 			fs.rmSync(trusted, { recursive: true });
@@ -307,7 +307,7 @@ describe('Git na serwerze', () => {
 			assert.equal((await state(trusted)).kind, 'untrusted');
 		});
 
-		it('uszkodzone repozytorium nie prowadzi do nadrzędnego, o które nikt nie pytał', async () => {
+		it('a damaged repository does not lead to a parent one that nobody asked about', async () => {
 			untrusted();
 			const mark = createTrap(),
 				inner = file('w srodku');
@@ -317,7 +317,7 @@ describe('Git na serwerze', () => {
 			assert.equal(fs.existsSync(mark), false);
 		});
 
-		it('pamięta zgodę w pliku, który czyta tylko użytkownik, a uszkodzonemu plikowi nie wierzy', async () => {
+		it('remembers the approval in a file that only the user can read, and does not believe a damaged file', async () => {
 			const list = path.join(data, 'trusted-folders.json');
 			assert.equal(fs.statSync(list).mode & 0o777, 0o600);
 			assert.ok((JSON.parse(fs.readFileSync(list, 'utf8')) as { folders: string[] }).folders.includes(work));
@@ -334,28 +334,28 @@ describe('Git na serwerze', () => {
 		});
 	});
 
-	describe('odrzuca niepoprawne polecenia', () => {
+	describe('rejects invalid commands', () => {
 		const cases: [string, string, unknown][] = [
-			['nieznane polecenie', 'gc', {}],
-			['nazwa z prototypu obiektu', 'toString', {}],
-			['brak argumentu', 'status', undefined],
-			['względny katalog', 'status', { folder: 'repo' }],
-			['pusta lista plików', 'stage', { paths: [] }],
-			['ścieżka poza repozytorium', 'stage', { paths: ['../x'] }],
-			['ścieżka z `..` w środku', 'clean', { paths: ['a/../../x'] }],
-			['ścieżka bezwzględna', 'restore', { paths: ['/etc/passwd'] }],
-			['pusta ścieżka', 'clean', { paths: [''] }],
-			['cały katalog', 'clean', { paths: ['.'] }],
-			['podkatalog', 'clean', { paths: ['src/'] }],
-			['znak zerowy', 'stage', { paths: ['a\0b'] }],
-			['ukośnik wsteczny', 'clean', { paths: ['a\\b'] }],
-			['za długa ścieżka', 'stage', { paths: ['x'.repeat(5000)] }],
-			['za dużo ścieżek', 'stage', { paths: Array.from({ length: 20_001 }, () => 'a') }],
-			['pusty opis', 'commit', { message: ' \n', all: true }],
-			['brak opisu nowego commita', 'commit', { all: true }],
-			['pusty opis poprawianego commita', 'commit', { message: '', all: true, amend: true }],
-			['za długi opis', 'commit', { message: 'x'.repeat(100_001), all: true }],
-			['nieznana wersja', 'content', { path: 'a.txt', version: 'HEAD~1' }],
+			['unknown command', 'gc', {}],
+			['name from the object prototype', 'toString', {}],
+			['missing argument', 'status', undefined],
+			['relative folder', 'status', { folder: 'repo' }],
+			['empty list of files', 'stage', { paths: [] }],
+			['path outside the repository', 'stage', { paths: ['../x'] }],
+			['path with `..` inside', 'clean', { paths: ['a/../../x'] }],
+			['absolute path', 'restore', { paths: ['/etc/passwd'] }],
+			['empty path', 'clean', { paths: [''] }],
+			['whole folder', 'clean', { paths: ['.'] }],
+			['subfolder', 'clean', { paths: ['src/'] }],
+			['null character', 'stage', { paths: ['a\0b'] }],
+			['backslash', 'clean', { paths: ['a\\b'] }],
+			['path too long', 'stage', { paths: ['x'.repeat(5000)] }],
+			['too many paths', 'stage', { paths: Array.from({ length: 20_001 }, () => 'a') }],
+			['empty message', 'commit', { message: ' \n', all: true }],
+			['no message for a new commit', 'commit', { all: true }],
+			['empty message for an amended commit', 'commit', { message: '', all: true, amend: true }],
+			['message too long', 'commit', { message: 'x'.repeat(100_001), all: true }],
+			['unknown version', 'content', { path: 'a.txt', version: 'HEAD~1' }],
 		];
 		for (const [name, command, args] of cases) {
 			it(name, async () => {

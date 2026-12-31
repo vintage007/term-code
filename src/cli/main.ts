@@ -53,7 +53,7 @@ async function main(): Promise<void> {
 			return;
 		}
 		state.isStopping = true;
-		// Najpierw terminal: gdyby zachowanie zmian się nie udało, użytkownik nie zostanie z popsutym ekranem.
+		// The terminal first: if keeping the changes failed, the user is not left with a broken screen.
 		terminal.restore();
 		if (error) {
 			console.error(error);

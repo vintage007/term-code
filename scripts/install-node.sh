@@ -1,18 +1,18 @@
 #!/bin/sh
-# Pobiera Node w wersji z scripts/node.txt do .tools/, bez zmiany wersji systemowej.
-# Suma kontrolna jest w repo, więc nie zależy od serwera, z którego pobieramy.
+# Downloads Node in the version from scripts/node.txt into .tools/, without changing the system version.
+# The checksum is in the repo, so it does not depend on the server we download from.
 #
-# install-node.sh              Node z npm dla tego komputera, do .tools/node
-# install-node.sh <platforma>  sam program i licencja, do .tools/node-<platforma>; z nich powstaje paczka
+# install-node.sh             Node with npm for this computer, into .tools/node
+# install-node.sh <platform>  just the program and license, into .tools/node-<platform>; the package is built from them
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 checksums="$root/scripts/node.txt"
 version=$(sed -n 's/.*  node-v\(.*\)-linux-x64\.tar\.gz$/\1/p' "$checksums")
 
-# Nowszy Node w VS Code oznacza, że wyjątek opisany w scripts/node.txt nie jest już potrzebny.
+# A newer Node in VS Code means that the exception described in scripts/node.txt is no longer needed.
 newest=$(printf '%s\n' "$version" "$(cat "$root/lib/vscode/.nvmrc")" | sort -V | tail -n 1)
-[ "$newest" = "$version" ] || { echo "VS Code ma już Node v$newest; usuń wyjątek opisany w scripts/node.txt" >&2; exit 1; }
+[ "$newest" = "$version" ] || { echo "VS Code already has Node v$newest; remove the exception described in scripts/node.txt" >&2; exit 1; }
 
 if [ $# -gt 0 ]; then
 	platform=$1
@@ -23,21 +23,21 @@ else
 		Darwin-arm64) platform=darwin-arm64 ;;
 		Linux-x86_64) platform=linux-x64 ;;
 		Linux-aarch64) platform=linux-arm64 ;;
-		*) echo "Niewspierana platforma: $(uname -s) $(uname -m)" >&2; exit 1 ;;
+		*) echo "Unsupported platform: $(uname -s) $(uname -m)" >&2; exit 1 ;;
 	esac
 	target="$root/.tools/node"
 	contents=
 fi
 
-# Wersję podaje plik, bo programu dla innej platformy nie da się o nią zapytać.
+# A file gives the version, because a program for another platform cannot be asked for it.
 if [ "$(cat "$target/.version" 2>/dev/null)" = "$version" ]; then
-	echo "Node v$version jest już w $target"
+	echo "Node v$version is already in $target"
 	exit 0
 fi
 
 archive="node-v$version-$platform.tar.gz"
 expected=$(awk -v name="$archive" '$2 == name { print $1 }' "$checksums")
-[ -n "$expected" ] || { echo "Brak sumy kontrolnej dla $archive" >&2; exit 1; }
+[ -n "$expected" ] || { echo "No checksum for $archive" >&2; exit 1; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -48,13 +48,13 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
 	actual=$(shasum -a 256 "$work/$archive" | cut -d' ' -f1)
 fi
-[ "$actual" = "$expected" ] || { echo "Zła suma kontrolna $archive" >&2; exit 1; }
+[ "$actual" = "$expected" ] || { echo "Wrong checksum of $archive" >&2; exit 1; }
 
 mkdir -p "$work/node"
-# shellcheck disable=SC2086 # `contents` to lista plików albo nic, czyli całe archiwum
+# shellcheck disable=SC2086 # `contents` is a list of files, or nothing, which means the whole archive
 tar -xzf "$work/$archive" -C "$work/node" --strip-components=1 $contents
 echo "$version" > "$work/node/.version"
 mkdir -p "$root/.tools"
 rm -rf "$target"
 mv "$work/node" "$target"
-echo "Zainstalowano Node v$version w $target"
+echo "Installed Node v$version in $target"

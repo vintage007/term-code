@@ -1,4 +1,4 @@
 #!/bin/sh
-# SSH starsze niż 8.4, np. w RHEL 8, pyta o hasło przez osobny program tylko wtedy, gdy wierzy, że system ma okna.
-# Ustawienie dotyczy samego SSH: skrypty z repozytorium rozpoznają po tej zmiennej, czy mogą uruchomić przeglądarkę.
+# SSH older than 8.4, e.g. in RHEL 8, asks for a password through a separate program only when it believes that the system has windows.
+# The setting concerns SSH alone: scripts from the repository tell by this variable whether they can start a browser.
 DISPLAY="${DISPLAY:-:}" exec ssh "$@"

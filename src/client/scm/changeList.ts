@@ -6,12 +6,12 @@ export interface ChangeGroup {
 	readonly label: string;
 	readonly changes: readonly GitChange[];
 }
-/** Wiersz listy: nagłówek grupy albo zmieniony plik. */
+/** A line of the list: a group header or a changed file. */
 export type ChangeItem = ChangeGroup | GitChange;
 
 export const isGroup = (item: ChangeItem | GitFileChange | undefined): item is ChangeGroup => item !== undefined && 'changes' in item;
 
-/** Nazwy i kolejność grup z VS Code. */
+/** Names and order of the groups from VS Code. */
 const GROUPS: readonly Pick<ChangeGroup, 'group' | 'label'>[] = [
 	{ group: 'merge', label: 'Merge Changes' },
 	{ group: 'index', label: 'Staged Changes' },
@@ -20,18 +20,18 @@ const GROUPS: readonly Pick<ChangeGroup, 'group' | 'label'>[] = [
 
 const keyOf = (item: ChangeItem): string => (isGroup(item) ? item.group : `${item.group}:${item.path}`);
 
-/** Zmiany w repozytorium podzielone na grupy, z wybranym wierszem. */
+/** The changes in the repository divided into groups, with a selected line. */
 export class ChangeList {
 	private groups: readonly ChangeGroup[] = [];
 	private readonly collapsed = new Set<GitChangeGroup>();
 	private visible: readonly ChangeItem[] = [];
 	private focusedKey: string | undefined;
 
-	/** Widoczne wiersze od góry do dołu. */
+	/** The visible lines from top to bottom. */
 	get items(): readonly ChangeItem[] {
 		return this.visible;
 	}
-	/** Dopóki nic nie wybrano, jest to pierwszy plik. */
+	/** Until something is selected, it is the first file. */
 	get focused(): ChangeItem | undefined {
 		return this.visible.find(item => keyOf(item) === this.focusedKey) ?? this.visible.find(item => !isGroup(item)) ?? this.visible[0];
 	}
@@ -40,7 +40,7 @@ export class ChangeList {
 		return !this.collapsed.has(group);
 	}
 
-	/** Pusta grupa znika. Wybrany zostaje ten sam plik, a gdy go już nie ma, sąsiedni. */
+	/** An empty group disappears. The same file stays selected, or a neighboring one if it no longer exists. */
 	update(changes: readonly GitChange[]): void {
 		this.groups = GROUPS.map(({ group, label }) => ({
 			group,
@@ -54,7 +54,7 @@ export class ChangeList {
 		this.focusedKey = item && keyOf(item);
 	}
 
-	/** Zwraca `false`, gdy w tę stronę nie ma już żadnego wiersza. */
+	/** Returns `false` when there is no further line in this direction. */
 	move(delta: number): boolean {
 		const { items, focused } = this,
 			index = focused ? items.indexOf(focused) : -1,
@@ -95,7 +95,7 @@ export class ChangeList {
 
 	private refresh(): void {
 		const before = this.visible;
-		// Wybrany bywa też plik, którego nikt nie wskazał, bo był pierwszy na liście.
+		// The selected file may also be one that nobody pointed to, because it was first on the list.
 		this.focus(this.focused);
 		const index = before.findIndex(item => keyOf(item) === this.focusedKey);
 		this.visible = this.groups.flatMap((group): ChangeItem[] => (this.isExpanded(group) ? [group, ...group.changes] : [group]));
@@ -103,7 +103,7 @@ export class ChangeList {
 		if (index < 0 || keys.has(this.focusedKey!)) {
 			return;
 		}
-		// Dzięki temu kolejne naciśnięcia tego samego klawisza wybierają do commita kolejne pliki.
+		// This way pressing the same key repeatedly stages successive files.
 		const isNeighbour = (item: ChangeItem): boolean => item.group === before[index]!.group && keys.has(keyOf(item));
 		const next =
 			before.slice(index + 1).find(isNeighbour) ??

@@ -7,11 +7,11 @@ import {
 	type IExpression,
 } from '../../upstream/settings.js';
 
-/** Kiedy program sam zapisuje zmiany. Wartości `files.autoSave` z VS Code. */
+/** When the program saves changes by itself. The `files.autoSave` values from VS Code. */
 export type AutoSaveMode = 'off' | 'afterDelay' | 'onFocusChange' | 'onWindowChange';
 const AUTO_SAVE_MODES: readonly AutoSaveMode[] = ['off', 'afterDelay', 'onFocusChange', 'onWindowChange'];
 
-/** Ustawienia, które czyta nasz kod. Pozostałe `editor.*` czytają moduły VS Code. */
+/** Settings that our code reads. VS Code modules read the other `editor.*` ones. */
 export interface SettingValues {
 	readonly 'editor.multiCursorModifier': 'alt' | 'ctrlCmd';
 	readonly 'files.exclude': IExpression;
@@ -35,31 +35,31 @@ export interface SettingValues {
 	readonly 'workbench.colorTheme': string;
 }
 
-/** Nazwy, których nie pokazują eksplorator ani wyszukiwanie, i te, które dodatkowo pomija wyszukiwanie. */
+/** Names that neither the Explorer nor search shows, and those that search additionally skips. */
 const EXCLUDED_NAMES = ['.git', '.svn', '.hg', '.jj', '.sl', '.DS_Store', 'Thumbs.db'],
 	SEARCH_EXCLUDED_NAMES = ['node_modules', 'bower_components', '*.code-search'];
-/** Każdy terminal trzyma tyle wierszy w pamięci, a VS Code nie ma tu limitu. */
+/** Every terminal keeps this many lines in memory, and VS Code has no limit here. */
 const MAX_SCROLLBACK_ROWS = 50_000;
 
-/** Ustawienia, których wartością jest zbiór wzorców `glob`. */
+/** Settings whose value is a set of `glob` patterns. */
 export const GLOB_SETTINGS: ReadonlySet<string> = new Set(['files.exclude', 'search.exclude', 'files.associations']);
 export const COLOR_THEME = 'workbench.colorTheme';
-/** To ustawienie rejestruje VS Code. */
+/** VS Code registers this setting. */
 type FromVsCode = 'editor.multiCursorModifier';
 
 const everywhere = (names: readonly string[]): IExpression => Object.fromEntries(names.map(name => [`**/${name}`, true]));
 const flag = (isOn: boolean): IConfigurationPropertySchema => ({ type: 'boolean', default: isOn });
-/** Może mieć inną wartość dla jednego języka, np. `"[markdown]": { … }`. */
+/** May have a different value for one language, e.g. `"[markdown]": { … }`. */
 const perLanguage = (schema: IConfigurationPropertySchema): IConfigurationPropertySchema => ({
 	...schema,
 	scope: ConfigurationScope.LANGUAGE_OVERRIDABLE,
 });
-/** Wyłącza pytanie o zgodę, więc działa tylko z pliku użytkownika. Otwarty projekt mógłby inaczej zgodzić się za niego. */
+/** Turns off a confirmation question, so it works only from the user's file. Otherwise an open project could agree on the user's behalf. */
 const userOnly = (schema: IConfigurationPropertySchema): IConfigurationPropertySchema => ({ ...schema, restricted: true });
 
 /**
- * Obsługiwane ustawienia poza `editor.*`. Nazwy, wartości i zakresy są z VS Code, który opisuje je w warstwie wymagającej
- * przeglądarki. Opis dla użytkownika jest w `docs/settings.md`.
+ * The supported settings other than `editor.*`. Names, values and ranges are from VS Code, which describes them in a layer that needs a
+ * browser. The description for the user is in `docs/settings.md`.
  */
 const PROPERTIES: Readonly<Record<Exclude<keyof SettingValues, FromVsCode | typeof COLOR_THEME>, IConfigurationPropertySchema>> = {
 	'files.exclude': { type: 'object', default: everywhere(EXCLUDED_NAMES) },
@@ -86,7 +86,7 @@ export const configurationRegistry = Registry.as<IConfigurationRegistry>(Configu
 
 configurationRegistry.registerConfiguration({ id: 'termCode', type: 'object', properties: { ...PROPERTIES } });
 
-/** Nazwy motywów są znane dopiero po wczytaniu ich spisu. */
+/** The names of themes are known only after their list is loaded. */
 export function registerThemeSetting(themes: readonly string[], defaultTheme: string): void {
 	if (!Object.hasOwn(configurationRegistry.getConfigurationProperties(), COLOR_THEME)) {
 		configurationRegistry.registerConfiguration({

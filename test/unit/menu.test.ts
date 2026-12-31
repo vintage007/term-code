@@ -22,7 +22,7 @@ const theme = { color: () => '#000000' } as unknown as Theme;
 const press = (key: string): KeyEvent => ({ ...characterKey('a'), key });
 const text = (row: Row): string => row.map(span => span.text).join('');
 
-describe('menu z paska', () => {
+describe('menus from the bar', () => {
 	let settings: Settings, contextKeys: ContextKeyService, bar: MenuBar, executed: string[];
 	const focused = (): string | undefined => bar.focused?.label;
 
@@ -39,12 +39,12 @@ describe('menu z paska', () => {
 		});
 	});
 
-	it('pomija niedostępne pozycje i przechodzi przez końce', () => {
+	it('skips unavailable items and wraps around the ends', () => {
 		bar.openBarMenu();
 		assert.equal(focused(), 'New Text File');
 		bar.handleKey(press('down'));
 		bar.handleKey(press('down'));
-		assert.equal(focused(), 'Open...', 'bez katalogu nie ma New Folder');
+		assert.equal(focused(), 'Open...', 'without a folder there is no New Folder');
 		bar.handleKey(press('home'));
 		bar.handleKey(press('up'));
 		assert.equal(focused(), 'Exit');
@@ -53,7 +53,7 @@ describe('menu z paska', () => {
 		assert.ok(!bar.isOpen);
 	});
 
-	it('litera uruchamia pozycję, a wspólna dla dwóch pozycji tylko między nimi przechodzi', () => {
+	it('a letter runs an item, and one shared by two items only moves between them', () => {
 		contextKeys.createKey('workbenchState', 'folder');
 		bar.openBarMenu();
 		bar.pressMnemonic('f');
@@ -65,7 +65,7 @@ describe('menu z paska', () => {
 		assert.deepEqual(executed, ['explorer.newFolder']);
 	});
 
-	it('litera niedostępnej pozycji niczego nie robi', () => {
+	it('the letter of an unavailable item does nothing', () => {
 		bar.openBarMenu();
 		bar.pressMnemonic('s');
 		bar.pressMnemonic('d');
@@ -73,7 +73,7 @@ describe('menu z paska', () => {
 		assert.ok(bar.isOpen);
 	});
 
-	it('polecenie dostaje miejsce, na którym otwarto menu, a niepotrzebnych pozycji nie widać', () => {
+	it('the command gets the place where the menu was opened, and unneeded items are not visible', () => {
 		const calls: unknown[][] = [];
 		const tabMenu = new MenuBar({
 			contextKeys,
@@ -101,35 +101,35 @@ describe('menu z paska', () => {
 			['zamknij', tab],
 			['workbench.action.files.newUntitledFile', undefined],
 		]);
-		assert.equal(calls[0]![1], tab, 'ta sama karta, a nie jej kopia');
+		assert.equal(calls[0]![1], tab, 'the same tab, not a copy of it');
 	});
 
-	it('w niskim oknie pokazuje wybraną pozycję', () => {
+	it('in a low window shows the selected item', () => {
 		bar.openBarMenu();
 		bar.handleKey(press('up'));
 		const rows = menu(theme, bar, 6);
 		assert.equal(rows.length, 6);
 		assert.match(text(rows[4]!), /^│ Exit +Ctrl\+K X │$/);
-		assert.equal(new Set(rows.map(row => text(row).length)).size, 1, 'ramka ma równe brzegi');
+		assert.equal(new Set(rows.map(row => text(row).length)).size, 1, 'the frame has even edges');
 		bar.viewport.scroll(-100);
-		assert.match(text(menu(theme, bar, 6)[1]!), /New Text File/, 'kółko przewija bez zmiany wyboru');
+		assert.match(text(menu(theme, bar, 6)[1]!), /New Text File/, 'the wheel scrolls without changing the selection');
 		assert.equal(focused(), 'Exit');
 	});
 
-	it('pasek zamienia znaki sterujące i mieści się w szerokości', () => {
+	it('the bar converts control characters and fits in the width', () => {
 		const menus = BAR_MENUS.map(({ name }) => ({ name, isOpen: name === 'Edit', target: {} }));
 		const row = text(titleBar(theme, 80, 'zly\x1b[2J - projekt', menus));
 		assert.match(row, /^ File {2}Edit {2}Selection +zly␛\[2J - projekt +$/);
-		assert.equal(row.indexOf('zly'), Math.floor((80 - 'zly␛[2J - projekt'.length) / 2), 'tytuł jest na środku');
+		assert.equal(row.indexOf('zly'), Math.floor((80 - 'zly␛[2J - projekt'.length) / 2), 'the title is in the middle');
 		assert.match(text(titleBar(theme, 40, 'zly\x1b[2J - projekt', menus)), /^ File {2}Edit {2}Selection zly␛\[2J - projekt$/);
 		assert.equal(text(titleBar(theme, 30, 'x'.repeat(100), menus)).length, 30);
 	});
 
-	it('strzałki w bok przechodzą między menu z paska, a menu kontekstowego nie zmieniają', () => {
+	it('sideways arrows move between menus from the bar and do not change a context menu', () => {
 		bar.openBarMenu();
 		bar.handleKey(press('right'));
 		assert.equal(focused(), 'Undo');
-		assert.deepEqual(bar.origin, { x: ' File '.length, y: 1 }, 'wisi pod swoją nazwą');
+		assert.deepEqual(bar.origin, { x: ' File '.length, y: 1 }, 'hangs below its name');
 		bar.handleKey(press('right'));
 		assert.equal(focused(), 'Select All');
 		bar.handleKey(press('right'));
@@ -142,7 +142,7 @@ describe('menu z paska', () => {
 		assert.equal(bar.entries, before);
 	});
 
-	it('Edit ma pozycje i kolejność z VS Code', () => {
+	it('Edit has the items and order from VS Code', () => {
 		bar.openBarMenu(BAR_MENUS[1]);
 		assert.deepEqual(
 			bar.entries.map(({ label, startsGroup }) => (startsGroup ? `- ${label}` : label)),
@@ -162,7 +162,7 @@ describe('menu z paska', () => {
 		);
 	});
 
-	it('Selection zaznacza włączony tryb i proponuje drugi klawisz do dodawania kursora', async () => {
+	it('Selection marks the mode that is on and offers the other key for adding a cursor', async () => {
 		const switches = (): string[] => bar.entries.filter(({ label }) => label.startsWith('Switch')).map(({ label }) => label),
 			row = (): string => text(menu(theme, bar, 24).at(-2)!);
 		bar.openBarMenu(BAR_MENUS[2]);
@@ -173,33 +173,33 @@ describe('menu z paska', () => {
 		bar.openBarMenu(BAR_MENUS[2]);
 		assert.deepEqual(switches(), ['Switch to Alt+Click for Multi-Cursor']);
 		assert.match(row(), /^│✓ Column Selection Mode /);
-		assert.equal(new Set(menu(theme, bar, 24).map(line => text(line).length)).size, 1, 'ramka ma równe brzegi');
+		assert.equal(new Set(menu(theme, bar, 24).map(line => text(line).length)).size, 1, 'the frame has even edges');
 	});
 
 	const clipboardCases: readonly (readonly [place: string, keys: readonly string[], commands: readonly string[]])[] = [
-		['bez fokusu w tekście', [], []],
+		['without focus in the text', [], []],
 		[
-			'edytor i pola tekstowe',
+			'editor and text fields',
 			[EditorContextKeys.textInputFocus.key],
 			['editor.action.clipboardCutAction', 'editor.action.clipboardCopyAction', 'editor.action.clipboardPasteAction'],
 		],
-		['eksplorator bez zaznaczenia', ['filesExplorerFocus'], []],
+		['Explorer without a selection', ['filesExplorerFocus'], []],
 		[
-			'eksplorator',
+			'Explorer',
 			['filesExplorerFocus', 'explorerItemSelected', 'fileCopied'],
 			['filesExplorer.cut', 'filesExplorer.copy', 'filesExplorer.paste'],
 		],
 		['terminal', ['terminalFocus'], ['workbench.action.terminal.paste']],
 		[
-			'terminal z zaznaczeniem',
+			'terminal with a selection',
 			['terminalFocus', 'terminalTextSelected'],
 			['workbench.action.terminal.copySelection', 'workbench.action.terminal.paste'],
 		],
-		['wyniki szukania', ['fileMatchOrMatchFocus'], ['search.action.copyMatch']],
-		['lista skrótów', ['keybindingFocus'], ['keybindings.editor.copyKeybindingEntry']],
+		['search results', ['fileMatchOrMatchFocus'], ['search.action.copyMatch']],
+		['list of shortcuts', ['keybindingFocus'], ['keybindings.editor.copyKeybindingEntry']],
 	];
 	for (const [place, keys, commands] of clipboardCases) {
-		it(`Cut, Copy i Paste dotyczą miejsca z fokusem: ${place}`, () => {
+		it(`Cut, Copy and Paste concern the place with the focus: ${place}`, () => {
 			for (const key of keys) {
 				contextKeys.createKey(key, true);
 			}

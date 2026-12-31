@@ -6,7 +6,7 @@ import type { Theme } from '../theme.js';
 import { box, highlight, wrap } from '../workbench/views.js';
 
 const BACKGROUND = 'editor.background';
-/** Tyle poleceń z tym samym skrótem okno nagrywania wymienia z nazwy. */
+/** How many commands with the same shortcut the recording window lists by name. */
 const MAX_LISTED_COMMANDS = 3;
 
 const WHEN_MIN_WIDTH = 90,
@@ -16,7 +16,7 @@ const SOURCE_MIN_WIDTH = 60,
 const KEYBINDING_SHARE = 0.4,
 	MAX_KEYBINDING_WIDTH = 28;
 
-/** Szerokości kolumn. W wąskim oknie znikają „When” i „Source”; te dane wybranego skrótu są też pod listą. */
+/** Column widths. In a narrow window "When" and "Source" disappear; this data of the selected shortcut is also below the list. */
 interface Columns {
 	readonly command: number;
 	readonly keybinding: number;
@@ -46,7 +46,7 @@ export function headerRow(theme: Theme, width: number): Row {
 
 export interface EntryRowState {
 	readonly isFocused: boolean;
-	/** Lista ma fokus, więc wybrany wiersz jest wyraźny. */
+	/** The list has the focus, so the selected line stands out. */
 	readonly hasListFocus: boolean;
 }
 
@@ -60,7 +60,7 @@ export function entryRow(theme: Theme, width: number, entry: IKeybindingItemEntr
 	const command = item.commandLabel
 		? [
 				...highlight(item.commandLabel, commandLabelMatches, normal, matchColor),
-				// Identyfikator tylko wtedy, gdy to on pasuje do szukanego tekstu, jak w VS Code.
+				// The identifier only when it is what matches the search text, as in VS Code.
 				...(commandIdMatches ? [{ ...normal, text: '  ' }, ...highlight(item.command, commandIdMatches, dim, matchColor)] : []),
 			]
 		: highlight(item.command, commandIdMatches, normal, matchColor);
@@ -77,7 +77,7 @@ export function entryRow(theme: Theme, width: number, entry: IKeybindingItemEntr
 	].map(span => ({ ...span, selected: isFocused }));
 }
 
-/** Pełne dane wybranego skrótu: w kolumnach często się nie mieszczą. */
+/** The full data of the selected shortcut: it often does not fit in the columns. */
 export function detailRows(theme: Theme, width: number, entry: IKeybindingItemEntry | undefined): Row[] {
 	const item = entry?.keybindingItem;
 	return [item ? `${item.command}  (${sourceOf(entry)})` : '', item?.when ? `when ${item.when}` : ''].map(text =>
@@ -90,7 +90,7 @@ export interface Hint {
 	readonly text: string;
 }
 
-/** Podpowiedzi klawiszy. Te, które się nie mieszczą, znikają od końca. */
+/** Key hints. Those that do not fit disappear from the end. */
 export function hintRow(theme: Theme, width: number, hints: readonly Hint[]): Row {
 	const bg = theme.color(BACKGROUND),
 		row: Span[] = [];
@@ -115,14 +115,14 @@ export function noteRow(theme: Theme, width: number, text: string): Row {
 }
 
 export interface RecorderState {
-	/** Nagrany skrót w zapisie z `keybindings.json`. */
+	/** The recorded shortcut as written in `keybindings.json`. */
 	readonly label: string;
 	readonly warning: string | undefined;
-	/** Nazwy poleceń, które mają już ten skrót. */
+	/** The names of commands that already have this shortcut. */
 	readonly existing: readonly string[];
 }
 
-/** Wiersz okna nagrywania, w którym jest pole ze skrótem, i jego przesunięcie. */
+/** The line of the recording window with the shortcut field, and its offset. */
 export const RECORDER_FIELD = { x: 3, y: 4 } as const;
 
 export function recorder(theme: Theme, width: number, { label, warning, existing }: RecorderState): Row[] {

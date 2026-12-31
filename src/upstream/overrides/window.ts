@@ -1,7 +1,7 @@
 /**
- * Zastępuje `vs/base/browser/window.ts`. Polecenia edytora importują ten moduł pośrednio, a przy wczytywaniu
- * czytają tylko kilka właściwości okna. Nie dodawaj tu działających funkcji DOM: ich użycie ma zakończyć się błędem.
- * Wyjątkiem jest `insertText`, bo tylko tak okno wyboru pliku (`simpleFileDialog.ts`) zmienia tekst w swoim polu.
+ * Replaces `vs/base/browser/window.ts`. The editor commands import this module indirectly, and while loading they read only a few
+ * properties of the window. Do not add working DOM functions here: using them should end with an error. The exception is `insertText`,
+ * because only this way can the file picker (`simpleFileDialog.ts`) change the text in its field.
  */
 const nothing = () => {};
 
@@ -9,14 +9,14 @@ export type CodeWindow = Window & typeof globalThis & { readonly vscodeWindowId:
 
 let insertText: ((text: string) => void) | undefined;
 
-/** Ustawia, co wpisuje tekst w miejsce zaznaczenia w polu z fokusem. */
+/** Sets what types text in place of the selection in the field with the focus. */
 export function setInsertTextHandler(handler: (text: string) => void): void {
 	insertText = handler;
 }
 
 function execCommand(command: string, _showUi: boolean, value: string): void {
 	if (command !== 'insertText' || !insertText) {
-		throw new Error(`Nieobsługiwane polecenie dokumentu: ${command}`);
+		throw new Error(`Unsupported document command: ${command}`);
 	}
 	insertText(value);
 }

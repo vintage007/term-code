@@ -7,9 +7,9 @@ export const TOGGLE_MULTI_CURSOR_MODIFIER = 'workbench.action.toggleMultiCursorM
 const modifierIs = (value: 'alt' | 'ctrlCmd') => ContextKeyExpr.equals('config.editor.multiCursorModifier', value);
 
 /**
- * Menu „Selection”. Prawie wszystkie pozycje rejestruje w nim sam VS Code razem ze swoimi poleceniami
- * (`src/upstream/commands.ts`). Tu jest tylko zamiana klawisza, z którym kliknięcie dodaje kursor: moduł VS Code
- * (`toggleMultiCursorModifier.ts`) wymaga cyklu życia okna, a na Macu mówi o `Cmd`, którego terminal nie przekazuje.
+ * The "Selection" menu. VS Code itself registers almost all items in it together with its commands (`src/upstream/commands.ts`). Here is
+ * only the switch of the key that makes a click add a cursor: the VS Code module (`toggleMultiCursorModifier.ts`) needs the window's life
+ * cycle, and on a Mac it mentions `Cmd`, which the terminal does not pass on.
  */
 export function registerSelectionMenu(): void {
 	registerMenu(MenuId.MenubarSelectionMenu, {

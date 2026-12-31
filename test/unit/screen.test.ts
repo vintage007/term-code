@@ -6,7 +6,7 @@ import { cellWidth, ellipsize, sanitize, truncate } from '../../src/client/termi
 
 const row = (text: string): Row => [{ text, fg: '#ffffff', bg: '#000000' }];
 
-describe('szerokość tekstu', () => {
+describe('text width', () => {
 	for (const [text, width] of [
 		['abc', 3],
 		['zażółć', 6],
@@ -18,31 +18,31 @@ describe('szerokość tekstu', () => {
 		['e\u0301', 1],
 		['', 0],
 	] as const) {
-		it(`${JSON.stringify(text)} zajmuje ${width}`, () => assert.equal(cellWidth(text), width));
+		it(`${JSON.stringify(text)} takes ${width}`, () => assert.equal(cellWidth(text), width));
 	}
-	it('przycina bez dzielenia szerokich znaków', () => assert.equal(truncate('a世界', 4), 'a世'));
-	it('oznacza skrócenie', () => assert.equal(ellipsize('abcdef', 4), 'abc…'));
+	it('trims without splitting wide characters', () => assert.equal(truncate('a世界', 4), 'a世'));
+	it('marks the shortening', () => assert.equal(ellipsize('abcdef', 4), 'abc…'));
 });
 
-describe('filtr znaków sterujących', () => {
+describe('control character filter', () => {
 	for (const [name, text] of [
-		['czyszczenie ekranu', '\x1b[2J'],
+		['clearing the screen', '\x1b[2J'],
 		['OSC 52', '\x1b]52;c;x\x07'],
 		['C1 CSI', '\x9b2J'],
-		['nowa linia', 'a\r\nb'],
-		['odwrócenie kierunku', 'a\u202egpj.exe'],
+		['new line', 'a\r\nb'],
+		['direction reversal', 'a\u202egpj.exe'],
 	] as const) {
 		it(name, () => assert.doesNotMatch(sanitize(text), /[\x00-\x1f\x7f-\x9f\u202a-\u202e]/));
 	}
-	it('zwykły tekst zostaje bez zmian', () => assert.equal(sanitize('zażółć 世界'), 'zażółć 世界'));
+	it('ordinary text stays unchanged', () => assert.equal(sanitize('zażółć 世界'), 'zażółć 世界'));
 });
 
-describe('kolory', () => {
-	it('szanuje NO_COLOR', () => assert.equal(detectColorMode({ NO_COLOR: '1', COLORTERM: 'truecolor' }), 'none'));
-	it('w tmux nie zgaduje po programie', () =>
+describe('colors', () => {
+	it('respects NO_COLOR', () => assert.equal(detectColorMode({ NO_COLOR: '1', COLORTERM: 'truecolor' }), 'none'));
+	it('in tmux does not guess by the program', () =>
 		assert.equal(detectColorMode({ TERM: 'tmux-256color', TERM_PROGRAM: 'iTerm.app', TMUX: 'x' }), '256'));
-	it('konsola ma 16 kolorów', () => assert.equal(detectColorMode({ TERM: 'linux' }), '16'));
-	it('koduje każdy tryb', () => {
+	it('the console has 16 colors', () => assert.equal(detectColorMode({ TERM: 'linux' }), '16'));
+	it('encodes every mode', () => {
 		assert.equal(colorCode('#ff0000', 'fg', 'truecolor'), '38;2;255;0;0');
 		assert.equal(colorCode('#ff0000', 'bg', '256'), '48;5;196');
 		assert.equal(colorCode('#ff0000', 'fg', '16'), '91');
@@ -50,10 +50,10 @@ describe('kolory', () => {
 	});
 });
 
-describe('ekran', () => {
+describe('screen', () => {
 	const text = (output: string): string => output.replace(/\x1b\[[?\d;]*[A-Za-z]/g, '');
 
-	it('wysyła tylko zmienione komórki', () => {
+	it('sends only changed cells', () => {
 		const screen = new Screen('256', 10, 2);
 		screen.put(0, 0, row('abcdef'));
 		assert.equal(text(screen.flush(undefined)), 'abcdef');
@@ -62,14 +62,14 @@ describe('ekran', () => {
 		screen.put(0, 0, row('abXdef'));
 		assert.equal(text(screen.flush(undefined)), '');
 	});
-	it('nie rysuje poza ekranem', () => {
+	it('does not draw outside the screen', () => {
 		const screen = new Screen('256', 4, 1);
 		screen.put(0, 0, row('abc世'));
 		screen.put(0, 1, row('zzzz'));
 		screen.put(0, -1, row('zzzz'));
 		assert.equal(text(screen.flush(undefined)), 'abc');
 	});
-	it('nakładka na połowie szerokiego znaku usuwa cały znak', () => {
+	it('an overlay on half of a wide character removes the whole character', () => {
 		const screen = new Screen('256', 6, 1);
 		screen.put(0, 0, row('世界a'));
 		screen.put(1, 0, row('X'));
@@ -78,7 +78,7 @@ describe('ekran', () => {
 		screen.put(2, 0, row('Y'));
 		assert.equal(text(screen.flush(undefined)), '世Y ');
 	});
-	it('dopełnia wiersz do szerokości', () =>
+	it('pads a line to the width', () =>
 		assert.equal(
 			fit(row('世界'), 3, '#000000')
 				.map(s => s.text)

@@ -1,6 +1,6 @@
 /**
- * Zastępuje moduł `vscode`, który w VS Code dostarcza host rozszerzeń. Jest tu tylko to, czego używa warstwa poleceń Gita
- * (`extensions/git/src/git.ts` i `util.ts`). Wpis w `alias` w `build.mjs` i w `paths` w `tsconfig.json`.
+ * Replaces the `vscode` module, which the extension host provides in VS Code. Here is only what the Git command layer uses
+ * (`extensions/git/src/git.ts` and `util.ts`). See the entry in `alias` in `build.mjs` and in `paths` in `tsconfig.json`.
  */
 import type { IDisposable } from 'vs/base/common/lifecycle.js';
 import type { ILogService } from 'vs/platform/log/common/log.js';
@@ -19,8 +19,8 @@ export interface Progress<T> {
 export const env = { remoteName: undefined };
 
 /**
- * Warstwa poleceń Gita czyta tu tylko `git.commandsToLog` i `git.commitShortHashLength`, a tych program nie obsługuje.
- * Obsługiwane ustawienia `git.*` czyta klient (`src/client/settings`).
+ * Here the Git command layer reads only `git.commandsToLog` and `git.commitShortHashLength`, and the program does not support those. The
+ * client reads the supported `git.*` settings (`src/client/settings`).
  */
 export const workspace = {
 	getConfiguration: (): { get<T>(name: string, defaultValue?: T): T | undefined } => ({ get: (_name, defaultValue) => defaultValue }),

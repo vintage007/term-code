@@ -8,9 +8,9 @@ import { createScript } from '../gitRepository.js';
 import { serveRepository, type HttpRepository } from '../httpRepository.js';
 import { GitServer, type Workspace } from './gitHarness.js';
 
-describe('pytania Gita i SSH', () => {
+describe('questions from Git and SSH', () => {
 	let server: GitServer, work: Workspace;
-	/** Zdarzenia, które dostał klient, i to, co na nie odpowiada. */
+	/** The events that the client got, and what it answers them with. */
 	let events: GitPromptEvent[], answers: (string | undefined)[], listener: { dispose(): void };
 	const questions = (): string[] => events.flatMap(event => (event.type === 'ask' ? [event.text] : []));
 	const listen = (respond = true): void => {
@@ -27,7 +27,7 @@ describe('pytania Gita i SSH', () => {
 	const fetch = (): Promise<void> => work.run('fetch', { remote: undefined, all: false });
 	const isRefusal = (error: Error): boolean => error.name === 'Canceled';
 
-	/** Program, który Git znajdzie pod nazwą `ssh`, gdy ustawienia nie wskazują innego. */
+	/** The program that Git finds under the name `ssh` when the settings do not name another. */
 	const systemSsh = createScript('ssh', '[ "$1" = -G ] && exit 0\n"$SSH_ASKPASS" "DISPLAY=$DISPLAY"\nexit 255');
 
 	before(async () => {
@@ -60,7 +60,7 @@ describe('pytania Gita i SSH', () => {
 		});
 		afterEach(() => remote.close());
 
-		it('przekazuje login i hasło bez zmian', async () => {
+		it('passes on the login and password unchanged', async () => {
 			answers = ['ja', 'tajne $(hasło) "ą"'];
 			await fetch();
 			const { host } = new URL(remote.url);
@@ -68,23 +68,23 @@ describe('pytania Gita i SSH', () => {
 			assert.equal(events.filter(({ type }) => type === 'end').length, 2);
 		});
 
-		it('po złym haśle mówi, że się nie udało', async () => {
+		it('after a wrong password says that it failed', async () => {
 			answers = ['ja', 'złe'];
 			await assert.rejects(fetch(), /Authentication failed/);
 		});
 
-		it('odmowa przerywa polecenie, a nie jest błędem', async () => {
+		it('a refusal stops the command and is not an error', async () => {
 			answers = [undefined];
 			await assert.rejects(fetch(), isRefusal);
 			assert.equal(questions().length, 1);
 		});
 
-		it('gdy nikt nie słucha, od razu odmawia', async () => {
+		it('when nobody listens, refuses right away', async () => {
 			listener.dispose();
 			await assert.rejects(fetch(), isRefusal);
 		});
 
-		it('rozłączenie klienta w trakcie pytania to też odmowa', async () => {
+		it('a client disconnecting during a question is a refusal too', async () => {
 			listener.dispose();
 			listen(false);
 			const refused = assert.rejects(fetch(), isRefusal);
@@ -95,7 +95,7 @@ describe('pytania Gita i SSH', () => {
 			await refused;
 		});
 
-		it('czekanie na odpowiedź nie wstrzymuje pozostałych zmian', async () => {
+		it('waiting for an answer does not hold up other changes', async () => {
 			listener.dispose();
 			listen(false);
 			const refused = assert.rejects(fetch(), isRefusal);
@@ -111,7 +111,7 @@ describe('pytania Gita i SSH', () => {
 	});
 
 	describe('SSH', () => {
-		/** Udaje SSH: zadaje pytania, zapisuje odpowiedzi i łączy się z repozytorium na tym samym dysku. */
+		/** Pretends to be SSH: asks questions, saves the answers and connects to a repository on the same disk. */
 		const useSsh = (script: string): (() => string) => {
 			const remote = work.addRemote(),
 				ssh = createScript(
@@ -127,7 +127,7 @@ describe('pytania Gita i SSH', () => {
 		const scripts: (() => void)[] = [];
 		afterEach(() => scripts.splice(0).forEach(remove => remove()));
 
-		it('przekazuje pytanie w kilku wierszach i odpowiedzi', async () => {
+		it('passes on a question of several lines and the answers', async () => {
 			const read = useSsh(
 				`test "$SSH_ASKPASS_REQUIRE" = force || exit 1\nask "The authenticity of host 'x' can't be established.\nAre you sure (yes/no)? "\nask "Enter passphrase for key '/a b/id': "`,
 			);
@@ -137,10 +137,10 @@ describe('pytania Gita i SSH', () => {
 				"The authenticity of host 'x' can't be established.\nAre you sure (yes/no)? ",
 				"Enter passphrase for key '/a b/id': ",
 			]);
-			assert.equal(read(), 'yes\n\n', 'pusta odpowiedź to nie odmowa');
+			assert.equal(read(), 'yes\n\n', 'an empty answer is not a refusal');
 		});
 
-		it('także stara wersja SSH pyta w systemie bez okien, a zaczepy nie widzą zmienionej zmiennej', async () => {
+		it('an old SSH version also asks on a system without windows, and hooks do not see the changed variable', async () => {
 			work.repository.git('remote', 'add', 'origin', 'git@serwer.example:x.git');
 			answers = ['x'];
 			await assert.rejects(fetch(), /Git: Could not read from remote repository/);
@@ -152,16 +152,16 @@ describe('pytania Gita i SSH', () => {
 			await work.run('commit', { message: 'x', all: true });
 		});
 
-		it('po odmowie nie pyta drugi raz', async () => {
+		it('after a refusal does not ask a second time', async () => {
 			useSsh('ask pierwsze & wait $!; "$SSH_ASKPASS" drugie; exit 255');
 			await assert.rejects(fetch(), isRefusal);
 			assert.deepEqual(questions(), ['pierwsze']);
 		});
 
-		it('zamyka pytanie, gdy odpowiedź przestała być potrzebna', async () => {
+		it('closes a question when the answer is no longer needed', async () => {
 			listener.dispose();
 			listen(false);
-			// SSH przerywa program pytający po dotknięciu klucza sprzętowego.
+			// SSH stops the asking program after a hardware key is touched.
 			useSsh('mkfifo "$0.fifo"\n"$SSH_ASKPASS" "Confirm user presence" &\nread x < "$0.fifo"\nkill $!\nwait');
 			const command = work.repository.git('config', 'core.sshCommand').trim(),
 				done = fetch();
@@ -177,7 +177,7 @@ describe('pytania Gita i SSH', () => {
 		});
 	});
 
-	it('sprawdzanie stanu nigdy nie pyta', async () => {
+	it('checking the state never asks', async () => {
 		const trap = createScript('pulapka', 'env | grep -c ASKPASS > "$0.wynik"');
 		try {
 			work.repository.git('config', 'core.fsmonitor', trap.file);
@@ -188,13 +188,13 @@ describe('pytania Gita i SSH', () => {
 		}
 	});
 
-	describe('gniazdo', () => {
+	describe('socket', () => {
 		const socketPath = (): string => path.join(path.dirname(server.server.socketPath), 'a');
-		/** Wysyła dane i zwraca odpowiedź; pusta oznacza zamknięte połączenie. */
+		/** Sends data and returns the answer; an empty one means a closed connection. */
 		const send = async (data: string, end = false): Promise<string> => {
 			const socket = net.createConnection({ path: socketPath() });
 			let received = '';
-			// Serwer może zamknąć połączenie, zanim przeczyta wszystko.
+			// The server may close the connection before it reads everything.
 			socket
 				.setEncoding('utf8')
 				.on('data', (chunk: string) => (received += chunk))
@@ -208,29 +208,29 @@ describe('pytania Gita i SSH', () => {
 		};
 		const request = (token: string): string => `${JSON.stringify({ token, prompt: 'Hasło?' })}\n`;
 
-		it('jest dostępne tylko dla użytkownika', () => {
+		it('is accessible only to the user', () => {
 			assert.equal(fs.statSync(socketPath()).mode & 0o777, 0o600);
 			assert.equal(fs.statSync(path.dirname(socketPath())).mode & 0o777, 0o700);
 		});
 
 		const cases: [string, string, boolean?][] = [
-			['bez tokenu', '{"prompt":"Hasło?"}\n'],
-			['z pustym tokenem', request('')],
-			['z błędnym tokenem', request('0'.repeat(64))],
-			['z nazwą z prototypu obiektu', request('constructor')],
-			['puste', '\n'],
-			['ucięte', '{"token":"x"', true],
-			['które nie jest obiektem', 'null\n'],
-			['większe od limitu', 'x'.repeat(200_000)],
+			['without a token', '{"prompt":"Hasło?"}\n'],
+			['with an empty token', request('')],
+			['with a wrong token', request('0'.repeat(64))],
+			['with a name from the object prototype', request('constructor')],
+			['that is empty', '\n'],
+			['that is truncated', '{"token":"x"', true],
+			['that is not an object', 'null\n'],
+			['larger than the limit', 'x'.repeat(200_000)],
 		];
 		for (const [name, data, end] of cases) {
-			it(`odrzuca pytanie ${name}`, async () => {
+			it(`rejects a question ${name}`, async () => {
 				assert.equal(await send(data, end), '');
 				assert.deepEqual(events, []);
 			});
 		}
 
-		it('token działa tylko w czasie polecenia, a za długiego pytania nie pokazuje', async () => {
+		it('a token works only during a command, and a question that is too long is not shown', async () => {
 			const hook = createScript(
 				'pre-commit',
 				'printf %s "$TERM_CODE_ASKPASS_TOKEN" > "$0.token"\nlong=$(printf "%10001s" x)\n"$GIT_ASKPASS" "$long" || "$GIT_ASKPASS" Dobre',

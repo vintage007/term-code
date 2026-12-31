@@ -1,13 +1,13 @@
 export interface RowRules<Row> {
-	/** Po nim lista rozpoznaje ten sam wiersz po odświeżeniu. */
+	/** The list recognizes the same line by it after a refresh. */
 	keyOf(row: Row): string;
-	/** Np. opisu commita wybrać się nie da. */
+	/** E.g. a commit message cannot be selected. */
 	canFocus(row: Row): boolean;
-	/** Wiersz, który jest wybrany, dopóki użytkownik nie wskaże innego. */
+	/** The line that is selected until the user points to another. */
 	isDefault(row: Row): boolean;
 }
 
-/** Wiersze listy, w której jeden jest wybrany i zostaje wybrany także po jej odświeżeniu. */
+/** The lines of a list in which one is selected and stays selected also after a refresh. */
 export class RowList<Row> {
 	private focusedKey: string | undefined;
 
@@ -16,7 +16,7 @@ export class RowList<Row> {
 		private readonly rules: RowRules<Row>,
 	) {}
 
-	/** Od góry do dołu. */
+	/** From top to bottom. */
 	get rows(): readonly Row[] {
 		return this.visible;
 	}
@@ -31,11 +31,11 @@ export class RowList<Row> {
 		return this.visible.indexOf(this.focused);
 	}
 
-	/** Zostaje ten sam wiersz, a gdy go już nie ma, następny na jego miejscu. */
+	/** The same line stays, or the next one in its place when it no longer exists. */
 	replace(rows: readonly Row[]): void {
 		const index = this.focusedIndex;
 		if (this.visible.some(row => this.rules.isDefault(row))) {
-			// Wybrany bywa też wiersz, którego nikt nie wskazał.
+			// The selected line may also be one that nobody pointed to.
 			this.focus(this.focused);
 		}
 		this.visible = rows;
@@ -49,18 +49,18 @@ export class RowList<Row> {
 			this.focusedKey = this.rules.keyOf(row);
 		}
 	}
-	/** Lista będzie miała inną zawartość, więc znowu obowiązuje wiersz domyślny. */
+	/** The list will have different content, so the default line applies again. */
 	forgetFocus(): void {
 		this.focusedKey = undefined;
 	}
-	/** Zwraca `false`, gdy w tę stronę nie ma już żadnego wiersza. */
+	/** Returns `false` when there is no further line in this direction. */
 	move(delta: number): boolean {
 		const { focusedIndex } = this,
 			direction = delta > 0 ? 1 : -1;
 		this.focus(this.nearest(focusedIndex + delta, direction) ?? this.nearest(focusedIndex + delta, direction === 1 ? -1 : 1));
 		return this.focusedIndex !== focusedIndex;
 	}
-	/** Pierwszy wiersz od podanego miejsca, który da się wybrać. */
+	/** The first line from the given place that can be selected. */
 	nearest(index: number, direction: 1 | -1): Row | undefined {
 		for (let i = Math.max(0, Math.min(index, this.visible.length - 1)); this.visible[i]; i += direction) {
 			if (this.rules.canFocus(this.visible[i]!)) {

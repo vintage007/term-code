@@ -23,14 +23,14 @@ import {
 	type Picks,
 } from '../../upstream/quickInput.js';
 
-/** Tyle czekamy na wyniki z serwera, zanim pokażemy samą historię. Dzięki temu lista nie miga. */
+/** How long we wait for results from the server before showing only the history. This keeps the list from flickering. */
 const MERGE_DELAY_MS = 200;
 const INCOMPLETE = 'This folder has too many files to search them all. Type a full path to open a file that is missing here.';
 
 export interface QuickOpenHost {
-	/** Otwarty katalog, o ile program nie otworzył samego pliku. */
+	/** The open folder, unless the program opened only a file. */
 	folder(): URI | undefined;
-	/** Od ostatnio używanego. */
+	/** Most recently used first. */
 	recentFiles(): readonly URI[];
 	open(file: URI, range: IRange | undefined): void;
 	isFile(path: string): Promise<boolean>;
@@ -47,13 +47,13 @@ type Picker = IQuickPick<FilePick, { useSeparators: true }>;
 
 const labelOnlyAccessor = new QuickPickItemScorerAccessor({ skipDescription: true });
 
-/** Szybkie otwieranie plików. Odpowiada `anythingQuickAccess.ts` z VS Code bez symboli, linków i czatu. */
+/** Quick opening of files. Corresponds to `anythingQuickAccess.ts` from VS Code without symbols, links and chat. */
 export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 	private picker: Picker | undefined;
 	private fileList: FileQueryCacheState | undefined;
 	private listedFolder: string | undefined;
 	private scores: FuzzyScorerCache = {};
-	/** Filtr, którego pełne wyniki są już na liście. */
+	/** The filter whose complete results are already on the list. */
 	private shownFilter: string | undefined;
 	private range: IRange | undefined;
 
@@ -75,7 +75,7 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		_disposables: DisposableStore,
 		token: CancellationToken,
 	): Picks<FilePick> | FastAndSlowPicks<FilePick> | null {
-		// Dopisek `:12` lub `:12:5` wskazuje miejsce w pliku.
+		// The addition `:12` or `:12:5` points to a place in the file.
 		const withRange = extractRangeFromFilter(text),
 			filter = withRange?.filter ?? text;
 		this.range = withRange?.range;
@@ -98,9 +98,9 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		};
 	}
 
-	/** Lista plików wczytuje się raz na otwarcie. Dopóki nowa nie jest gotowa, działa poprzednia. */
+	/** The list of files is loaded once per opening. Until the new one is ready, the previous one is used. */
 	private loadFileList(folder: URI): FileQueryCacheState {
-		// Lista innego katalogu wskazywałaby pliki, których w tym nie ma.
+		// A list of another folder would point to files that this one does not have.
 		const previous = this.listedFolder === folder.path ? this.fileList : undefined;
 		this.listedFolder = folder.path;
 		return new FileQueryCacheState(
@@ -132,7 +132,7 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		if (token.isCancellationRequested) {
 			return [];
 		}
-		// Wpisana ścieżka działa także dla plików, które wyszukiwanie pomija.
+		// A typed path also works for files that search skips.
 		const files = new ResourceSet(typedPath ? [typedPath.file, ...found] : found);
 		const picks = Array.from(files)
 			.filter(file => !excluded.has(file))
@@ -151,7 +151,7 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		const { cacheKey } = this.fileList;
 		const search = async (pattern: string): Promise<FileSearchResult> => this.host.search(folder, pattern, cacheKey, token);
 		try {
-			// Przy kilku słowach serwer szuka pierwszego, a resztę sprawdza `matching`.
+			// With several words the server looks for the first one, and `matching` checks the rest.
 			const { paths, isIncomplete } = await search(query.values?.[0]?.original ?? query.original);
 			const more = query.values && query.values.length > 1 && paths.length >= MAX_FILE_RESULTS ? (await search(query.original)).paths : [];
 			if (this.picker && !token.isCancellationRequested) {

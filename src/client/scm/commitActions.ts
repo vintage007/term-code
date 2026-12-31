@@ -7,16 +7,16 @@ import * as messages from './messages.js';
 import { pickRef } from './refPicker.js';
 
 export interface CommitActionsHost extends GitHost {
-	/** Opis usuniętego commita wraca do pola, żeby można go było poprawić. */
+	/** The message of a removed commit goes back to the field, so that it can be amended. */
 	restoreMessage(message: string): void;
-	/** Pokazuje listę plików, którymi różnią się commity. */
+	/** Shows the list of files in which the commits differ. */
 	showComparison(range: CommitRange): Promise<void>;
 }
 type Target = Pick<GitCommit, 'id' | 'message'>;
 
 /**
- * Działania na wybranym commicie. „Cherry Pick”, tag, porównanie i cofanie są z `commands.ts` w VS Code, a „Revert” i
- * „Reset” są nasze. Bez wybranego commita pytają o jego identyfikator, jak „Git: Cherry Pick...” w VS Code.
+ * Actions on the selected commit. "Cherry Pick", tag, compare and undo are from `commands.ts` in VS Code, and "Revert" and "Reset" are
+ * ours. Without a selected commit they ask for its identifier, like "Git: Cherry Pick..." in VS Code.
  */
 export class CommitActions {
 	constructor(
@@ -38,7 +38,7 @@ export class CommitActions {
 			}
 		});
 	}
-	/** Zwraca `false`, gdy użytkownik zrezygnował. */
+	/** Returns `false` when the user canceled. */
 	private async copy(action: 'revert' | 'cherryPick', { id }: Target): Promise<boolean> {
 		if ((await this.repository[action](id, false)) === 'done') {
 			return true;
@@ -78,7 +78,7 @@ export class CommitActions {
 		}
 	}
 
-	/** Bez commita tag wskazuje bieżące miejsce w historii. */
+	/** Without a commit the tag points to the current place in the history. */
 	async createTag(commit?: GitCommit): Promise<void> {
 		if (!(await startAction(this.repository, this.host))) {
 			return;
@@ -86,7 +86,7 @@ export class CommitActions {
 		const { quickInput } = this.host,
 			taken = this.repository.refs().then(({ refs }) => new Set(refs.filter(({ type }) => type === 'tag').map(({ name }) => name))),
 			name = await askTagName(quickInput, taken),
-			// VS Code tworzy tag także wtedy, gdy ktoś zrezygnuje przy drugim pytaniu.
+			// VS Code creates the tag also when someone cancels at the second question.
 			message = name === undefined ? undefined : await askText(quickInput, messages.TAG_MESSAGE_PROMPT, 'Message');
 		if (name !== undefined && message !== undefined) {
 			await this.repository.createTag(name, message || undefined, commit?.id);

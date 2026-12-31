@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sprawdza zbudowany obraz z zewnątrz (`docker run -it`) i od środka, tym samym testem co paczkę. Argument: nazwa obrazu.
+# Tests the built image from outside (`docker run -it`) and from inside, with the same test as the package. Argument: the image name.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -14,9 +14,9 @@ docker run --rm --init --read-only --network none --entrypoint /opt/term-code/li
 smoke=$!
 
 status=0
-echo "== $image, z zewnątrz"
+echo "== $image, from outside"
 TERM_CODE_IMAGE=$image node --test --test-force-exit --import ./scripts/flush-test-output.mjs out/test/image/image.test.mjs || status=1
 wait "$smoke" || status=1
-echo "== $image, od środka"
+echo "== $image, from inside"
 cat "$inside"
 exit $status

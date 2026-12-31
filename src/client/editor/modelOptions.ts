@@ -12,9 +12,9 @@ import type { Settings } from '../settings/settings.js';
 type CreationOptions = ReturnType<ModelService['getCreationOptions']>;
 type IndentOptions = Parameters<TextModel['updateOptions']>[0];
 
-/** Wcięcia, końce wierszy i kolorowanie nawiasów według ustawień. Odczyt ustawień jest z VS Code. */
+/** Indentation, line endings and bracket colorization according to the settings. Reading the settings is from VS Code. */
 export class ModelOptions {
-	/** Służy tylko do odczytu ustawień. Modele tworzymy sami, bo ten sam plik bywa u nas otwarty także w porównaniu. */
+	/** Serves only for reading settings. We create models ourselves, because here the same file may also be open in a comparison. */
 	private readonly service: ModelService;
 
 	constructor(private readonly settings: Settings) {
@@ -36,7 +36,7 @@ export class ModelOptions {
 		return this.service.getCreationOptions(language, resource, isForSimpleWidget);
 	}
 
-	/** Zmiana ustawień lub języka działa od razu w otwartym pliku. */
+	/** A change of settings or language takes effect right away in an open file. */
 	follow(model: TextModel): IDisposable {
 		let current = this.get(model.getLanguageId(), model.uri);
 		const update = (): void => {
@@ -57,7 +57,7 @@ export class ModelOptions {
 	}
 }
 
-/** Odpowiada `ModelService._setModelOptionsForModel` z VS Code. */
+/** Corresponds to `ModelService._setModelOptionsForModel` from VS Code. */
 function apply(model: TextModel, { detectIndentation, insertSpaces, tabSize, indentSize, ...options }: CreationOptions): void {
 	const shared: IndentOptions = {
 		trimAutoWhitespace: options.trimAutoWhitespace,

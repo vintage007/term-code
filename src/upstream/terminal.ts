@@ -1,4 +1,4 @@
-/** Serwerowa część terminala. */
+/** The server part of the terminal. */
 export { Emitter, type Event } from 'vs/base/common/event.js';
 export { DisposableStore } from 'vs/base/common/lifecycle.js';
 export { OS, isMacintosh } from 'vs/base/common/platform.js';

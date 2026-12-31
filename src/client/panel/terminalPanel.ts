@@ -11,24 +11,24 @@ import { TerminalInstance } from './terminalInstance.js';
 import { renderTerminal, terminalCursor } from './terminalRenderer.js';
 
 const HEADER_ROWS = 1;
-/** Program może pisać bez przerwy. Częstsze rysowanie obciąża tylko łącze SSH. */
+/** A program can write without a break. Drawing more often only loads the SSH connection. */
 const FRAME_MS = 16;
 
 export interface TerminalPanelHost {
-	/** Katalog, w którym startuje powłoka. */
+	/** The folder where the shell starts. */
 	folder(): string | undefined;
-	/** Tyle przewiniętych wierszy pamięta każdy terminal. */
+	/** How many scrolled-off lines each terminal remembers. */
 	scrollback(): number;
 	reportError(message: string): void;
-	/** Skończył się ostatni terminal. */
+	/** The last terminal ended. */
 	closed(): void;
-	/** Przenosi fokus do panelu, bo go kliknięto. */
+	/** Moves the focus to the panel, because it was clicked. */
 	focus(): void;
-	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	/** Opens a menu at the place where the right mouse button was pressed. */
 	showMenu(menu: MenuId): void;
 }
 
-/** Panel z terminalami. Widać jeden, a pozostałe działają w tle. */
+/** The panel with terminals. One is visible, and the others run in the background. */
 export class TerminalPanel extends Disposable {
 	private readonly terminals: TerminalInstance[] = [];
 	private active: TerminalInstance | undefined;
@@ -36,7 +36,7 @@ export class TerminalPanel extends Disposable {
 	private rows = 1;
 	private frameTimer: NodeJS.Timeout | undefined;
 	private isFramePending = false;
-	/** Terminal, którego programowi wysłano naciśnięcie przycisku; ma też dostać ruch i puszczenie. */
+	/** The terminal whose program was sent a button press; it should also get the movement and the release. */
 	private mouseReceiver: TerminalInstance | undefined;
 	private readonly mouse: MouseTarget = {
 		press: event => this.pressMouse(event),
@@ -46,7 +46,7 @@ export class TerminalPanel extends Disposable {
 			this.mouseReceiver = undefined;
 		},
 	};
-	/** Nagłówek panelu poza kartami. */
+	/** The panel header outside the tabs. */
 	private readonly headerMouse: MouseTarget = {
 		press: ({ button }) => {
 			this.host.focus();
@@ -74,14 +74,14 @@ export class TerminalPanel extends Disposable {
 		});
 	}
 
-	/** Rozmiar całego panelu razem z nagłówkiem. */
+	/** The size of the whole panel with its header. */
 	layout(width: number, height: number): void {
 		this.columns = width;
 		this.rows = Math.max(1, height - HEADER_ROWS);
 		this.active?.resize(this.columns, this.rows);
 	}
 
-	/** Pierwszy terminal powstaje dopiero, gdy użytkownik otworzy panel. */
+	/** The first terminal is created only when the user opens the panel. */
 	ensureTerminal(): void {
 		if (!this.active) {
 			this.create();
@@ -90,7 +90,7 @@ export class TerminalPanel extends Disposable {
 
 	create(folder = this.host.folder()): void {
 		const terminal = new TerminalInstance(this.connection, folder, this.columns, this.rows, this.host.scrollback());
-		// Nowy terminal pojawia się za aktywnym, tak jak karta edytora.
+		// A new terminal appears after the active one, like an editor tab.
 		this.terminals.splice(this.active ? this.terminals.indexOf(this.active) + 1 : this.terminals.length, 0, terminal);
 		terminal.onDidChange(() => terminal === this.active && this.requestFrame());
 		terminal.onDidEnd(problem => {
@@ -102,7 +102,7 @@ export class TerminalPanel extends Disposable {
 		this.activate(terminal);
 	}
 
-	/** Po zmianie ustawienia. Zmniejszenie usuwa najstarsze wiersze. */
+	/** After a setting change. A decrease removes the oldest lines. */
 	updateScrollback(): void {
 		for (const { emulator } of this.terminals) {
 			emulator.options.scrollback = this.host.scrollback();
@@ -149,14 +149,14 @@ export class TerminalPanel extends Disposable {
 		}
 		this.didChange.fire();
 	}
-	/** Usuwa przewiniętą treść, a zostawia wiersz, w którym jest kursor. */
+	/** Removes the scrolled-off content and leaves the line with the cursor. */
 	clear(): void {
 		this.active?.selection.clear();
 		this.active?.emulator.clear();
 		this.didChange.fire();
 	}
 
-	//#region Zaznaczanie i mysz
+	//#region Selecting and the mouse
 	get hasSelection(): boolean {
 		return this.active?.selection.range !== undefined;
 	}
@@ -172,14 +172,14 @@ export class TerminalPanel extends Disposable {
 		this.didChange.fire();
 	}
 
-	/** Zdarzenie ma położenie względem panelu. Jak w VS Code, kółko dostaje program, o ile je obsługuje. */
+	/** The event has a position relative to the panel. As in VS Code, the program gets the wheel if it handles it. */
 	scroll(event: WheelEvent, lines: number): void {
 		const { active } = this;
 		if (!active || active.sendMouse(this.clamp({ ...event, y: event.y - HEADER_ROWS }))) {
 			return;
 		}
 		if (active.emulator.buffer.active.type === 'alternate') {
-			// Program pełnoekranowy bez obsługi myszy, np. `less`, nie ma przewiniętej treści, więc dostaje strzałki.
+			// A full-screen program without mouse support, e.g. `less`, has no scrolled-off content, so it gets arrows.
 			const key = { type: 'key', key: lines < 0 ? 'up' : 'down', ctrl: false, shift: false, alt: false, meta: false } as const;
 			for (let i = 0; i < Math.abs(lines); i++) {
 				active.sendKey(key);
@@ -189,7 +189,7 @@ export class TerminalPanel extends Disposable {
 		this.scrollLines(lines);
 	}
 
-	/** Program, który włączył mysz, dostaje ją zamiast zaznaczania. `Shift` pozwala mimo to zaznaczać. */
+	/** A program that turned the mouse on gets it instead of selecting. `Shift` lets you select anyway. */
 	private pressMouse(event: MouseEvent): void {
 		this.host.focus();
 		const { active } = this;
@@ -225,7 +225,7 @@ export class TerminalPanel extends Disposable {
 		return lines !== 0;
 	}
 
-	/** Program nie spodziewa się wskaźnika poza swoim ekranem. */
+	/** The program does not expect the pointer outside its screen. */
 	private clamp<T extends MouseEvent | WheelEvent>(event: T): T {
 		return {
 			...event,

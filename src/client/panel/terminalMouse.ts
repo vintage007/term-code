@@ -1,9 +1,9 @@
 import type { MouseButton, MouseEvent, MouseModifiers, Point, WheelEvent } from '../terminal/mouse.js';
 
-/** Jaką mysz włączył program w terminalu: `mouseTrackingMode` z emulatora i zapis, którego oczekuje. */
+/** Which mouse the program in the terminal turned on: `mouseTrackingMode` from the emulator and the notation it expects. */
 export interface MouseModes {
 	readonly tracking: 'none' | 'x10' | 'vt200' | 'drag' | 'any';
-	/** Zapis SGR (`CSI ? 1006 h`), bez limitu kolumn. */
+	/** The SGR notation (`CSI ? 1006 h`), without a column limit. */
 	readonly isSgr: boolean;
 }
 
@@ -15,11 +15,11 @@ const RELEASE = 3,
 	MOTION = 32,
 	WHEEL_UP = 64,
 	WHEEL_DOWN = 65;
-/** Stary zapis podaje liczby jako znaki. Większe zajęłyby w UTF-8 dwa bajty i program źle by je odczytał. */
+/** The old notation gives numbers as characters. Larger ones would take two bytes in UTF-8 and the program would misread them. */
 const LEGACY_OFFSET = 32,
 	MAX_LEGACY_CODE = 0x7f;
 
-/** Bajty, które xterm wysyła programowi po zdarzeniu myszy. Brak oznacza, że program o takie zdarzenia nie prosił. */
+/** The bytes that xterm sends to the program after a mouse event. None means that the program did not ask for such events. */
 export function encodeMouse(event: MouseEvent | WheelEvent, { tracking, isSgr }: MouseModes): string | undefined {
 	const isPress = event.type === 'mouse' && event.action === 'press';
 	if (tracking === 'none' || (tracking === 'x10' && !isPress)) {

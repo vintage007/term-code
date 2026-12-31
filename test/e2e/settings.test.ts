@@ -9,7 +9,7 @@ const PROJECT_FILE = '.vscode/settings.json';
 const project = (settings: object): Record<string, string> => ({ [PROJECT_FILE]: JSON.stringify(settings) });
 const readSettings = (fixture: Fixture): Record<string, unknown> =>
 	JSON.parse(fs.readFileSync(settingsFile(fixture), 'utf8')) as Record<string, unknown>;
-/** Plik powstaje, zanim ma całą treść. */
+/** The file is created before it has all its content. */
 const hasSettings = (fixture: Fixture): boolean =>
 	fs.existsSync(settingsFile(fixture)) && fs.readFileSync(settingsFile(fixture), 'utf8').endsWith('}');
 const writeSettings = (fixture: Fixture, settings: object): void => {
@@ -25,12 +25,12 @@ const run = async (app: App, command: string): Promise<void> => {
 	await app.press(command, new RegExp(command, 'i'));
 	app.send(KEY.enter);
 };
-/** Tło pustej części edytora. */
+/** The background of the empty part of the editor. */
 const background = (app: App): number => app.color(90, 12).bg;
 const DARK = 0x121314;
 
-describe('ustawienia', { concurrency: 4 }, () => {
-	it('polecenie otwiera plik, a zapisana zmiana działa od razu', () =>
+describe('settings', { concurrency: 4 }, () => {
+	it('the command opens the file, and a saved change works right away', () =>
 		withApp({ 'a.py': 'x = 1\n' }, async (app, fixture) => {
 			await app.press(KEY.enter, 'Spaces: 4');
 			await run(app, 'user settings');
@@ -41,13 +41,13 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.press(KEY.previousTab, 'Spaces: 3');
 		}));
 
-	it('Ctrl+, otwiera ten sam plik', () =>
+	it('Ctrl+, opens the same file', () =>
 		withApp({ 'a.txt': '' }, async app => {
 			await app.until('a.txt');
 			await app.press('\x1b[44;5u', /settings\.json ×/);
 		}));
 
-	it('zmiana pliku z zewnątrz działa w otwartym programie, a usunięcie pliku ją cofa', () =>
+	it('a change of the file from outside works in the open program, and deleting the file reverts it', () =>
 		withApp({ 'a.txt': 'x\n' }, async (app, fixture) => {
 			await app.press(KEY.enter, 'Spaces: 4');
 			writeSettings(fixture, { 'editor.tabSize': 6 });
@@ -56,7 +56,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.until('Spaces: 4');
 		}));
 
-	it('błąd w pliku opisuje i nie przerywa pracy', () =>
+	it('describes an error in the file and does not interrupt work', () =>
 		withApp(
 			{ 'a.txt': 'x\n' },
 			async app => {
@@ -66,7 +66,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			{ settings: { 'files.autoSave': 'czasem', 'editor.tabSize': 2 } },
 		));
 
-	it('projekt ustawia wcięcia, ale nie wyłączy pytania o przeniesienie pliku', () =>
+	it('a project sets the indentation but does not turn off the question about moving a file', () =>
 		withApp({ 'a.txt': 'x\n', 'kat/b.txt': '', ...project({ 'editor.tabSize': 7, 'explorer.confirmDragAndDrop': false }) }, async app => {
 			await app.until('a.txt');
 			await app.press(MOUSE.select(app.find('a.txt'), app.find('kat')), 'Are you sure you want to move');
@@ -74,7 +74,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.press(MOUSE.click(app.find('a.txt')), 'Spaces: 7');
 		}));
 
-	it('ustawienia projektu utworzone w trakcie pracy zaczynają działać', () =>
+	it('project settings created while working take effect', () =>
 		withApp({ 'a.txt': 'x\n' }, async (app, fixture) => {
 			await app.press(KEY.enter, 'Spaces: 4');
 			await run(app, 'Open Workspace Settings');
@@ -84,7 +84,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.press(KEY.previousTab, 'Spaces: 5');
 		}));
 
-	it('ustawienia projektu utworzone przez inny program też działają', () =>
+	it('project settings created by another program work too', () =>
 		withApp({ 'a.txt': 'x\n' }, async (app, fixture) => {
 			await app.press(KEY.enter, 'Spaces: 4');
 			fs.mkdirSync(fixture.file('.vscode'));
@@ -93,11 +93,11 @@ describe('ustawienia', { concurrency: 4 }, () => {
 		}));
 
 	for (const [name, create] of [
-		['potok', (file: string): unknown => execFileSync('mkfifo', [file])],
-		['urządzenie bez końca', (file: string): void => fs.symlinkSync('/dev/zero', file)],
-		['katalog', (file: string): unknown => fs.mkdirSync(file)],
+		['a pipe', (file: string): unknown => execFileSync('mkfifo', [file])],
+		['an endless device', (file: string): void => fs.symlinkSync('/dev/zero', file)],
+		['a folder', (file: string): unknown => fs.mkdirSync(file)],
 	] as const) {
-		it(`${name} w miejscu ustawień projektu nie zatrzymuje programu`, () =>
+		it(`${name} in place of project settings does not stop the program`, () =>
 			withApp(
 				{ 'a.txt': 'x\n' },
 				async (app, fixture) => {
@@ -117,7 +117,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			));
 	}
 
-	it('odpowiedź „nie pytaj więcej” zostaje w pliku, a następne przeniesienie jest bez pytania', () =>
+	it('the answer "do not ask again" stays in the file, and the next move goes without a question', () =>
 		withApp({ 'a.txt': '', 'b.txt': '', 'kat/c.txt': '' }, async (app, fixture) => {
 			await app.until('b.txt');
 			await app.press(MOUSE.select(app.find('a.txt'), app.find('kat')), "Move, Don't Ask Again");
@@ -130,16 +130,16 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.until(() => fs.existsSync(fixture.file('kat/b.txt')));
 		}));
 
-	it('ukrywa pliki w eksploratorze i szybkim otwieraniu, także z warunkiem i wyjątkiem', () =>
+	it('hides files in the Explorer and quick open, also with a condition and an exception', () =>
 		withApp(
 			{ 'a.ts': '', 'a.js': '', 'b.js': '', 'tajne/x.txt': '', 'tajne/jawny.txt': '' },
 			async (app, fixture) => {
 				await app.until('b.js');
-				assert.ok(hasNot(app, 'a.js')(), 'skompilowany plik obok źródła');
+				assert.ok(hasNot(app, 'a.js')(), 'compiled file next to its source');
 				await app.press(MOUSE.click(app.find('tajne')), 'jawny.txt');
 				assert.ok(hasNot(app, 'x.txt')());
 				await app.press(KEY.ctrl('p') + 'js', 'b.js');
-				await app.until(() => app.screen.filter(line => /\b[ab]\.js/.test(line)).length >= 2, 'wynik na liście i plik w drzewie');
+				await app.until(() => app.screen.filter(line => /\b[ab]\.js/.test(line)).length >= 2, 'result on the list and file in the tree');
 				assert.ok(hasNot(app, 'a.js')());
 				await app.press(KEY.escape, hasNot(app, 'Search files by name'));
 				writeSettings(fixture, {});
@@ -149,14 +149,14 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			{ settings: { 'files.exclude': { '**/*.js': { when: '$(basename).ts' }, '**/tajne': true, '!tajne/jawny.txt': true } } },
 		));
 
-	it('język pliku według nazwy zmienia się w otwartym pliku', () =>
+	it('the language of a file by its name changes in an open file', () =>
 		withApp({ 'a.konf': '[x]\n' }, async (app, fixture) => {
 			await app.press(KEY.enter, 'Plain Text');
 			writeSettings(fixture, { 'files.associations': { '*.konf': 'ini' } });
 			await app.until(/\bIni\b/i);
 		}));
 
-	it('zawija długie wiersze, a Markdown robi to domyślnie', () =>
+	it('wraps long lines, and Markdown does it by default', () =>
 		withApp({ 'a.txt': `${'słowo '.repeat(40)}koniec\n`, 'b.md': `${'słowo '.repeat(40)}koniec\n` }, async (app, fixture) => {
 			await app.until('b.md');
 			await app.press(MOUSE.click(app.find('a.txt')), /a\.txt ×/);
@@ -168,7 +168,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.press(MOUSE.click(app.find('b.md')), 'koniec');
 		}));
 
-	it('numery wierszy: brak, odległość od kursora i co dziesiąty', () =>
+	it('line numbers: none, distance from the cursor and every tenth', () =>
 		withApp({ 'a.txt': Array.from({ length: 24 }, (_, i) => `w${i + 1};`).join('\n') }, async (app, fixture) => {
 			const numberOf = (line: number): string | undefined =>
 				/(\d*)\s*$/.exec(app.screen.find(row => row.includes(`w${line};`))!.split('w')[0]!)?.[1];
@@ -185,7 +185,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			await app.until(() => numberOf(10) === '');
 		}));
 
-	it('wyszukiwanie pomija podane pliki, a wielka litera włącza rozróżnianie', () =>
+	it('search skips the given files, and a capital letter turns on case matching', () =>
 		withApp(
 			{ 'a.txt': 'Kot\nkot\n', 'b.log': 'Kot\n' },
 			async app => {
@@ -196,7 +196,7 @@ describe('ustawienia', { concurrency: 4 }, () => {
 			{ settings: { 'search.exclude': { '**/*.log': true }, 'search.smartCase': true } },
 		));
 
-	it('terminal pamięta tyle wierszy, ile podano', () =>
+	it('the terminal remembers as many lines as given', () =>
 		withApp(
 			{ 'a.txt': '' },
 			async app => {
@@ -208,15 +208,15 @@ describe('ustawienia', { concurrency: 4 }, () => {
 				await app.until(() => {
 					const [, first] = /nr (\d+);/.exec(app.screen.find(line => /nr \d+;/.test(line)) ?? '') ?? [];
 					return Number(first) > 60 && Number(first) < 90;
-				}, 'najstarszy zapamiętany wiersz');
+				}, 'the oldest remembered line');
 			},
 			{ settings: { 'terminal.integrated.scrollback': 20 } },
 		));
 });
 
-describe('ustawienia edycji', { concurrency: 4 }, () => {
+describe('editing settings', { concurrency: 4 }, () => {
 	const LINES = Array.from({ length: 60 }, (_, i) => `wiersz ${i + 1};`).join('\n');
-	/** Ustawienie, treść pliku, klawisze i treść po zapisie. */
+	/** A setting, the file content, the keys and the content after saving. */
 	const typed: readonly (readonly [settings: object, before: string, keys: readonly string[], after: string])[] = [
 		[{}, 'x\n', ['('], '(x\n'],
 		[{}, '\n', ['('], '()\n'],
@@ -247,7 +247,7 @@ describe('ustawienia edycji', { concurrency: 4 }, () => {
 			));
 	}
 
-	it('zawija po podanej liczbie znaków', () =>
+	it('wraps after the given number of characters', () =>
 		withApp(
 			{ 'a.txt': 'jeden dwa trzy cztery\n' },
 			async app => {
@@ -257,36 +257,36 @@ describe('ustawienia edycji', { concurrency: 4 }, () => {
 			{ target: 'a.txt', settings: { 'editor.wordWrap': 'wordWrapColumn', 'editor.wordWrapColumn': 12 } },
 		));
 
-	it('zostawia widoczne wiersze wokół kursora i nie przewija poza koniec', () =>
+	it('keeps lines around the cursor visible and does not scroll past the end', () =>
 		withApp(
 			{ 'a.txt': LINES },
 			async app => {
 				await app.until('wiersz 1;');
 				await app.press(KEY.ctrlEnd, 'wiersz 60;');
-				assert.match(app.screen.at(-2)!, /wiersz 60;/, 'ostatni wiersz jest na dole okna');
+				assert.match(app.screen.at(-2)!, /wiersz 60;/, 'the last line is at the bottom of the window');
 				await app.press(KEY.up.repeat(24), /Ln 36/);
 				assert.ok(app.screen.some(line => line.includes('wiersz 31;')));
 			},
 			{ target: 'a.txt', settings: { 'editor.cursorSurroundingLines': 5, 'editor.scrollBeyondLastLine': false } },
 		));
 
-	it('kolorowanie nawiasów można wyłączyć', () =>
+	it('bracket colorization can be turned off', () =>
 		withApp({ 'a.ts': 'f((1));\n' }, async (app, fixture) => {
 			const colors = (): number[] => {
 				const { x, y } = app.find('f((1));');
 				return [app.color(x + 1, y).fg, app.color(x + 2, y).fg];
 			};
 			await app.press(KEY.enter, 'f((1));');
-			await app.until(() => colors()[0] !== colors()[1], 'dwa kolory');
+			await app.until(() => colors()[0] !== colors()[1], 'two colors');
 			writeSettings(fixture, { 'editor.bracketPairColorization.enabled': false });
-			await app.until(() => colors()[0] === colors()[1], 'jeden kolor');
+			await app.until(() => colors()[0] === colors()[1], 'one color');
 		}));
 });
 
-describe('ustawienia zapisu', { concurrency: 4 }, () => {
+describe('save settings', { concurrency: 4 }, () => {
 	const CLEANUP = { 'files.trimTrailingWhitespace': true, 'files.insertFinalNewline': true, 'files.trimFinalNewlines': true };
 
-	it('sprząta plik, zostawia kursor na miejscu, a cofnięcie przywraca treść', () =>
+	it('cleans up the file, leaves the cursor in place, and undo restores the content', () =>
 		withApp(
 			{ 'a.txt': 'jeden  \ndwa\t\n\n\n\n' },
 			async (app, fixture) => {
@@ -299,7 +299,7 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 			{ settings: CLEANUP },
 		));
 
-	it('dopisuje brakujący koniec wiersza', () =>
+	it('adds a missing newline at the end', () =>
 		withApp(
 			{ 'a.txt': 'jeden' },
 			async (app, fixture) => {
@@ -310,7 +310,7 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 			{ settings: CLEANUP },
 		));
 
-	it('automatyczny zapisuje po chwili i nie usuwa spacji spod kursora', () =>
+	it('auto save saves after a moment and does not remove spaces under the cursor', () =>
 		withApp(
 			{ 'a.txt': 'a  \nb\n' },
 			async (app, fixture) => {
@@ -322,7 +322,7 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 			{ settings: { ...CLEANUP, 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 100 } },
 		));
 
-	it('automatyczny nie nadpisuje nowszego pliku i mówi o tym raz', () =>
+	it('auto save does not overwrite a newer file and says so once', () =>
 		withApp(
 			{ 'a.txt': 'a\n' },
 			async (app, fixture) => {
@@ -344,13 +344,13 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 			{ settings: { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 600 } },
 		));
 
-	it('przy zmianie fokusu zapisuje po przejściu do eksploratora i po zmianie okna', () =>
+	it('on a focus change saves after going to the Explorer and after switching the window', () =>
 		withApp(
 			{ 'a.txt': 'a\n' },
 			async (app, fixture) => {
 				const content = (): string => fs.readFileSync(fixture.file('a.txt'), 'utf8');
 				await app.press(KEY.enter, 'Ln 1, Col 1');
-				await app.until(() => app.output.includes('\x1b[?1004h'), 'pytanie o fokus okna');
+				await app.until(() => app.output.includes('\x1b[?1004h'), 'question about the window focus');
 				await app.press('x', 'xa');
 				assert.equal(content(), 'a\n');
 				app.send(KEY.showExplorer);
@@ -362,7 +362,7 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 			{ settings: { 'files.autoSave': 'onFocusChange' } },
 		));
 
-	it('z włączonym zapisem automatycznym wyjście nie pyta o zmiany', () =>
+	it('with auto save on, exiting does not ask about changes', () =>
 		withApp(
 			{ 'a.txt': 'a\n' },
 			async (app, fixture) => {
@@ -375,13 +375,13 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 			{ settings: { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 60_000 } },
 		));
 
-	it('„Auto Save” z menu File trafia do pliku ustawień', () =>
+	it('"Auto Save" from the File menu goes to the settings file', () =>
 		withApp({ 'a.txt': 'a\n' }, async (app, fixture) => {
 			await app.until('a.txt');
 			await app.press(KEY.f10, 'Auto Save');
 			app.send('u');
 			await app.until(() => hasSettings(fixture) && readSettings(fixture)['files.autoSave'] === 'afterDelay');
-			// Dopiero skutek w edytorze znaczy, że program wczytał zapisaną zmianę.
+			// Only the effect in the editor means that the program has loaded the saved change.
 			await app.press(KEY.enter, 'Ln 1, Col 1');
 			app.send('x');
 			await app.until(() => fs.readFileSync(fixture.file('a.txt'), 'utf8') === 'xa\n');
@@ -389,8 +389,8 @@ describe('ustawienia zapisu', { concurrency: 4 }, () => {
 		}));
 });
 
-describe('ustawienie motywu', { concurrency: 4 }, () => {
-	it('z ustawień jest od pierwszej klatki', () =>
+describe('theme setting', { concurrency: 4 }, () => {
+	it('from the settings applies from the first frame', () =>
 		withApp(
 			{ 'a.ts': 'const a = 1;\n' },
 			async app => {
@@ -400,14 +400,14 @@ describe('ustawienie motywu', { concurrency: 4 }, () => {
 			{ settings: { 'workbench.colorTheme': 'Light+' } },
 		));
 
-	it('lista pokazuje go od razu, Escape przywraca poprzedni, a Enter zapamiętuje', () =>
+	it('the list shows it right away, Escape restores the previous one, and Enter remembers it', () =>
 		withApp({ 'a.ts': 'const a = 1;\n' }, async (app, fixture) => {
 			await app.press(KEY.enter, 'const a');
 			const keyword = (): number => {
 				const { x, y } = app.find('const a');
 				return app.color(x, y).fg;
 			};
-			await app.until(() => keyword() !== app.color(app.find(' a =').x + 1, app.find(' a =').y).fg, 'kolory składni');
+			await app.until(() => keyword() !== app.color(app.find(' a =').x + 1, app.find(' a =').y).fg, 'syntax colors');
 			const before = keyword();
 			assert.equal(background(app), DARK);
 			await run(app, 'Color Theme');
@@ -419,7 +419,7 @@ describe('ustawienie motywu', { concurrency: 4 }, () => {
 			await app.press(KEY.enter, hasNot(app, 'Select Color Theme'));
 			await app.until(() => hasSettings(fixture));
 			assert.deepEqual(readSettings(fixture), { 'workbench.colorTheme': 'Light+' });
-			await app.until(() => keyword() !== before, 'kolory składni z nowego motywu');
+			await app.until(() => keyword() !== before, 'syntax colors from the new theme');
 			assert.equal(background(app), 0xffffff);
 		}));
 });

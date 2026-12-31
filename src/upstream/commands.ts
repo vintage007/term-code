@@ -1,4 +1,4 @@
-/** Wczytanie tych modułów rejestruje polecenia edytora VS Code razem z domyślnymi skrótami. */
+/** Loading these modules registers the VS Code editor commands together with their default shortcuts. */
 import 'vs/editor/browser/coreCommands.js';
 import 'vs/editor/contrib/comment/browser/comment.js';
 import 'vs/editor/contrib/find/browser/findController.js';
@@ -12,7 +12,7 @@ import 'vs/workbench/contrib/codeEditor/browser/toggleColumnSelection.js';
 
 export { NavigationCommandRevealType } from 'vs/editor/browser/coreCommands.js';
 export { SelectAllCommand } from 'vs/editor/browser/editorExtensions.js';
-/** Co zrobi kliknięcie i przeciągnięcie. Moduł nie używa DOM; położenie wskaźnika podaje `EditorMouse`. */
+/** What a click and a drag do. The module does not use the DOM; `EditorMouse` gives the pointer position. */
 export { ViewController } from 'vs/editor/browser/view/viewController.js';
 export { CommonFindController, FindStartFocusAction, getSelectionSearchString } from 'vs/editor/contrib/find/browser/findController.js';
 export { MenuId, MenuRegistry, type MenuItemAction, type SubmenuItemAction } from 'vs/platform/actions/common/actions.js';

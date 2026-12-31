@@ -49,38 +49,38 @@ let nextId = 1;
 const LINE_BREAKS = /[\r\n]+/g;
 
 export interface EditorSettings {
-	/** Kolor tła z motywu. */
+	/** The background color from the theme. */
 	readonly background?: string;
 	readonly options?: IEditorOptions;
-	/** Pole tekstowe, a nie edytor pliku. */
+	/** A text field, not a file editor. */
 	readonly isSimpleWidget?: boolean;
-	/** Pole tekstowe mieści kilka wierszy. */
+	/** The text field holds several lines. */
 	readonly isMultiline?: boolean;
-	/** Pole na hasło: zamiast znaków widać kropki, a treści nie da się skopiować. */
+	/** A password field: dots are shown instead of characters, and the content cannot be copied. */
 	readonly isPassword?: boolean;
-	/** Edytor, do którego należy pole. Polecenia wydane w polu szukania dotyczą szukania w tym edytorze. */
+	/** The editor that the field belongs to. Commands issued in the find field concern finding in that editor. */
 	readonly owner?: TerminalCodeEditor;
-	/** Przenosi fokus do pola klikniętego myszą. Edytor pliku robi to sam. */
+	/** Moves the focus to a field clicked with the mouse. A file editor does this itself. */
 	readonly onMousePress?: () => void;
 }
 
-/** Pasek nad treścią edytora. W VS Code odpowiada mu widżet nałożony na treść. */
+/** A bar above the editor content. In VS Code it corresponds to a widget laid over the content. */
 export interface EditorHeader {
-	/** Liczba wierszy; zero, gdy pasek jest ukryty. */
+	/** The number of lines; zero when the bar is hidden. */
 	readonly height: number;
 	readonly hasFocus: boolean;
-	/** Pole, do którego trafia pisanie. Nie ma go, gdy fokus jest na przycisku. */
+	/** The field that receives typing. There is none when the focus is on a button. */
 	readonly focusedInput: TerminalCodeEditor | undefined;
 	blur(): void;
 	updateContextKeys(isEditorFocused: boolean): void;
-	/** Zwraca `true`, gdy zdarzenie zostało obsłużone i nie trafia do skrótów ani do edytora. */
+	/** Returns `true` when the event was handled and goes neither to the shortcuts nor to the editor. */
 	handleInput(event: InputEvent): boolean;
 	render(width: number, isEditorFocused: boolean): RenderedView;
 }
 
 /**
- * Edytor VS Code bez warstwy DOM: model widoku, kursory i polecenia są oryginalne, a zawartość rysuje terminal.
- * Klasa ma tylko te metody `ICodeEditor`, których używają wczytane polecenia i szukanie (`src/upstream/commands.ts`).
+ * The VS Code editor without the DOM layer: the view model, cursors and commands are original, and the terminal draws the content. The
+ * class has only those `ICodeEditor` methods that the loaded commands and find use (`src/upstream/commands.ts`).
  */
 export class TerminalCodeEditor extends Disposable {
 	readonly viewModel: ViewModel;
@@ -88,15 +88,15 @@ export class TerminalCodeEditor extends Disposable {
 	readonly background: string;
 	readonly isSimpleWidget: boolean;
 	readonly isPassword: boolean;
-	/** `Enter` i wklejone końce linii nie dzielą tekstu. */
+	/** `Enter` and pasted line endings do not split the text. */
 	readonly isSingleLine: boolean;
 	readonly mouse: EditorMouse;
 	header: EditorHeader | undefined;
 
-	/** Oznacza też dekoracje edytora w modelu, bo ten sam plik może być naraz na karcie i w porównaniu. */
+	/** Also marks the editor's decorations in the model, because the same file may be on a tab and in a comparison at once. */
 	private readonly id = nextId++;
 	private readonly didChange = this._register(new Emitter<void>());
-	/** Zmieniło się coś, co widać: treść, kursor, przewinięcie albo kolory. */
+	/** Something visible changed: the content, the cursor, the scroll position or the colors. */
 	readonly onDidChange = this.didChange.event;
 	private readonly didChangeCursorPosition = this._register(new Emitter<ICursorPositionChangedEvent>());
 	private readonly didChangeCursorSelection = this._register(new Emitter<ICursorSelectionChangedEvent>());
@@ -168,8 +168,8 @@ export class TerminalCodeEditor extends Disposable {
 				this.didChange.fire();
 			}),
 		);
-		// Tylko edytor z fokusem przywraca po cofnięciu zaznaczenie i pokazuje miejsce zmiany. VS Code pomija pozostałe edytory
-		// tego samego pliku. U nas jest ich najwyżej dwa, na karcie i w porównaniu, i oba pokazują to samo miejsce.
+		// Only the editor with the focus restores the selection after an undo and shows the place of the change. VS Code skips the other
+		// editors of the same file. Here there are at most two of them, on a tab and in a comparison, and both show the same place.
 		this.viewModel.setHasFocus(true);
 		const events = new RevealHandler(
 			event => this.reveal(event),
@@ -184,20 +184,20 @@ export class TerminalCodeEditor extends Disposable {
 		return this._store.isDisposed;
 	}
 
-	/** Ten sam obiekt widziany przez polecenia VS Code. */
+	/** The same object as seen by VS Code commands. */
 	get asCodeEditor(): ICodeEditor {
 		return this as unknown as ICodeEditor;
 	}
 
 	override dispose(): void {
-		// Usuwają dekoracje z modelu widoku, więc muszą zniknąć przed nim.
+		// They remove decorations from the view model, so they must go away before it.
 		for (const contribution of this.contributions.values()) {
 			contribution.dispose();
 		}
 		super.dispose();
 	}
 
-	/** Pole, do którego trafia pisanie: sam edytor albo pole okna szukania. */
+	/** The field that receives typing: the editor itself or a field of the find window. */
 	get focusedInput(): TerminalCodeEditor | undefined {
 		return this.header?.hasFocus ? this.header.focusedInput : this;
 	}
@@ -206,12 +206,12 @@ export class TerminalCodeEditor extends Disposable {
 		this.width = width;
 		this.layoutContent(width, height - (this.header?.height ?? 0));
 	}
-	/** Rozmiar samej treści, bez paska nad nią. */
+	/** The size of the content alone, without the bar above it. */
 	layoutContent(width: number, height: number): void {
 		this.configuration.observeContainer({ width, height: Math.max(1, height) });
 	}
 
-	/** `focused` oznacza, że klawisze trafiają do edytora albo jego okna szukania. */
+	/** `focused` means that keys go to the editor or its find window. */
 	render(focused: boolean): RenderedView {
 		const view = this.renderContent(focused);
 		if (!this.header?.height) {
@@ -226,11 +226,11 @@ export class TerminalCodeEditor extends Disposable {
 		return { ...view, rows: view.rows.map(row => withTarget(row, this.mouse)) };
 	}
 
-	/** Przewija treść bez ruszania kursora. */
+	/** Scrolls the content without moving the cursor. */
 	scroll(lines: number, columns = 0): void {
 		const { viewLayout } = this.viewModel;
 		if (columns) {
-			// VS Code ogranicza przewijanie do najdłuższej linii, a tę zna dopiero po narysowaniu.
+			// VS Code limits scrolling to the longest line, and it knows that line only after drawing.
 			const { startLineNumber, endLineNumber } = viewLayout.getLinesViewportData();
 			for (let line = startLineNumber; line <= endLineNumber; line++) {
 				const width =
@@ -257,7 +257,7 @@ export class TerminalCodeEditor extends Disposable {
 		this.header?.updateContextKeys(focused);
 	}
 
-	/** Po utracie fokusu VS Code kończy zaznaczanie kolejnych wystąpień i przywraca opcje szukania, które na ten czas zmienił. */
+	/** When it loses the focus, VS Code stops selecting further occurrences and restores the find options it changed for that time. */
 	setTextFocused(isFocused: boolean): void {
 		if (this.wasTextFocused && !isFocused) {
 			this.didBlurEditorText.fire();
@@ -265,7 +265,7 @@ export class TerminalCodeEditor extends Disposable {
 		this.wasTextFocused = isFocused;
 	}
 
-	/** Zmieniło się okno szukania, a nie treść. */
+	/** The find window changed, not the content. */
 	requestRender(): void {
 		this.didChange.fire();
 	}
@@ -274,7 +274,7 @@ export class TerminalCodeEditor extends Disposable {
 	readonly onDidChangeCursorPosition = this.didChangeCursorPosition.event;
 	readonly onDidChangeCursorSelection = this.didChangeCursorSelection.event;
 	readonly onDidBlurEditorText = this.didBlurEditorText.event;
-	/** Każda karta ma własny edytor, więc jego model się nie zmienia. */
+	/** Every tab has its own editor, so its model does not change. */
 	readonly onDidChangeModel = Event.None;
 	onDidChangeModelContent(...args: Parameters<TextModel['onDidChangeContent']>): IDisposable {
 		return this.model.onDidChangeContent(...args);
@@ -307,7 +307,7 @@ export class TerminalCodeEditor extends Disposable {
 	addOverlayWidget(header: EditorHeader): void {
 		this.header = header;
 	}
-	/** Dodatki edytora VS Code, np. szukanie, powstają przy pierwszym użyciu. */
+	/** VS Code editor contributions, e.g. find, are created on first use. */
 	getContribution(id: string): IEditorContribution | null {
 		if (this.owner) {
 			return this.owner.getContribution(id);
@@ -454,7 +454,7 @@ export class TerminalCodeEditor extends Disposable {
 		this.viewModel.revealRange('api', true, viewRange, verticalType, ScrollType.Immediate);
 	}
 
-	/** W przeglądarce tę część wykonuje widok DOM (`viewLines.ts`). Tu ta sama zasada działa w komórkach. */
+	/** In a browser the DOM view (`viewLines.ts`) does this part. Here the same rule works in cells. */
 	private reveal({ range, selections, verticalType, revealHorizontal, minimalReveal }: ViewRevealRangeRequestEvent): void {
 		const targets = selections?.length ? selections : range ? [range] : [];
 		if (!targets.length) {
@@ -464,13 +464,13 @@ export class TerminalCodeEditor extends Disposable {
 			height = this.getOption(EditorOption.layoutInfo).height;
 		const currentTop = viewLayout.getCurrentScrollTop();
 		const margin = minimalReveal ? 0 : Math.min(Math.floor(height / 2), this.getOption(EditorOption.cursorSurroundingLines));
-		// Położenie wiersza uwzględnia puste miejsca, które w porównaniu wyrównują obie strony.
+		// The position of a line includes the empty space that aligns both sides in a comparison.
 		const first = viewLayout.getVerticalOffsetForLineNumber(Math.min(...targets.map(target => target.startLineNumber))) - margin,
 			last = viewLayout.getVerticalOffsetForLineNumber(Math.max(...targets.map(target => target.endLineNumber))) + 1 + margin;
 		const isVisible = first >= currentTop && last <= currentTop + height;
 		let scrollTop = currentTop;
 		if (last - first > height) {
-			// Kilka kursorów, które nie mieszczą się naraz, nie przewijają widoku.
+			// Several cursors that do not fit at once do not scroll the view.
 			if (selections && selections.length > 1) {
 				return;
 			}
@@ -501,7 +501,7 @@ export class TerminalCodeEditor extends Disposable {
 			line = target instanceof Selection ? target.positionLineNumber : target.endLineNumber;
 		const x = this.cellOffset(line, column),
 			left = viewLayout.getCurrentScrollLeft();
-		// VS Code ogranicza przewijanie do najdłuższej linii, a tę zna dopiero po narysowaniu.
+		// VS Code limits scrolling to the longest line, and it knows that line only after drawing.
 		viewLayout.setMaxLineWidth(Math.max(viewLayout.getScrollWidth(), x + padding + 1));
 		if (x < left) {
 			return Math.max(0, x < contentWidth - padding ? 0 : x - padding);
@@ -509,11 +509,11 @@ export class TerminalCodeEditor extends Disposable {
 		return x >= left + contentWidth ? x - contentWidth + padding : left;
 	}
 
-	/** Położenie kolumny w komórkach od początku linii. */
+	/** The position of a column in cells from the start of the line. */
 	cellOffset(viewLine: number, column: number): number {
 		return measure(this.viewModel.getLineContent(viewLine).slice(0, column - 1), this.model.getOptions().tabSize);
 	}
-	/** Kolumna w miejscu komórki, liczonej od początku linii. */
+	/** The column at a cell, counted from the start of the line. */
 	columnAt(viewLine: number, cell: number): number {
 		return columnAt(this.viewModel.getLineContent(viewLine), cell, this.model.getOptions().tabSize);
 	}

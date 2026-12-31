@@ -1,10 +1,10 @@
-// Zapisuje ekran wariantu jako HTML, żeby obejrzeć kolory bez terminala.
+// Saves a variant's screen as HTML, to look at the colors without a terminal.
 import { writeFileSync } from 'node:fs';
 import { FILES, KEY, launch } from './bench.mjs';
 
 const variant = process.argv[2] ?? 'own';
 const s = launch(process.execPath, [`out/${variant}.mjs`, ...FILES], { cols: 130, rows: 38, env: { COLORTERM: 'truecolor' } });
-await s.until(s.status('Ln 1, Col 1'), 'pierwsza klatka');
+await s.until(s.status('Ln 1, Col 1'), 'first frame');
 s.child.write(KEY.pageDown.repeat(4) + KEY.down.repeat(9));
 await s.quiet(150);
 const hex = n => '#' + n.toString(16).padStart(6, '0');

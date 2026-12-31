@@ -13,8 +13,8 @@ const CONTROL_PICTURES = 0x2400,
 	REPLACEMENT = '\ufffd';
 
 /**
- * Zamienia znaki sterujące na widoczne symbole. Bez tego nazwa pliku lub jego treść mogłaby przejąć terminal
- * albo, przez znaki zmiany kierunku pisma, pokazać coś innego, niż zawiera.
+ * Turns control characters into visible symbols. Without this a file name or its content could take over the terminal or, through
+ * characters that change the text direction, show something other than what it contains.
  */
 export function sanitize(text: string): string {
 	return text.replace(CONTROL, c => {
@@ -27,7 +27,7 @@ export function sanitize(text: string): string {
 }
 
 function widthOf(text: string): 0 | 1 | 2 {
-	// `isEmojiImprecise` z VS Code uznaje za szerokie także ⚠ i ⚙, które w terminalu zajmują jedną komórkę.
+	// `isEmojiImprecise` from VS Code also treats ⚠ and ⚙ as wide, although they take one cell in a terminal.
 	if (text.includes('\ufe0f') || isFullWidthCharacter(text.codePointAt(0)!) || /^\p{Emoji_Presentation}/u.test(text)) {
 		return 2;
 	}
@@ -45,7 +45,7 @@ export function cellWidth(text: string): number {
 	return PLAIN_ASCII.test(text) ? text.length : graphemes(text).reduce((sum, g) => sum + g.width, 0);
 }
 
-/** Najdłuższy początek tekstu mieszczący się w `width` komórkach. */
+/** The longest start of the text that fits in `width` cells. */
 export function truncate(text: string, width: number): string {
 	if (PLAIN_ASCII.test(text)) {
 		return text.slice(0, Math.max(0, width));
@@ -62,7 +62,7 @@ export function truncate(text: string, width: number): string {
 	return out;
 }
 
-/** Skraca tekst z wielokropkiem, żeby było widać, że coś ucięto. */
+/** Shortens text with an ellipsis, to show that something was cut. */
 export function ellipsize(text: string, width: number): string {
 	return cellWidth(text) <= width ? text : width <= 0 ? '' : `${truncate(text, width - 1)}…`;
 }

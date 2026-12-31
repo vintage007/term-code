@@ -4,17 +4,17 @@ import { matchesFuzzy, type IQuickInputService, type IQuickPickItem, type QuickP
 import { fromNow } from '../../upstream/text.js';
 import * as messages from './messages.js';
 
-/** Pozycja, która zamiast gałęzi wybiera działanie, np. „Create new branch...”. */
+/** An item that chooses an action instead of a branch, e.g. "Create new branch...". */
 export type RefCommand = IQuickPickItem;
 interface RefItem extends IQuickPickItem {
 	readonly ref: GitRef;
 }
 
 export interface RefChoice {
-	/** Wybrana gałąź lub tag albo działanie. */
+	/** The chosen branch or tag, or an action. */
 	readonly ref: GitRef | undefined;
 	readonly command: RefCommand | undefined;
-	/** Tekst wpisany w polu. */
+	/** The text typed in the field. */
 	readonly text: string;
 }
 
@@ -25,7 +25,7 @@ const GROUPS = [
 ] as const;
 const DETAIL_SEPARATOR = ' • ';
 
-/** Lista gałęzi i tagów w trzech grupach. Odpowiada `createCheckoutItems` i `pickRef` z `commands.ts` w VS Code. */
+/** The list of branches and tags in three groups. Corresponds to `createCheckoutItems` and `pickRef` from `commands.ts` in VS Code. */
 export async function pickRef(
 	quickInput: IQuickInputService,
 	placeholder: string,
@@ -36,7 +36,7 @@ export async function pickRef(
 	let items: readonly RefItem[] = [];
 	const update = (): void => {
 		pick.items = arrange(items, commands, pick.value);
-		// Kolejność jest od ostatnio zmienionych, więc podobna nazwa mogłaby wyprzedzić dokładnie tę wpisaną.
+		// The order starts from the most recently changed, so a similar name could come before exactly the one that was typed.
 		const exact = items.find(({ label }) => label === pick.value);
 		if (exact) {
 			pick.activeItems = [exact];
@@ -71,12 +71,12 @@ export async function pickRef(
 
 const isRefItem = (item: IQuickPickItem): item is RefItem => 'ref' in item;
 
-/** Jak w VS Code: działania są na początku, a w trakcie pisania na końcu i nie znikają. */
+/** As in VS Code: the actions are at the start, and while typing at the end, and they do not disappear. */
 function arrange(items: readonly RefItem[], commands: readonly RefCommand[], filter: string): QuickPickInput[] {
 	const groups = GROUPS.flatMap(([type, label]): QuickPickInput[] => {
 		const matching = items.flatMap(item => {
 			const match = item.ref.type === type ? matchesFuzzy(filter, item.label) : null;
-			// Ten sam obiekt, bo po nim lista rozpoznaje wybraną pozycję.
+			// The same object, because the list recognizes the selected item by it.
 			return match ? [Object.assign(item, { highlights: { label: match } })] : [];
 		});
 		return matching.length ? [{ type: 'separator', label }, ...matching] : [];
@@ -88,7 +88,7 @@ function toItem(ref: GitRef): RefItem {
 	const { name, commit = '', date, message, ahead, behind } = ref;
 	const details = [
 		ahead !== undefined && behind !== undefined ? messages.aheadAndBehind(ahead, behind) : undefined,
-		// Pierwszy commit w repozytorium Git podaje bez daty.
+		// Git gives the first commit in a repository without a date.
 		date === undefined ? commit.slice(0, messages.SHORT_COMMIT_LENGTH) : fromNow(date, true, true),
 		message,
 	];

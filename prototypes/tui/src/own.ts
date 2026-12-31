@@ -8,7 +8,7 @@ const isSimple = (text: string) => text.length === 1 && text < '\u0300';
 const ENTER_SCREEN = '\x1b[?1049h\x1b[2J', LEAVE_SCREEN = '\x1b[0m\x1b[?25h\x1b[?1049l';
 const BEGIN_FRAME = '\x1b[?2026h\x1b[?25l', END_FRAME = '\x1b[?25h\x1b[?2026l';
 
-/** Tyle czekamy, zanim uznamy samotny znak ESC za klawisz Escape. */
+/** How long we wait before treating a lone ESC character as the Escape key. */
 const ESCAPE_TIMEOUT_MS = 50;
 
 const truecolor = /^(truecolor|24bit)$/.test(process.env['COLORTERM'] ?? '');
@@ -37,7 +37,7 @@ function to256(r: number, g: number, b: number): number {
 	return 16 + 36 * level(r) + 6 * level(g) + level(b);
 }
 
-/** Siatka komórek: porównuje nową klatkę z poprzednią i wysyła tylko różnice. */
+/** A cell grid: compares the new frame with the previous one and sends only the differences. */
 class Screen {
 	private previous: Cell[][] = [];
 	private next: Cell[][] = [];
@@ -52,7 +52,7 @@ class Screen {
 			const attr = (span.bold ? BOLD : 0) | (span.italic ? ITALIC : 0) | (span.underline ? UNDERLINE : 0);
 			for (const g of graphemes(span.text)) {
 				if (g.width === 0) { continue; }
-				// Kolor tekstu nie ma znaczenia dla spacji, a jego pominięcie zmniejsza liczbę różnic.
+				// The text color does not matter for a space, and leaving it out reduces the number of differences.
 				line[x++] = { text: g.text, fg: g.text === ' ' ? '' : span.fg, bg: span.bg, attr };
 				if (g.width === 2) { line[x++] = { text: CONTINUATION, fg: span.fg, bg: span.bg, attr }; }
 			}
@@ -70,7 +70,7 @@ class Screen {
 			if (cell.bg !== bg) { codes.push(colorCode(cell.bg, 48)); bg = cell.bg; }
 			if (codes.length) { out += `\x1b[${codes.join(';')}m`; }
 			out += cell.text;
-			// Terminale różnie liczą szerokość emoji i znaków łączonych, więc po nich ustawiamy kursor jawnie.
+			// Terminals count the width of emoji and combining characters differently, so after them we set the cursor explicitly.
 			atX = isSimple(cell.text) ? x + 1 : -1; atY = y;
 		}));
 		this.out.write(`${out}\x1b[${cursor.y + 1};${cursor.x + 1}H${END_FRAME}`);
@@ -82,7 +82,7 @@ class Screen {
 const KEYS: Record<string, Command> = {
 	'\x1b[A': 'up', '\x1b[B': 'down', '\x1b[C': 'right', '\x1b[D': 'left', '\x1b[5~': 'pageUp', '\x1b[6~': 'pageDown',
 	'\r': 'enter', '\x7f': 'backspace', '\x02': 'toggleSidebar', '\x1b[6;5~': 'nextTab',
-	// Klawiatura Apple nie ma osobnych PageUp i PageDown.
+	// An Apple keyboard has no separate PageUp and PageDown.
 	'\x1b[1;5A': 'pageUp', '\x1b[1;5B': 'pageDown', '\x1d': 'nextTab', '\x11': 'quit',
 };
 
@@ -139,10 +139,10 @@ stdin.on('data', (data: string) => {
 	clearTimeout(escapeTimer);
 	clearImmediate(escapeFlush);
 	const input = pending + data;
-	// Sieć może rozciąć sekwencję klawisza. Czekamy na resztę, zamiast wpisać ją do dokumentu.
+	// The network may split a key sequence. We wait for the rest instead of typing it into the document.
 	pending = /\x1b(\[[\d;]*)?$/.exec(input)?.[0] ?? '';
 	if (pending) {
-		// Długie rysowanie może opóźnić odczyt ponad limit. `setImmediate` pozwala najpierw odebrać dane, które już czekają.
+		// Long drawing may delay reading past the limit. `setImmediate` lets us first receive the data that is already waiting.
 		escapeTimer = setTimeout(() => { escapeFlush = setImmediate(() => { const rest = pending; pending = ''; handle(rest); }); }, ESCAPE_TIMEOUT_MS);
 	}
 	handle(input.slice(0, input.length - pending.length));

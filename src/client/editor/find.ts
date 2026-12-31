@@ -3,8 +3,8 @@ import { EditorOption } from '../../upstream/editor.js';
 import type { TerminalCodeEditor } from './codeEditor.js';
 
 /**
- * Przenosi szukany tekst i otwarte okno szukania do następnej karty. W VS Code dzieje się to samo z siebie,
- * bo jeden edytor pokazuje kolejne pliki; u nas każda karta ma własny.
+ * Carries the search text and the open find window over to the next tab. In VS Code this happens by itself, because one editor shows
+ * successive files; here every tab has its own.
  */
 export function carryFind(from: TerminalCodeEditor, to: TerminalCodeEditor | undefined): void {
 	from.setTextFocused(false);
@@ -13,7 +13,7 @@ export function carryFind(from: TerminalCodeEditor, to: TerminalCodeEditor | und
 		return;
 	}
 	const { isRevealed, isReplaceRevealed, searchString, replaceString, isRegex, wholeWord, matchCase, preserveCase } = source;
-	// Najpierw stara karta: obie zmieniają ten sam klucz kontekstu widoczności okna.
+	// The old tab first: both change the same context key for the window's visibility.
 	source.change({ isRevealed: false, searchScope: null }, false);
 	const target = to && CommonFindController.get(to.asCodeEditor);
 	if (!target) {

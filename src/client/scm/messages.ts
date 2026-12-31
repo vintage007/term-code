@@ -1,10 +1,10 @@
 import type { GitChange, GitCommit, GitFileChange, GitOperation } from '../../shared/protocol.js';
 
-/** Teksty z rozszerzenia Git w VS Code (`commands.ts`), jeśli komentarz nie mówi inaczej. */
+/** Texts from the Git extension in VS Code (`commands.ts`), unless a comment says otherwise. */
 export interface Question {
 	readonly message: string;
 	readonly detail: string;
-	/** Odpowiedzi, które coś robią. Ostatnim przyciskiem jest zawsze `Cancel`. */
+	/** Answers that do something. The last button is always `Cancel`. */
 	readonly answers: readonly string[];
 }
 
@@ -17,7 +17,7 @@ export const CANCEL = 'Cancel',
 	OK = 'OK',
 	OK_NEVER_AGAIN = "OK, Don't Show Again",
 	STASH = 'Stash & Checkout',
-	// Krócej niż w VS Code („Migrate Changes”), żeby wszystkie przyciski zmieściły się w oknie.
+	// Shorter than in VS Code ("Migrate Changes"), so that all buttons fit in the window.
 	MIGRATE = 'Migrate',
 	FORCE_CHECKOUT = 'Force Checkout',
 	MERGE = 'Merge',
@@ -31,14 +31,14 @@ export const tooManyChanges = (count: number): string => `There are too many cha
 export const nameOf = ({ path }: GitFileChange): string => path.slice(path.lastIndexOf('/') + 1);
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
-/** Odrzucenie zmian: pliki spoza repozytorium znikają z dysku, a pozostałe wracają do poprzedniej wersji. */
+/** Discarding changes: untracked files disappear from the disk, and the others go back to their previous version. */
 export function discardQuestion(tracked: readonly GitChange[], untracked: readonly GitChange[]): Question {
 	const count = tracked.length + untracked.length;
 	if (tracked.length && untracked.length) {
 		return {
 			message: `${deleteMessage(untracked)} ${discardMessage(tracked)}`,
 			detail: `${IRREVERSIBLE} Your current working set will be FOREVER LOST if you proceed.`,
-			// Krócej niż w VS Code, żeby wszystkie przyciski zmieściły się w oknie.
+			// Shorter than in VS Code, so that all buttons fit in the window.
 			answers: [DISCARD_TRACKED, `Discard All ${count} Files`],
 		};
 	}
@@ -58,7 +58,7 @@ export function discardQuestion(tracked: readonly GitChange[], untracked: readon
 	}
 	return {
 		message: discardMessage(tracked),
-		// VS Code ostrzega dopiero przy kilku plikach, choć jednego też nie da się odzyskać.
+		// VS Code warns only when there are several files, although a single one cannot be recovered either.
 		detail: `${IRREVERSIBLE} Your changes will be FOREVER LOST if you proceed.`,
 		answers: [plural(count, 'Discard File', `Discard All ${count} Files`)],
 	};
@@ -75,7 +75,7 @@ export const stageConflictsQuestion = (unresolved: readonly GitChange[]): Questi
 	answers: [YES],
 });
 
-/** Jedna strona usunęła plik, a druga go zmieniła. */
+/** One side deleted the file, and the other changed it. */
 export function deletionQuestion(change: GitChange): Question {
 	const isTheirs = change.type === 'deletedByThem';
 	return {
@@ -101,7 +101,7 @@ export const COMMIT_ALL_QUESTION: Question = {
 	answers: [YES],
 };
 
-/** VS Code bez pytania pomija zmiany, których nie wybrano, więc commit mógłby pozostać taki sam. */
+/** VS Code skips unstaged changes without asking, so the commit could stay the same. */
 export const MESSAGE_ONLY = 'Change Message Only';
 export const amendAllQuestion = (hasMessage: boolean): Question => ({
 	message: COMMIT_ALL_QUESTION.message,
@@ -109,13 +109,13 @@ export const amendAllQuestion = (hasMessage: boolean): Question => ({
 	answers: hasMessage ? [YES, MESSAGE_ONLY] : [YES],
 });
 
-/** Tyle znaków identyfikatora commita pokazują listy i pasek stanu, jak w VS Code. */
+/** How many characters of a commit identifier the lists and the status bar show, as in VS Code. */
 export const SHORT_COMMIT_LENGTH = 7,
 	LONG_COMMIT_LENGTH = 8;
 
 export const tooManyRefs = (count: number): string => `There are too many branches and tags. Only the latest ${count} are listed.`;
 export const NO_REFS = 'There are no matching branches or tags.';
-/** Pierwszy wiersz opisu commita. */
+/** The first line of a commit message. */
 export const subjectOf = (message: string): string => message.split('\n', 1)[0]!.trim();
 export const shortId = (id: string): string => id.slice(0, SHORT_COMMIT_LENGTH);
 
@@ -125,19 +125,19 @@ export const BRANCH_NAME_PROMPT = 'Please provide a new branch name';
 export const branchExists = (name: string): string => `Branch "${name}" already exists`;
 export const changedBranchName = (name: string): string => `The new branch will be "${name}"`;
 
-/** Szczegóły są nasze: VS Code nie tłumaczy, co robią przyciski. */
+/** The details are ours: VS Code does not explain what the buttons do. */
 export const BLOCKED_CHECKOUT_QUESTION: Question = {
 	message: 'Your local changes would be overwritten by checkout.',
 	detail: `"${STASH}" puts them away for later, "${MIGRATE}" takes them to the other branch, "${FORCE_CHECKOUT}" discards them.`,
 	answers: [STASH, MIGRATE, FORCE_CHECKOUT],
 };
-/** VS Code odrzuca przedtem wszystkie zmiany w repozytorium i pyta o każdy ich rodzaj osobno. */
+/** VS Code first discards all changes in the repository and asks about each kind of them separately. */
 export const FORCE_CHECKOUT_QUESTION: Question = {
 	message: 'Are you sure you want to discard your local changes?',
 	detail: `${IRREVERSIBLE} Your current working set will be FOREVER LOST if you proceed.`,
 	answers: ['Discard Changes'],
 };
-/** W VS Code schowane zmiany widać na liście, której tu jeszcze nie ma. */
+/** In VS Code stashed changes are visible on a list, which does not exist here yet. */
 export const STASHED = 'Your changes were stashed. To bring them back, run "Git: Pop Latest Stash".';
 
 export const TAG_NAME_PROMPT = 'Please provide a tag name',
@@ -157,7 +157,7 @@ export const NO_REMOTES_TO_FETCH = 'This repository has no remotes configured to
 	NO_REMOTES_TO_PUSH = 'Your repository has no remotes configured to push to.',
 	NO_REMOTES_TO_PUBLISH = 'Your repository has no remotes configured to publish to.',
 	NO_BRANCH_TO_PUSH = 'Please check out a branch to push to a remote.';
-/** VS Code pokazuje w tym miejscu komunikat Gita z poleceniami do wpisania w terminalu. */
+/** VS Code shows a Git message here with commands to type in the terminal. */
 export const notConnected = (branch: string | undefined): string =>
 	branch === undefined ? 'Please check out a branch to pull into.' : `The branch "${branch}" has no remote branch to pull from.`;
 
@@ -166,7 +166,7 @@ export const publishQuestion = (branch: string): Question => ({
 	detail: '',
 	answers: [OK],
 });
-/** Bez „Don't Ask Again” z VS Code: zastąpione commity znikają z serwera, więc zgoda dotyczy jednego razu. */
+/** Without "Don't Ask Again" from VS Code: the replaced commits disappear from the server, so the approval holds for one time. */
 export const forcePushQuestion = (upstream: string): Question => ({
 	message: `You are about to force push your changes to "${upstream}", this can be destructive and could inadvertently overwrite changes made by others.`,
 	detail: 'Are you sure to continue?',
@@ -182,14 +182,14 @@ export const rebasedQuestion = (branch: string): Question => ({
 	detail: '',
 	answers: ['Pull'],
 });
-/** VS Code kończy tu błędem Gita, który każe zmienić jego ustawienia. */
+/** VS Code ends here with a Git error that tells the user to change its settings. */
 export const divergedQuestion = (branch: string, upstream: string): Question => ({
 	message: `Both "${branch}" and "${upstream}" have new commits. How would you like to combine them?`,
 	detail: `"${MERGE}" adds a merge commit. "${REBASE}" moves your commits on top of the remote ones.`,
 	answers: [MERGE, REBASE],
 });
 
-/** Napis przy gałęzi, gdy działanie wstrzymał konflikt. */
+/** The text next to the branch when a conflict holds up an operation. */
 export const OPERATIONS: Readonly<Record<GitOperation, string>> = {
 	merge: 'Merging',
 	rebase: 'Rebasing',
@@ -205,7 +205,7 @@ const OPERATION_NAMES: Readonly<Record<GitOperation, string>> = {
 export const noOperation = (operation: GitOperation): string => `There is no ${OPERATION_NAMES[operation]} in progress.`;
 export const finishFirst = (operation: GitOperation): string => `Finish or abort the ${OPERATION_NAMES[operation]} first.`;
 
-/** VS Code pyta tylko przy cofaniu. Odwrócenie i skopiowanie kończy się tam błędem Gita. */
+/** VS Code asks only when undoing. Reverting and copying end there with a Git error. */
 export const UNDO_MERGE_QUESTION: Question = {
 	message: 'The last commit was a merge commit. Are you sure you want to undo it?',
 	detail: '',
@@ -220,14 +220,14 @@ export const copyMergeQuestion = (action: 'Revert' | 'Cherry Pick'): Question =>
 	answers: [action],
 });
 
-/** VS Code nie ma tego polecenia, więc pytanie jest nasze. */
+/** VS Code does not have this command, so the question is ours. */
 export const KEEP_CHANGES = 'Keep Changes';
 export const resetQuestion = (branch: string | undefined, commit: string): Question => ({
 	message: `Reset ${branch === undefined ? 'HEAD' : `"${branch}"`} to ${commit}?`,
 	detail: `Newer commits will disappear from the branch. "${KEEP_CHANGES}" leaves their changes in your files, staged. "Discard Changes" removes them.`,
 	answers: [KEEP_CHANGES, 'Discard Changes'],
 });
-/** Opis commita w pytaniach i na pasku stanu. */
+/** The description of a commit in questions and on the status bar. */
 export const describeCommit = ({ id, message }: Pick<GitCommit, 'id' | 'message'>): string =>
 	[shortId(id), subjectOf(message)].filter(Boolean).join(' ');
 export const noDifferences = (first: string, second: string): string => `There are no changes between "${first}" and "${second}".`;
@@ -237,21 +237,21 @@ export const NO_COMMITS = 'There are no commits yet.',
 	NO_FILE_CHANGES = 'No files were changed.',
 	LOADING = 'Loading...',
 	LOAD_MORE = 'Load More...';
-/** Teksty z `timelinePane.ts`. */
+/** Texts from `timelinePane.ts`. */
 export const NO_TIMELINE = 'The active editor cannot provide timeline information.',
 	EMPTY_TIMELINE = 'No timeline information was provided.';
 export const historyIsCut = (count: number): string => `Only the latest ${count} commits are listed.`;
 
-/** Działania, które trwają dłużej. */
+/** Operations that take longer. */
 export const ACTIVITIES = { checkout: 'Checking out...', sync: 'Syncing...' } as const;
 
-/** Co widać zamiast listy zmian. */
+/** What is visible instead of the list of changes. */
 export const STATES = {
 	noFolder: 'In order to use Git features, you can open a folder containing a Git repository.',
 	loading: 'Scanning folder for Git repositories...',
 	missing: 'Install Git, a popular source control system, to track code changes and collaborate with others.',
 	none: "The folder currently open doesn't have a Git repository.",
-	// Pytanie i przycisk są z Workspace Trust, a powód opisujemy sami, bo zaufanie włącza u nas tylko Git.
+	// The question and the button are from Workspace Trust, and we describe the reason ourselves, because here trust only enables Git.
 	untrusted: 'Do you trust the authors of the files in this repository? Its settings can make Git run programs on this computer.',
 } as const;
 export const TRUST = 'Yes, I trust the authors';

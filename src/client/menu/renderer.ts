@@ -7,37 +7,37 @@ import type { ListViewport } from '../workbench/list.js';
 export interface MenuEntry {
 	readonly id: string;
 	readonly label: string;
-	/** Położenie podkreślonej litery, która wybiera pozycję; -1, gdy jej nie ma. */
+	/** The position of the underlined letter that chooses the item; -1 when there is none. */
 	readonly mnemonic: number;
 	readonly keyLabel: string;
 	readonly isEnabled: boolean;
-	/** Pozycja włącza tryb, który jest teraz włączony. */
+	/** The item turns on a mode that is currently on. */
 	readonly isChecked: boolean;
-	/** Nad pozycją jest linia. */
+	/** There is a line above the item. */
 	readonly startsGroup: boolean;
 }
 
 export const TITLE_BAR_ROWS = 1;
 const BORDER = '│',
 	LINE = '─';
-/** Znak włączonego trybu. Miejsce na niego jest tylko w menu, w którym coś jest włączone. */
+/** The sign of a mode that is on. There is room for it only in a menu where something is on. */
 const CHECK_MARK = '✓ ',
 	NO_MARK = ' ';
-/** Odstęp między najdłuższą nazwą a skrótem. */
+/** The gap between the longest name and the shortcut. */
 const GAP = 3;
 
-/** Nazwa menu na pasku na górze okna. */
+/** The name of a menu on the bar at the top of the window. */
 export interface TitleBarMenu {
 	readonly name: string;
 	readonly isOpen: boolean;
 	readonly target: MouseTarget;
 }
 
-/** Nazwa ma po jednej spacji z każdej strony. */
+/** The name has one space on each side. */
 const barMenuLabel = (name: string): string => ` ${name} `;
 export const barMenuWidth = (name: string): number => cellWidth(barMenuLabel(name));
 
-/** Pasek na górze okna: menu, a na środku nazwa pliku i katalogu. */
+/** The bar at the top of the window: the menus, and in the middle the name of the file and folder. */
 export function titleBar(theme: Theme, width: number, title: string, menus: readonly TitleBarMenu[]): Row {
 	const bg = theme.color('titleBar.activeBackground'),
 		fg = theme.color('titleBar.activeForeground'),
@@ -50,7 +50,7 @@ export function titleBar(theme: Theme, width: number, title: string, menus: read
 			withTarget(highlightMnemonic(barMenuLabel(name), 1, isOpen ? open : { fg, bg }), target),
 		),
 		namesWidth = menus.reduce((sum, { name }) => sum + barMenuWidth(name), 0),
-		// Tytuł jest na środku okna, a dłuższy zaczyna się zaraz za menu.
+		// The title is in the middle of the window, and a longer one starts right after the menus.
 		text = ellipsize(sanitize(title), Math.max(0, width - namesWidth)),
 		before = Math.max(0, Math.floor((width - cellWidth(text)) / 2) - namesWidth);
 	return fit([...names, { text: ' '.repeat(before) + text, fg, bg }], width, bg);
@@ -63,7 +63,7 @@ export interface MenuState {
 	readonly target: (entry: MenuEntry) => MouseTarget;
 }
 
-/** Lista pozycji w ramce, najwyżej `maxRows` wierszy. */
+/** A list of items in a frame, at most `maxRows` lines. */
 export function menu(theme: Theme, { entries, focused, viewport, target }: MenuState, maxRows: number): Row[] {
 	const bg = theme.color('menu.background'),
 		border = theme.color('menu.border', 'menu.background'),

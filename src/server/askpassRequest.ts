@@ -1,6 +1,6 @@
-/** Umowa między serwerem a programem, który pyta o hasła w imieniu Gita. Oba pochodzą z tego samego buildu. */
+/** The contract between the server and the program that asks for passwords on behalf of Git. Both come from the same build. */
 
-/** Zmienne środowiskowe polecenia Gita. Dwie pierwsze czyta `askpass.sh`. */
+/** Environment variables of a Git command. `askpass.sh` reads the first two. */
 export const ASKPASS_VARIABLES = {
 	node: 'TERM_CODE_ASKPASS_NODE',
 	main: 'TERM_CODE_ASKPASS_MAIN',
@@ -8,9 +8,9 @@ export const ASKPASS_VARIABLES = {
 	token: 'TERM_CODE_ASKPASS_TOKEN',
 } as const;
 
-/** Jeden wiersz JSON. Odpowiedź to jeden wiersz tekstu, a odmowa to zamknięcie połączenia bez niego. */
+/** One line of JSON. The answer is one line of text, and a refusal is closing the connection without it. */
 export interface AskpassRequest {
-	/** Ważny tylko w czasie jednego polecenia Gita. */
+	/** Valid only during one Git command. */
 	readonly token: string;
 	readonly prompt: string;
 }

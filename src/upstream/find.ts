@@ -1,4 +1,4 @@
-/** Osobno od `commands.ts`: kontroler szukania importuje przez podmianę nasze okno, co dałoby zależność cykliczną. */
+/** Separate from `commands.ts`: the find controller imports our window through a replacement, which would create a circular dependency. */
 export {
 	CONTEXT_FIND_INPUT_FOCUSED,
 	CONTEXT_FIND_WIDGET_FOCUSED,

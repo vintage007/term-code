@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { RecoveryStore } from '../../src/server/recovery.js';
 
-describe('kopie niezapisanych plików', () => {
+describe('copies of unsaved files', () => {
 	const HOST = encodeURIComponent(os.hostname());
 	let directory: string;
 	beforeEach(() => {
@@ -13,7 +13,7 @@ describe('kopie niezapisanych plików', () => {
 	});
 	afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
 
-	/** Wpis pozostawiony przez wcześniejszy proces. */
+	/** An entry left by an earlier process. */
 	const leave = (name: string): void => {
 		const entry = path.join(directory, 'pending', name);
 		fs.mkdirSync(entry, { recursive: true });
@@ -22,19 +22,19 @@ describe('kopie niezapisanych plików', () => {
 	};
 	const taken = async (store = new RecoveryStore(directory)): Promise<string[]> => (await store.take()).map(({ file }) => file).sort();
 
-	it('podaje kopię procesu, który miał ten sam numer, np. po restarcie kontenera', async () => {
+	it('gives the copy of a process that had the same number, e.g. after a container restart', async () => {
 		leave(`${process.pid}-a@${HOST}`);
 		assert.deepEqual(await taken(), [`/${process.pid}-a@${HOST}`]);
-		assert.deepEqual(await taken(), [], 'tylko raz');
+		assert.deepEqual(await taken(), [], 'only once');
 	});
 
-	it('podaje kopię z innego kontenera, choć proces o tym numerze tu działa', async () => {
+	it('gives a copy from another container although a process with this number runs here', async () => {
 		leave(`${process.ppid}-a@inny`);
 		leave(`${process.ppid}-b`);
 		assert.deepEqual(await taken(), [`/${process.ppid}-a@inny`, `/${process.ppid}-b`]);
 	});
 
-	it('nie rusza trwającego zapisu, własnego ani innego serwera na tym komputerze', async () => {
+	it('does not touch a save in progress, its own or by another server on this computer', async () => {
 		leave(`${process.ppid}-a@${HOST}`);
 		const store = new RecoveryStore(directory),
 			remove = await store.add('/plik', Buffer.from('nowa treść'));

@@ -19,7 +19,7 @@ import { COLLAPSED, EXPANDED, rowBackground } from './renderer.js';
 const BACKGROUND = 'sideBar.background';
 const COMMIT = '●';
 
-/** Commit, który zmienił plik. Klasa, bo po niej polecenie z menu poznaje, czego dotyczy. */
+/** A commit that changed the file. A class, because a menu command recognizes by it what it concerns. */
 export class TimelineCommit {
 	readonly kind = 'commit';
 	constructor(readonly commit: GitFileCommit) {}
@@ -31,9 +31,9 @@ type TimelineRow =
 	| { readonly kind: 'more' };
 
 export interface TimelineHost {
-	/** Przenosi fokus na tę sekcję. */
+	/** Moves the focus to this section. */
 	focus(): void;
-	/** Otwiera menu tam, gdzie naciśnięto przycisk myszy. */
+	/** Opens a menu where the mouse button was pressed. */
 	showMenu(menu: MenuId): void;
 	openChange(range: CommitRange, change: GitFileChange, moveFocus: boolean): Promise<void>;
 	navigate<T>(action: Promise<T>): Promise<T>;
@@ -41,8 +41,8 @@ export interface TimelineHost {
 }
 
 /**
- * Sekcja „Timeline” pod drzewem plików: commity, które zmieniły plik. Odpowiada `timelinePane.ts` z VS Code i na początku
- * też jest zwinięta. Dopóki użytkownik jej nie rozwinie, o nic nie pyta serwera.
+ * The "Timeline" section below the file tree: the commits that changed a file. Corresponds to `timelinePane.ts` from VS Code and is also
+ * collapsed at the start. Until the user expands it, it asks the server for nothing.
  */
 export class TimelineView extends Disposable implements ListView {
 	private readonly didChange = this._register(new Emitter<void>());
@@ -59,10 +59,10 @@ export class TimelineView extends Disposable implements ListView {
 	});
 	private readonly viewport = new ListViewport();
 	private file: URI | undefined;
-	/** Ścieżka w repozytorium. Nie ma jej plik spoza niego. */
+	/** The path in the repository. A file from outside it has none. */
 	private path: string | undefined;
 	private isOpen = false;
-	/** Plik i commit, dla których wczytano historię. */
+	/** The file and commit for which the history was loaded. */
 	private loadedKey: string | undefined;
 	private visibleRows = 1;
 
@@ -75,7 +75,7 @@ export class TimelineView extends Disposable implements ListView {
 		this._register(repository.onDidChange(() => this.sync()));
 	}
 
-	/** Bez zaufanego repozytorium sekcji nie widać. */
+	/** Without a trusted repository the section is not visible. */
 	get isAvailable(): boolean {
 		return this.repository.head !== undefined;
 	}
@@ -90,7 +90,7 @@ export class TimelineView extends Disposable implements ListView {
 		return focused.kind === 'commit' ? focused : undefined;
 	}
 
-	/** Pokazuje historię tego pliku. */
+	/** Shows the history of this file. */
 	setFile(file: URI | undefined): void {
 		if (file?.toString() !== this.file?.toString()) {
 			this.file = file;
@@ -103,7 +103,7 @@ export class TimelineView extends Disposable implements ListView {
 		this.sync();
 		this.update();
 	}
-	/** Rozwija sekcję i wybiera najnowszy commit, także ten, który dopiero się wczyta. */
+	/** Expands the section and selects the newest commit, also one that is still to be loaded. */
 	open(): void {
 		this.setOpen(true);
 		this.list.forgetFocus();
@@ -141,7 +141,7 @@ export class TimelineView extends Disposable implements ListView {
 		const { commits, error, hasMore } = this.pages,
 			note = this.note;
 		if (error !== undefined) {
-			// Przy następnej zmianie w repozytorium spróbujemy jeszcze raz.
+			// We will try again after the next change in the repository.
 			this.loadedKey = undefined;
 		}
 		this.list.replace([
@@ -170,18 +170,18 @@ export class TimelineView extends Disposable implements ListView {
 		return text === undefined ? undefined : { kind: 'note', text, isError: false };
 	}
 
-	//#region Lista
-	/** Wybiera nagłówek, bo fokus przyszedł z góry. */
+	//#region List
+	/** Selects the header, because the focus came from above. */
 	focusFirst(): void {
 		this.list.focus(this.list.rows[0]);
 		this.didMove();
 	}
-	/** Wybiera najnowszy commit, o ile lista jest już wczytana. */
+	/** Selects the newest commit, if the list is already loaded. */
 	focusNewest(): void {
 		this.list.focus(this.list.rows.find(({ kind }) => kind === 'commit'));
 		this.didMove();
 	}
-	/** Zwraca `false`, gdy w tę stronę nie ma już nic. */
+	/** Returns `false` when there is nothing further in this direction. */
 	moveBy(delta: number): boolean {
 		const hasMoved = this.list.move(delta);
 		this.didMove();
@@ -223,7 +223,7 @@ export class TimelineView extends Disposable implements ListView {
 		}
 	}
 
-	/** Pokazuje, co commit zmienił w pliku. Nagłówek zwija i rozwija sekcję. */
+	/** Shows what the commit changed in the file. The header collapses and expands the section. */
 	async openFocused(moveFocus: boolean): Promise<void> {
 		const { focused } = this.list;
 		if (focused.kind === 'header') {
@@ -237,13 +237,13 @@ export class TimelineView extends Disposable implements ListView {
 	private async openCommit(commit: GitFileCommit, moveFocus: boolean): Promise<void> {
 		const range = rangeOf(commit),
 			{ changes } = await this.repository.compare(range.original, range.modified);
-		// Porównanie wie też, czy commit utworzył plik i jak plik nazywał się wcześniej.
+		// The comparison also knows whether the commit created the file and what the file was called before.
 		const change = changes.find(({ path }) => path === commit.path) ?? { type: 'modified', path: commit.path, originalPath: undefined };
 		await this.host.openChange(range, change, moveFocus);
 	}
 	//#endregion
 
-	//#region Rysowanie
+	//#region Drawing
 	render(width: number, rows: number, hasFocus: boolean): Row[] {
 		this.visibleRows = Math.max(1, rows);
 		const { rows: items, focused, focusedIndex } = this.list,
@@ -289,7 +289,7 @@ export class TimelineView extends Disposable implements ListView {
 				return line([span(`   ${this.pages.isLoading ? messages.LOADING : messages.LOAD_MORE}`, { fg: description })]);
 		}
 	}
-	/** Kliknięcie pokazuje zmianę, a podwójne przenosi do niej fokus. */
+	/** A click shows the change, and a double click moves the focus to it. */
 	private rowTarget(row: TimelineRow): MouseTarget {
 		return {
 			press: ({ button }) => {

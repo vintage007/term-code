@@ -11,12 +11,12 @@ interface QuickAccessEntry extends Pick<IQuickAccessProviderDescriptor, 'prefix'
 	readonly provider: IQuickAccessProvider;
 }
 
-/** Rejestruje listy szybkiego dostępu w rejestrze VS Code, który wybiera jedną z nich po przedrostku wpisanego tekstu. */
+/** Registers quick access lists in the VS Code registry, which chooses one of them by the prefix of the typed text. */
 export function registerQuickAccess(entries: readonly QuickAccessEntry[]): IDisposable {
 	const registry = Registry.as<IQuickAccessRegistry>(QuickAccessExtensions.Quickaccess),
 		registrations = new DisposableStore();
 	for (const { provider, ...entry } of entries) {
-		// Rejestr przyjmuje klasę, a nie obiekt; konstruktor, który zwraca obiekt, daje gotowego dostawcę.
+		// The registry takes a class, not an object; a constructor that returns an object gives a ready provider.
 		const ctor = function () {
 			return provider;
 		} as unknown as IQuickAccessProviderDescriptor['ctor'];

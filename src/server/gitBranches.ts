@@ -14,7 +14,7 @@ import type {
 import { ForcePushMode, GitError, GitErrorCodes, RefType, type Branch, type Repository } from '../upstream/git.js';
 import { withoutPassword } from './gitErrors.js';
 
-/** Działania na gałęziach i na innych serwerach. Kolejność kroków jest z `repository.ts` i `commands.ts` w VS Code. */
+/** Actions on branches and other servers. The order of steps is from `repository.ts` and `commands.ts` in VS Code. */
 
 const exists = (file: string): Promise<boolean> =>
 	fs.stat(file).then(
@@ -22,7 +22,7 @@ const exists = (file: string): Promise<boolean> =>
 		() => false,
 	);
 
-/** Rebase jest pierwszy, bo sam scala i kopiuje commity, więc zostawia też pozostałe pliki. */
+/** Rebase comes first, because it merges and copies commits itself, so it also leaves the other files. */
 const OPERATION_FILES: readonly (readonly [file: string, operation: GitOperation])[] = [
 	['rebase-merge', 'rebase'],
 	['rebase-apply', 'rebase'],
@@ -41,7 +41,7 @@ export async function readHead(root: string, repository: Repository): Promise<Gi
 		repository.getRemotes(),
 		readOperation(repository),
 	]);
-	// W repozytorium bez commitów gałąź ma nazwę, ale jeszcze nie istnieje.
+	// In a repository without commits the branch has a name but does not exist yet.
 	const branch = head?.name === undefined ? undefined : await repository.getBranch(head.name).catch(() => undefined);
 	return {
 		kind: 'ready',
@@ -61,7 +61,7 @@ export async function readHead(root: string, repository: Repository): Promise<Gi
 const toUpstream = ({ upstream, ahead = 0, behind = 0 }: Branch): GitUpstream | undefined =>
 	upstream && { remote: upstream.remote, name: upstream.name, ahead, behind };
 
-/** VS Code wczytuje w tym celu wszystkie tagi, a my sprawdzamy to co kilka sekund. */
+/** VS Code loads all tags for this, and we check it every few seconds. */
 async function findTag(repository: Repository): Promise<string | undefined> {
 	const { stdout } = await repository.exec(['for-each-ref', '--points-at=HEAD', '--count=1', '--format=%(refname:strip=2)', 'refs/tags']);
 	return stdout.trim() || undefined;
@@ -72,7 +72,7 @@ const REF_TYPES = { [RefType.Head]: 'branch', [RefType.RemoteHead]: 'remoteBranc
 export async function readRefs(repository: Repository): Promise<GitChannelCommands['refs']['result']> {
 	const refs = await repository.getRefs({ includeCommitDetails: true, sort: 'creatordate', count: MAX_GIT_REFS });
 	return {
-		// `origin/HEAD` tylko wskazuje domyślną gałąź, która jest na liście osobno.
+		// `origin/HEAD` only points to the default branch, which is on the list separately.
 		refs: refs.map(toRef).filter(({ type, name }) => !(type === 'remoteBranch' && name.endsWith('/HEAD'))),
 		isIncomplete: refs.length >= MAX_GIT_REFS,
 	};
@@ -92,7 +92,7 @@ export async function checkout(
 	{ ref, newBranch, localChanges }: Omit<GitCheckout, 'folder'>,
 ): Promise<'done' | 'blocked'> {
 	const target = newBranch === undefined ? await checkoutTarget(repository, ref) : ['-b', newBranch, '--no-track', ...startPoint(ref)];
-	// `checkout` z VS Code nie umie odrzucić zmian. `-f` nadpisuje tylko te pliki, które przeszkadzają w przełączeniu.
+	// `checkout` from VS Code cannot discard changes. `-f` overwrites only the files that get in the way of the switch.
 	const run = (): Promise<unknown> => repository.exec(['checkout', '-q', ...(localChanges === 'discard' ? ['-f'] : []), ...target]);
 	if (localChanges === 'stash' || localChanges === 'migrate') {
 		await stashAround(repository, run, localChanges === 'migrate');
@@ -109,10 +109,10 @@ export async function checkout(
 	}
 }
 
-/** Gałąź z innego serwera przełącza na połączoną z nią gałąź lokalną, a gdy jej nie ma, tworzy ją. */
+/** For a branch from another server, switches to the local branch connected to it, and creates one when there is none. */
 async function checkoutTarget(repository: Repository, ref: GitRevision | undefined): Promise<string[]> {
 	if (!ref) {
-		throw new Error('Brak gałęzi, na którą można przełączyć');
+		throw new Error('No branch to switch to');
 	}
 	if (ref.type === 'tag') {
 		return [`refs/tags/${ref.name}`];
@@ -127,7 +127,7 @@ async function checkoutTarget(repository: Repository, ref: GitRevision | undefin
 	return tracking?.name ? [tracking.name] : ['--track', ref.name];
 }
 
-/** Pełna nazwa, bo gałąź i tag mogą nazywać się tak samo. */
+/** The full name, because a branch and a tag may have the same name. */
 const REF_PREFIXES: Readonly<Record<GitRevision['type'], string>> = {
 	branch: 'refs/heads/',
 	remoteBranch: 'refs/remotes/',
@@ -137,17 +137,17 @@ const REF_PREFIXES: Readonly<Record<GitRevision['type'], string>> = {
 export const fullName = ({ type, name }: GitRevision): string => REF_PREFIXES[type] + name;
 const startPoint = (ref: GitRevision | undefined): string[] => (ref ? [fullName(ref)] : []);
 
-/** VS Code pomija pliki, których Git nie śledzi, a też mogą przeszkadzać. */
+/** VS Code skips files that Git does not track, and they may get in the way too. */
 const isBlockedByChanges = (error: unknown): boolean =>
 	error instanceof GitError &&
 	(error.gitErrorCode === GitErrorCodes.DirtyWorkTree || /would be overwritten by checkout/.test(error.stderr ?? ''));
 
-/** Chowa zmiany na czas działania. Gdy ono się nie uda, zmiany wracają na miejsce. */
+/** Stashes changes for the time of an operation. When the operation fails, the changes go back in place. */
 async function stashAround(repository: Repository, action: () => Promise<unknown>, restoreAfter: boolean): Promise<void> {
 	const count = (await repository.getStashes()).length;
 	await repository.createStash(undefined, true);
 	if ((await repository.getStashes()).length === count) {
-		// Git nie zgłasza tego jako błędu, a przywracanie sięgnęłoby po zmiany schowane kiedy indziej.
+		// Git does not report this as an error, and restoring would reach for changes stashed at another time.
 		throw new Error('There are no changes to stash.');
 	}
 	try {
@@ -205,7 +205,7 @@ export async function pull(
 		return 'maybeRebased';
 	}
 	if (mode === 'merge') {
-		// `pull` z VS Code nie umie wymusić scalania. Commity z serwera pobrała już próba zakończona wynikiem `diverged`.
+		// `pull` from VS Code cannot force a merge. The attempt that ended with `diverged` has already fetched the commits from the server.
 		await repository.merge('@{upstream}');
 		return 'done';
 	}
@@ -220,11 +220,11 @@ export async function pull(
 	}
 }
 
-/** Odpowiada `checkIfMaybeRebased` z VS Code: na serwerze są te same zmiany co tutaj, ale w innych commitach. */
+/** Corresponds to `checkIfMaybeRebased` from VS Code: the server has the same changes as here, but in different commits. */
 async function isMaybeRebased(repository: Repository): Promise<boolean> {
 	const { stdout } = await repository
 		.exec(['log', '--oneline', '--cherry', 'HEAD...@{upstream}', '--'])
-		// Gdy nie da się tego sprawdzić, o powodzie powie samo pobieranie.
+		// When this cannot be checked, the pull itself will tell the reason.
 		.catch(() => ({ stdout: '' }));
 	return /^=/m.test(stdout);
 }
@@ -233,11 +233,11 @@ export async function push(repository: Repository, overwriteBranch: string | und
 	const { name, upstream } = await connectedBranch(repository),
 		isForced = overwriteBranch !== undefined;
 	if (isForced && overwriteBranch !== name) {
-		// Ktoś zmienił gałąź już po pytaniu, np. w terminalu, a zgoda dotyczyła poprzedniej.
+		// Someone changed the branch after the question, e.g. in the terminal, and the approval concerned the previous one.
 		throw new Error('The current branch has changed. Try again.');
 	}
-	// Samo „lease” przepuściłoby nadpisanie cudzych commitów, które pobrał `fetch`, ale nikt ich tu nie dołączył.
-	// eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- VS Code zapisuje wartości tego typu jako zwykłe liczby.
+	// A "lease" alone would allow overwriting other people's commits that `fetch` downloaded but nobody included here.
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- VS Code stores values of this type as ordinary numbers.
 	const mode: ForcePushMode | undefined = isForced ? ForcePushMode.ForceWithLeaseIfIncludes : undefined;
 	await repository.push(upstream.remote, `refs/heads/${name}:refs/heads/${upstream.name}`, false, false, mode);
 }
@@ -251,7 +251,7 @@ export async function fetch(repository: Repository, remote: string | undefined, 
 	await repository.fetch(all ? { all } : { remote: remote === undefined ? undefined : await knownRemote(repository, remote) });
 }
 
-/** Tylko nazwa z ustawień repozytorium. Adres albo opcja w jej miejscu połączyłyby Git z czymś innym. */
+/** Only a name from the repository settings. An address or option in its place would connect Git to something else. */
 async function knownRemote(repository: Repository, name: string): Promise<string> {
 	if (!(await repository.getRemotes()).some(remote => remote.name === name) || name.startsWith('-')) {
 		throw new Error(`Remote "${name}" does not exist.`);
@@ -259,7 +259,7 @@ async function knownRemote(repository: Repository, name: string): Promise<string
 	return name;
 }
 
-/** Podpolecenia Gita o tych samych opcjach `--continue` i `--abort`. */
+/** Git subcommands with the same `--continue` and `--abort` options. */
 const OPERATION_COMMANDS: Readonly<Record<GitOperation, string>> = {
 	merge: 'merge',
 	rebase: 'rebase',

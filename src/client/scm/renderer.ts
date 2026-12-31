@@ -10,7 +10,7 @@ const BACKGROUND = 'sideBar.background';
 export const EXPANDED = '⌄',
 	COLLAPSED = '›';
 
-/** Litera za nazwą pliku i jej kolor, jak w `Resource` z rozszerzenia Git w VS Code. */
+/** The letter after the file name and its color, as in `Resource` from the Git extension in VS Code. */
 const DECORATIONS: Readonly<Record<GitChangeType, readonly [letter: string, color: string]>> = {
 	modified: ['M', 'modified'],
 	added: ['A', 'added'],
@@ -29,11 +29,11 @@ const DECORATIONS: Readonly<Record<GitChangeType, readonly [letter: string, colo
 	bothAdded: ['!', 'conflicting'],
 	bothModified: ['!', 'conflicting'],
 };
-/** Kolory, które motyw podaje osobno dla zmian wybranych do commita. */
+/** Colors that the theme gives separately for staged changes. */
 const STAGED_COLORS: ReadonlySet<string> = new Set(['modified', 'deleted']);
 const DELETED: ReadonlySet<GitChangeType> = new Set(['deleted', 'bothDeleted', 'deletedByThem', 'deletedByUs']);
 
-/** Znak, którego kliknięcie wykonuje działanie na wierszu. */
+/** A sign that performs an action on the line when clicked. */
 export interface RowAction {
 	readonly label: string;
 	readonly target: MouseTarget;
@@ -41,7 +41,7 @@ export interface RowAction {
 
 export interface ChangeRowState {
 	readonly isFocused: boolean;
-	/** Lista ma fokus, więc wybrany wiersz jest wyraźny. */
+	/** The list has the focus, so the selected line stands out. */
 	readonly hasListFocus: boolean;
 	readonly isExpanded: boolean;
 	readonly actions: readonly RowAction[];
@@ -51,7 +51,7 @@ export function rowBackground(theme: Theme, { isFocused, hasListFocus }: Pick<Ch
 	return theme.color(!isFocused ? BACKGROUND : hasListFocus ? 'list.focusBackground' : 'list.inactiveSelectionBackground', BACKGROUND);
 }
 
-/** Zmiana z listy albo z commita, który jest już w historii. */
+/** A change from the list or from a commit that is already in the history. */
 export function changeRow(theme: Theme, width: number, item: ChangeItem | GitFileChange, state: ChangeRowState): Row {
 	const bg = rowBackground(theme, state),
 		fg = theme.color('sideBar.foreground');
@@ -79,7 +79,7 @@ function changeStart(theme: Theme, change: GitFileChange, width: number, span: S
 	const name = ellipsize(`   ${sanitize(nameOf(change))}`, width),
 		directory = change.path.slice(0, Math.max(0, change.path.lastIndexOf('/')));
 	return [
-		// Przekreślona ma być sama nazwa, a nie wcięcie przed nią.
+		// Only the name should be struck through, not the indentation before it.
 		span(name.slice(0, 3)),
 		span(name.slice(3), { strikethrough: DELETED.has(change.type) }),
 		span(ellipsize(` ${sanitize(directory)}`, Math.max(0, width - cellWidth(name))), {
@@ -96,14 +96,14 @@ function changeEnd(theme: Theme, { group, type }: GitFileChange & Partial<GitCha
 export interface ButtonState {
 	readonly label: string;
 	readonly hasFocus: boolean;
-	/** Naciśnięcie teraz nic nie da, np. gdy nie ma zmian. */
+	/** Pressing it now does nothing, e.g. when there are no changes. */
 	readonly isDimmed: boolean;
 	readonly target: MouseTarget;
-	/** Strzałka na końcu przycisku, która otwiera listę podobnych działań. */
+	/** The arrow at the end of the button that opens the list of similar actions. */
 	readonly menuTarget?: MouseTarget | undefined;
 }
 
-/** Przycisk na całą szerokość paska. Kursor terminala staje na nim, gdy ma fokus. */
+/** A button as wide as the bar. The terminal cursor goes on it when it has the focus. */
 export function wideButton(
 	theme: Theme,
 	width: number,

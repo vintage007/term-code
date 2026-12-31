@@ -1,6 +1,6 @@
 import type { MouseEvent, MouseTarget } from '../terminal/mouse.js';
 
-/** Część paska kart. Karta upuszczona tutaj dostanie pozycję `index`. */
+/** A part of the tab bar. A tab dropped here gets the position `index`. */
 export class TabPlace implements MouseTarget {
 	readonly press: MouseTarget['press'];
 	readonly click: MouseTarget['click'];
@@ -14,7 +14,7 @@ export class TabPlace implements MouseTarget {
 	}
 }
 
-/** Karta, którą można przeciągnąć w inne miejsce paska. */
+/** A tab that can be dragged to another place on the bar. */
 export class TabMouse extends TabPlace {
 	private targetIndex: number | undefined;
 
@@ -26,7 +26,7 @@ export class TabMouse extends TabPlace {
 		super(index, handlers);
 	}
 
-	/** Pozycja, którą dostanie przeciągana karta, gdy użytkownik puści przycisk. */
+	/** The position that the dragged tab will get when the user releases the button. */
 	get dropIndex(): number | undefined {
 		return this.targetIndex;
 	}

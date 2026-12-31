@@ -6,7 +6,7 @@ import { commit, has, hasNot, OPEN_GIT, run, shows, stopsDrawing, text, withRepo
 import { copied, KEY, MOUSE, type App } from './harness.js';
 
 const OPEN_HISTORY = KEY.ctrl('k') + 'h';
-/** Wiersze historii bez wcięcia i odstępów, od nagłówka w dół. */
+/** The lines of the history without indentation and spacing, from the header down. */
 const history = (app: App): string[] => {
 	const lines = app.screen.slice(1, -1).map(line => line.slice(4).replace(/ *│(?=[^│]*$| .*).*$/, '')),
 		first = lines.findIndex(line => /^ [⌄›] GRAPH/.test(line));
@@ -19,10 +19,10 @@ const history = (app: App): string[] => {
 };
 const subjects = (repository: TestRepository, revision = 'HEAD'): string[] =>
 	repository.git('log', '--format=%s', revision).trim().split('\n');
-/** Czeka, aż historia się wczyta. */
+/** Waits until the history is loaded. */
 const openHistory = (app: App): Promise<void> => app.press(OPEN_HISTORY, /●\S* Początek/);
 
-/** Gałąź `inna` z jednym commitem i dwa nowsze commity na `main`. */
+/** The branch `inna` with one commit and two newer commits on `main`. */
 const branches = (repository: TestRepository): void => {
 	repository.git('checkout', '-q', '-b', 'inna');
 	commit(repository, 'n.txt', 'n\n', 'Z innej gałęzi');
@@ -31,21 +31,25 @@ const branches = (repository: TestRepository): void => {
 	commit(repository, 'b.txt', 'trzeci\n', 'Trzecia zmiana');
 };
 
-describe('historia commitów w programie', { concurrency: 4 }, () => {
-	it('jest pod listą zmian, a strzałki przechodzą między nimi', () =>
+describe('commit history in the program', { concurrency: 4 }, () => {
+	it('is below the list of changes, and the arrows move between them', () =>
 		withRepository(
 			async app => {
 				await app.press(OPEN_GIT, /● Początek/);
-				await app.until(shows(app, ['⌄ Changes 1', 'a.txt M']), 'lista zmian');
+				await app.until(shows(app, ['⌄ Changes 1', 'a.txt M']), 'list of changes');
 				assert.match(text(app), /⌄ GRAPH +Auto/);
 				assert.match(text(app), /◉ Trzecia zmiana/);
-				// Pod ostatnią zmianą jest nagłówek historii, a pod nim commity.
+				// Below the last change is the history header, and below it the commits.
 				await app.press(KEY.down.repeat(2) + KEY.enter, '⎇ main │');
 				await app.press(KEY.enter, hasNot(app, 'Tester •'));
-				await app.press(KEY.up.repeat(2) + '+', 'Staged Changes', 'powrót na listę zmian');
-				// Tab omija historię: z niej i z listy zmian prowadzi od razu do opisu.
+				await app.press(KEY.up.repeat(2) + '+', 'Staged Changes', 'back to the list of changes');
+				// Tab skips the history: from it and from the list of changes it leads straight to the message.
 				await app.press(KEY.tab + 'Opis' + OPEN_HISTORY + KEY.tab + ' dalej', /^.{5}Opis dalej/);
-				await app.press(OPEN_HISTORY + KEY.shiftTab + '-', shows(app, ['⌄ Changes 1', 'a.txt M']), 'z historii na listę zmian');
+				await app.press(
+					OPEN_HISTORY + KEY.shiftTab + '-',
+					shows(app, ['⌄ Changes 1', 'a.txt M']),
+					'from the history to the list of changes',
+				);
 			},
 			{
 				change: repository => {
@@ -55,20 +59,20 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('rozwija commit i pokazuje, co zmienił w pliku', () =>
+	it('expands a commit and shows what it changed in a file', () =>
 		withRepository(
 			async app => {
 				await openHistory(app);
 				await app.press(KEY.down + KEY.enter, /a\.txt +M/);
 				await app.press(KEY.down + ' ', /2- dwa +│ +2\+ DWA/);
 				await app.until(/a\.txt \([0-9a-f]{7}\) ×/);
-				// Spacja zostawia fokus na liście, więc strzałka w lewo wraca do commita, a druga go zwija.
+				// The space bar leaves the focus on the list, so the left arrow goes back to the commit, and a second one collapses it.
 				await app.press(KEY.left + KEY.left, hasNot(app, / {3}a\.txt +M/));
 			},
 			{ change: branches },
 		));
 
-	it('zmianę z pierwszego commita i usunięty plik porównuje z pustą stroną', () =>
+	it('compares a change from the first commit and a deleted file with an empty side', () =>
 		withRepository(
 			async app => {
 				await openHistory(app);
@@ -85,7 +89,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('cherry-pick kopiuje commit z innej gałęzi wybranej na liście', () =>
+	it('cherry-pick copies a commit from another branch chosen on the list', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
@@ -96,12 +100,12 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 				await app.press(' ', 'Cherry Pick');
 				await app.press(KEY.down.repeat(3) + KEY.enter, /Cherry-picked [0-9a-f]{7} Z innej/);
 				assert.deepEqual(subjects(repository), ['Z innej gałęzi', 'Trzecia zmiana', 'Druga zmiana', 'Początek']);
-				await app.press(run('history item') + KEY.enter, /◉ Z innej gałęzi/, 'zakres Auto');
+				await app.press(run('history item') + KEY.enter, /◉ Z innej gałęzi/, 'Auto range');
 			},
 			{ change: branches },
 		));
 
-	it('odwraca wybrany commit, a historia pokazuje nowy', () =>
+	it('reverts the selected commit, and the history shows the new one', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
@@ -112,10 +116,10 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			{ change: branches },
 		));
 
-	it('bez wybranego commita pyta o jego identyfikator', () =>
+	it('without a selected commit asks for its identifier', () =>
 		withRepository(
 			async (app, repository) => {
-				await app.until(() => app.status.includes('⎇ main'), 'gałąź');
+				await app.until(() => app.status.includes('⎇ main'), 'branch');
 				await app.press(run('git revert commit'), 'Please provide the commit hash');
 				await app.press('main' + KEY.enter, 'This is not a commit hash.');
 				assert.equal(subjects(repository).length, 3);
@@ -126,23 +130,23 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			{ change: branches },
 		));
 
-	it('konflikt przy odwracaniu prowadzi do przycisku „Continue”', () =>
+	it('a conflict while reverting leads to the "Continue" button', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
 				await app.press(KEY.down + ' ', 'Revert Commit');
 				await app.press(KEY.down.repeat(4) + KEY.enter, 'There are merge conflicts');
-				await app.until(() => app.status.includes('main (Reverting)'), 'odwracanie w toku');
+				await app.until(() => app.status.includes('main (Reverting)'), 'reverting in progress');
 				await app.press(KEY.f1 + 'git abort', /│ Git: Abort Revert/);
-				assert.doesNotMatch(text(app), /Abort (Merge|Rebase|Cherry)/, 'przerwać można tylko to, co trwa');
+				assert.doesNotMatch(text(app), /Abort (Merge|Rebase|Cherry)/, 'only what is in progress can be aborted');
 				await app.press(KEY.escape, hasNot(app, 'Git: Abort'));
-				await app.until(shows(app, ['⌄ Merge Changes 1', 'a.txt !']), 'konflikt na liście');
+				await app.until(shows(app, ['⌄ Merge Changes 1', 'a.txt !']), 'conflict on the list');
 				repository.write('a.txt', 'razem\n');
 				await app.press(run('git stage all') + OPEN_GIT + KEY.tab, /./);
 				repository.git('add', 'a.txt');
-				await app.until(shows(app, ['⌄ Staged Changes 1', 'a.txt M']), 'konflikt rozwiązany');
-				await app.press(run('git commit') + KEY.enter, () => subjects(repository)[0] === 'Revert "Druga zmiana"', 'odwrócenie dokończone');
-				await app.until(() => !app.status.includes('Reverting'), 'koniec odwracania');
+				await app.until(shows(app, ['⌄ Staged Changes 1', 'a.txt M']), 'conflict resolved');
+				await app.press(run('git commit') + KEY.enter, () => subjects(repository)[0] === 'Revert "Druga zmiana"', 'revert finished');
+				await app.until(() => !app.status.includes('Reverting'), 'end of reverting');
 			},
 			{
 				change: repository => {
@@ -152,7 +156,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('o odwrócenie i skopiowanie commita scalającego pyta', () =>
+	it('asks about reverting and copying a merge commit', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
@@ -160,7 +164,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 				await app.press(KEY.escape, hasNot(app, 'This is a merge'));
 				assert.equal(subjects(repository)[0], 'Scalenie');
 				await app.press(run('git revert commit'), 'This is a merge commit.');
-				await app.press(KEY.enter, () => subjects(repository)[0] === 'Revert "Scalenie"', 'odwrócone scalenie');
+				await app.press(KEY.enter, () => subjects(repository)[0] === 'Revert "Scalenie"', 'merge reverted');
 			},
 			{
 				change: repository => {
@@ -170,19 +174,19 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('cofa ostatni commit i oddaje jego opis do pola', () =>
+	it('undoes the last commit and returns its message to the field', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
 				await app.press(run('git undo last'), /◉ Druga zmiana/);
-				await app.until(shows(app, ['⌄ Staged Changes 1', 'b.txt M']), 'zmiany zostały');
+				await app.until(shows(app, ['⌄ Staged Changes 1', 'b.txt M']), 'the changes stayed');
 				assert.match(app.screen[2]!, /Trzecia zmiana/);
 				assert.deepEqual(subjects(repository), ['Druga zmiana', 'Początek']);
 			},
 			{ change: branches },
 		));
 
-	it('resetuje gałąź do wybranego commita dopiero po odpowiedzi', () =>
+	it('resets the branch to the selected commit only after an answer', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
@@ -190,7 +194,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 				await app.press(KEY.escape, hasNot(app, 'Reset "main"'));
 				assert.equal(subjects(repository).length, 3);
 				await app.press(run('git reset to'), 'Reset "main"');
-				await app.press(KEY.enter, shows(app, ['⌄ Staged Changes 2', 'a.txt M', 'b.txt M']), 'zmiany zostały w plikach');
+				await app.press(KEY.enter, shows(app, ['⌄ Staged Changes 2', 'a.txt M', 'b.txt M']), 'the changes stayed in the files');
 				await app.until(/◉ Początek/);
 				repository.git('reset', '-q', '--hard', 'ORIG_HEAD');
 				await app.until(/◉ Trzecia zmiana/);
@@ -201,7 +205,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			{ change: branches },
 		));
 
-	it('z wybranego commita tworzy gałąź i tag, kopiuje jego dane i do niego przechodzi', () =>
+	it('from the selected commit creates a branch and a tag, copies its data and goes to it', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
@@ -214,26 +218,26 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 
 				await app.press(' ', 'Create Branch...');
 				await app.press(KEY.down + KEY.enter, 'Please provide a new branch');
-				await app.press('od-drugiej' + KEY.enter, () => app.status.includes('⎇ od-drugiej'), 'nowa gałąź');
+				await app.press('od-drugiej' + KEY.enter, () => app.status.includes('⎇ od-drugiej'), 'new branch');
 				assert.equal(repository.git('rev-parse', 'HEAD').trim(), id);
 
-				await app.press(' ' + KEY.end + KEY.enter, () => copied(app).at(-1) === 'Druga zmiana', 'opis w schowku');
-				await app.press(' ' + KEY.end + KEY.up + KEY.enter, () => copied(app).at(-1) === id, 'identyfikator w schowku');
+				await app.press(' ' + KEY.end + KEY.enter, () => copied(app).at(-1) === 'Druga zmiana', 'message in the clipboard');
+				await app.press(' ' + KEY.end + KEY.up + KEY.enter, () => copied(app).at(-1) === id, 'identifier in the clipboard');
 
-				await app.press(KEY.end + ' ' + KEY.enter, () => /⎇ [0-9a-f]{8} /.test(app.status), 'commit bez gałęzi');
+				await app.press(KEY.end + ' ' + KEY.enter, () => /⎇ [0-9a-f]{8} /.test(app.status), 'commit without a branch');
 				assert.equal(repository.git('branch', '--show-current').trim(), '');
 			},
 			{ change: branches },
 		));
 
-	it('pokazuje pliki, którymi różnią się dwa miejsca w historii', () =>
+	it('shows the files in which two places in the history differ', () =>
 		withRepository(
 			async app => {
 				await openHistory(app);
 				await app.press(' ', 'Compare with...');
 				await app.press(KEY.end + KEY.up.repeat(2) + KEY.enter, 'Select a reference to compare');
 				await app.press('inna' + KEY.enter, /⌄ inna ↔ [0-9a-f]{7}/);
-				await app.until(() => history(app).slice(2, 5).join() === 'a.txt M,b.txt M,n.txt D', 'różnice');
+				await app.until(() => history(app).slice(2, 5).join() === 'a.txt M,b.txt M,n.txt D', 'differences');
 				await app.press(' ', /a\.txt \(inna ↔ [0-9a-f]{7}\) ×/);
 				await app.press(KEY.left + KEY.delete, hasNot(app, /⌄ inna ↔/));
 				await app.press(run('git create tag') + 'tutaj' + KEY.enter + KEY.enter, /tutaj|\+1/);
@@ -243,7 +247,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			{ change: branches },
 		));
 
-	it('zauważa gałąź i commit z terminala, a bez zmian niczego nie rysuje', () =>
+	it('notices a branch and a commit from the terminal, and without changes draws nothing', () =>
 		withRepository(
 			async (app, repository) => {
 				await openHistory(app);
@@ -257,11 +261,11 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			{ change: branches },
 		));
 
-	it('przy końcu listy wczytuje starsze commity', () =>
+	it('near the end of the list loads older commits', () =>
 		withRepository(
 			async app => {
 				await app.press(OPEN_HISTORY, /◉ commit 119/);
-				// Wybrany staje się pierwszy z dopiero co wczytanych.
+				// The first of the just loaded ones becomes selected.
 				await app.press(KEY.end, /● commit 69 /);
 				await app.press(KEY.end, /● commit 19 /);
 				await app.press(KEY.end, /● Początek/);
@@ -275,12 +279,12 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('w repozytorium bez commitów mówi, że historii jeszcze nie ma', () =>
+	it('in a repository without commits says that there is no history yet', () =>
 		withRepository(app => app.press(OPEN_HISTORY, 'There are no commits yet.'), {
 			change: repository => repository.git('update-ref', '-d', 'HEAD'),
 		}));
 
-	it('znaki sterujące w opisie, autorze i nazwie gałęzi nie trafiają do terminala', () =>
+	it('control characters in a message, author and branch name do not reach the terminal', () =>
 		withRepository(
 			async app => {
 				await openHistory(app);
@@ -302,7 +306,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	it('mieści się w oknie 80×24 i odsłania pliki rozwiniętego commita', () =>
+	it('fits in an 80×24 window and reveals the files of an expanded commit', () =>
 		withRepository(
 			async app => {
 				await openHistory(app);
@@ -322,8 +326,8 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 			},
 		));
 
-	describe('mysz', () => {
-		it('kliknięcie rozwija commit i pokazuje zmianę, a „…” i prawy przycisk otwierają menu', () =>
+	describe('mouse', () => {
+		it('a click expands a commit and shows a change, and "…" and the right button open the menu', () =>
 			withRepository(
 				async app => {
 					await openHistory(app);
@@ -339,7 +343,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 				{ change: branches },
 			));
 
-		it('kliknięcie nazwy zakresu pozwala wybrać inną historię', () =>
+		it('a click on the range name allows choosing another history', () =>
 			withRepository(
 				async app => {
 					await openHistory(app);
@@ -352,7 +356,7 @@ describe('historia commitów w programie', { concurrency: 4 }, () => {
 	});
 });
 
-describe('historia pliku', { concurrency: 4 }, () => {
+describe('file history', { concurrency: 4 }, () => {
 	const rename = (repository: TestRepository): void => {
 		commit(repository, 'a.txt', 'raz\nDWA\ntrzy\n', 'Druga zmiana');
 		commit(repository, 'b.txt', 'nie dotyczy\n', 'Inny plik');
@@ -364,7 +368,7 @@ describe('historia pliku', { concurrency: 4 }, () => {
 		await app.press(KEY.enter, new RegExp(`^.*▎${name.replace('.', '\\.')} ×`));
 	};
 
-	it('pokazuje commity otwartego pliku, także sprzed zmiany nazwy', () =>
+	it('shows the commits of the open file, also from before a rename', () =>
 		withRepository(
 			async app => {
 				await app.until('› TIMELINE');
@@ -374,7 +378,7 @@ describe('historia pliku', { concurrency: 4 }, () => {
 				assert.doesNotMatch(text(app), /● Inny plik/);
 				await app.press(KEY.down + ' ', /2- dwa +│ +2\+ DWA/);
 				await app.until(/a\.txt \([0-9a-f]{7}\) ×/);
-				assert.match(text(app), /⌄ TIMELINE z\.txt/, 'lista dotyczy nadal tego samego pliku');
+				assert.match(text(app), /⌄ TIMELINE z\.txt/, 'the list still concerns the same file');
 				await openFile(app, 'b.txt');
 				await app.until('● Inny plik');
 				assert.doesNotMatch(text(app), /Nowa nazwa/);
@@ -382,7 +386,7 @@ describe('historia pliku', { concurrency: 4 }, () => {
 			{ change: rename },
 		));
 
-	it('otwiera się z menu pliku i widzi nowy commit', () =>
+	it('opens from the file menu and sees a new commit', () =>
 		withRepository(
 			async (app, repository) => {
 				await app.until('b.txt');
@@ -395,13 +399,13 @@ describe('historia pliku', { concurrency: 4 }, () => {
 				await app.press(
 					MOUSE.click(app.find('Copy Commit ID')),
 					() => copied(app).at(-1) === repository.git('rev-parse', 'HEAD~2').trim(),
-					'identyfikator w schowku',
+					'identifier in the clipboard',
 				);
 			},
 			{ change: rename },
 		));
 
-	it('strzałka z końca drzewa przechodzi do historii, a klawisze nie dotyczą wtedy plików', () =>
+	it('an arrow from the end of the tree goes to the history, and then keys do not concern files', () =>
 		withRepository(
 			async (app, _repository, { file }) => {
 				await app.until('› TIMELINE');
@@ -418,7 +422,7 @@ describe('historia pliku', { concurrency: 4 }, () => {
 			{ change: rename },
 		));
 
-	it('bez zaufanego repozytorium jej nie widać, a polecenie prowadzi do pytania o zaufanie', () =>
+	it('without a trusted repository it is not visible, and the command leads to the trust question', () =>
 		withRepository(
 			async app => {
 				await app.until('a.txt');

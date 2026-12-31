@@ -5,10 +5,10 @@ import { CancellationToken, type Event, type IServerChannel } from '../upstream/
 import { FileSearch } from './fileSearch.js';
 import { searchText } from './textSearch.js';
 
-/** Klucze tworzy VS Code, np. `id#1`. */
+/** VS Code creates the keys, e.g. `id#1`. */
 const CACHE_KEY = /^[\w#-]{1,64}$/;
 
-/** Sprawdza zapytania klienta i przekazuje je do wyszukiwania. */
+/** Checks the client's queries and passes them on to search. */
 export class SearchChannel implements IServerChannel<unknown> {
 	private readonly files = new FileSearch();
 
@@ -19,15 +19,15 @@ export class SearchChannel implements IServerChannel<unknown> {
 			case 'forgetFiles':
 				return (await this.files.forget(parseCacheKey(argument))) as T;
 			default:
-				throw new Error(`Nieznane polecenie ${command}`);
+				throw new Error(`Unknown command ${command}`);
 		}
 	}
 
-	/** Protokół nie przekazuje klientowi wyjątku z tej metody, dlatego odmowa też jest zdarzeniem. */
+	/** The protocol does not pass an exception from this method on to the client, so a refusal is also an event. */
 	listen<T>(_context: unknown, event: string, argument?: unknown): Event<T> {
 		try {
 			if (event !== 'text') {
-				throw new Error(`Nieznane zdarzenie ${event}`);
+				throw new Error(`Unknown event ${event}`);
 			}
 			return searchText(parseTextQuery(argument)) as Event<T>;
 		} catch (error) {
@@ -47,7 +47,7 @@ const rejected =
 function parseFileQuery(argument: unknown): FileSearchQuery {
 	const { folder, pattern, cacheKey, excludes, ...scope } = (argument ?? {}) as Partial<Record<keyof FileSearchQuery, unknown>>;
 	if (!isFolder(folder) || !isText(pattern, MAX_FILE_PATTERN_LENGTH) || !areExcludes(excludes)) {
-		throw new Error('Niepoprawne zapytanie o pliki');
+		throw new Error('Invalid file query');
 	}
 	return { folder, pattern, cacheKey: parseCacheKey(cacheKey), excludes, ...parseScope(scope) };
 }
@@ -55,7 +55,7 @@ function parseFileQuery(argument: unknown): FileSearchQuery {
 function parseScope(scope: Partial<Record<keyof SearchScope, unknown>>): SearchScope {
 	const { useIgnoreFiles, useGlobalIgnoreFiles, useParentIgnoreFiles, followSymlinks } = scope;
 	if (!areFlags(useIgnoreFiles, useGlobalIgnoreFiles, useParentIgnoreFiles, followSymlinks)) {
-		throw new Error('Niepoprawny zakres wyszukiwania');
+		throw new Error('Invalid search scope');
 	}
 	return {
 		useIgnoreFiles: useIgnoreFiles === true,
@@ -67,7 +67,7 @@ function parseScope(scope: Partial<Record<keyof SearchScope, unknown>>): SearchS
 
 function parseCacheKey(value: unknown): string {
 	if (typeof value !== 'string' || !CACHE_KEY.test(value)) {
-		throw new Error('Niepoprawny klucz listy plików');
+		throw new Error('Invalid key of a file list');
 	}
 	return value;
 }
@@ -87,7 +87,7 @@ function parseTextQuery(argument: unknown): TextSearchQuery {
 		!Number.isInteger(charsPerLine) ||
 		!(Number(charsPerLine) > 0 && Number(charsPerLine) <= MAX_PREVIEW_CHARS)
 	) {
-		throw new Error('Niepoprawne zapytanie o tekst');
+		throw new Error('Invalid text query');
 	}
 	return {
 		pattern,
@@ -107,7 +107,7 @@ function parseTextQuery(argument: unknown): TextSearchQuery {
 function parseTextFolder(value: unknown): TextSearchFolder {
 	const { path: folder, includes, excludes } = (value ?? {}) as Partial<Record<keyof TextSearchFolder, unknown>>;
 	if (!isFolder(folder) || !(includes === undefined || areGlobs(includes)) || !areExcludes(excludes)) {
-		throw new Error('Niepoprawny katalog wyszukiwania');
+		throw new Error('Invalid search folder');
 	}
 	return { path: folder, includes, excludes };
 }

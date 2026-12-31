@@ -1,4 +1,4 @@
-/** Uruchamia gotowy program w pseudoterminalu i czyta ekran tak, jak widzi go użytkownik. */
+/** Runs the finished program in a pseudoterminal and reads the screen the way the user sees it. */
 import unicode11 from '@xterm/addon-unicode11';
 import xterm from '@xterm/headless';
 import { execFileSync } from 'node:child_process';
@@ -7,19 +7,19 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import pty from 'node-pty';
 
-/** Z zapasem na wolne maszyny, np. runner CI. Udany test nie czeka do końca limitu. */
+/** With a margin for slow machines, e.g. a CI runner. A successful test does not wait for the limit to pass. */
 const WAIT_MS = 15_000;
 const POLL_MS = 5;
 /**
- * Dysk w pamięci, o ile system go ma. Program wstrzymuje klawisze najwyżej na sekundę, a zapis z `fsync` na dysku runnera
- * CI trwał czasem dłużej, więc klawisze wysłane bez czekania trafiały w poprzedni stan.
+ * A disk in memory, if the system has one. The program holds up keys for at most a second, and saving with `fsync` on the disk of a CI
+ * runner sometimes took longer, so keys sent without waiting hit the previous state.
  */
 const MEMORY_DISK = '/dev/shm';
 const FIXTURES = fs.existsSync(MEMORY_DISK) ? MEMORY_DISK : os.tmpdir();
-/** Zwykle program z `out/`. Test paczki podaje jej plik startowy, a test obrazu polecenie `docker run`. */
+/** Usually the program from `out/`. The package test gives its launcher, and the image test the `docker run` command. */
 const PACKAGED_PROGRAM = process.env['TERM_CODE_PROGRAM'];
 export const PROGRAM: readonly string[] = PACKAGED_PROGRAM ? [PACKAGED_PROGRAM] : [process.execPath, path.resolve('out/cli.mjs')];
-/** Program otacza każdą klatkę tymi kodami, żeby terminal pokazał ją w całości. */
+/** The program surrounds every frame with these codes, so that the terminal shows it as a whole. */
 const FRAME_START = '\x1b[?2026h',
 	FRAME_END = '\x1b[?2026l';
 
@@ -82,7 +82,7 @@ const mouse =
 	(code: number, final: 'M' | 'm' = 'M') =>
 	({ x, y }: Cell): string =>
 		`\x1b[<${code};${x + 1};${y + 1}${final}`;
-/** Mysz w zapisie SGR, który włącza program. Położenia są liczone od zera. */
+/** The mouse in the SGR notation, which the program turns on. Positions are counted from zero. */
 export const MOUSE = {
 	press: mouse(0),
 	release: mouse(0, 'm'),
@@ -94,12 +94,12 @@ export const MOUSE = {
 	ctrlClick: (cell: Cell): string => mouse(16)(cell) + mouse(16, 'm')(cell),
 	middleClick: (cell: Cell): string => mouse(1)(cell) + mouse(1, 'm')(cell),
 	rightClick: (cell: Cell): string => mouse(2)(cell) + mouse(2, 'm')(cell),
-	/** Przeciąga z jednego miejsca do drugiego. */
+	/** Drags from one place to another. */
 	select: (from: Cell, to: Cell): string => MOUSE.press(from) + MOUSE.drag(to) + MOUSE.release(to),
 	wheelUp: mouse(64),
 	wheelDown: mouse(65),
 	wheelRight: mouse(67),
-	/** Ruch bez wciśniętego przycisku. */
+	/** Movement without a pressed button. */
 	hover: mouse(35),
 };
 
@@ -132,7 +132,7 @@ interface AppOptions {
 	readonly command?: readonly string[];
 }
 
-/** Skróty i ustawienia użytkownika tego programu. */
+/** The shortcuts and settings of this program's user. */
 export const keybindingsFile = ({ data }: Fixture): string => path.join(data, 'User/keybindings.json');
 export const settingsFile = ({ data }: Fixture): string => path.join(data, 'User/settings.json');
 
@@ -142,7 +142,7 @@ function writeUserFile(file: string, content: string): void {
 }
 
 export class App {
-	/** Surowe dane wysłane do terminala. */
+	/** Raw data sent to the terminal. */
 	output = '';
 	private readonly term: InstanceType<typeof xterm.Terminal>;
 	private readonly child: pty.IPty;
@@ -212,25 +212,25 @@ export class App {
 			(_, y) => this.term.buffer.active.getLine(this.term.buffer.active.viewportY + y)?.translateToString(true) ?? '',
 		);
 	}
-	/** Pseudoterminal dzieli klatkę na porcje. Dopóki nie nadejdzie cała, ekran jest mieszanką starej i nowej. */
+	/** A pseudoterminal splits a frame into chunks. Until all of it arrives, the screen is a mix of the old and the new one. */
 	private get isFrameComplete(): boolean {
 		return !this.unparsedChunks && this.output.lastIndexOf(FRAME_END) >= this.output.lastIndexOf(FRAME_START);
 	}
 	get cursor(): { x: number; y: number } {
 		return { x: this.term.buffer.active.cursorX, y: this.term.buffer.active.cursorY };
 	}
-	/** Wiersz z kartami i nagłówkiem paska bocznego, pod paskiem z menu. */
+	/** The line with the tabs and the side bar header, below the menu bar. */
 	get tabs(): string {
 		return this.screen[1]!;
 	}
 	get status(): string {
 		return this.screen.at(-1)!;
 	}
-	/** Komórka, w której zaczyna się tekst, przesunięta o `dx`. */
+	/** The cell where the text starts, shifted by `dx`. */
 	find(text: string, dx = 0): { x: number; y: number } {
 		const y = this.screen.findIndex(line => line.includes(text));
 		if (y < 0) {
-			throw new Error(`Nie ma na ekranie: ${text}\n${this.screen.join('\n')}`);
+			throw new Error(`Not on the screen: ${text}\n${this.screen.join('\n')}`);
 		}
 		return { x: this.screen[y]!.indexOf(text) + dx, y };
 	}
@@ -262,23 +262,23 @@ export class App {
 		const deadline = Date.now() + WAIT_MS;
 		while (!((this.isFrameComplete || this.exitCode !== undefined) && isMet())) {
 			if (Date.now() > deadline) {
-				throw new Error(`Nie doczekano się: ${description}\n${this.screen.join('\n')}`);
+				throw new Error(`Timed out waiting for: ${description}\n${this.screen.join('\n')}`);
 			}
 			await new Promise(resolve => setTimeout(resolve, POLL_MS));
 		}
 	}
 
-	/** Wysyła klawisze i czeka na efekt. */
+	/** Sends keys and waits for the effect. */
 	async press(input: string, expected: string | RegExp | (() => boolean), description?: string): Promise<void> {
 		this.send(input);
 		await this.until(expected, description);
 	}
 	async exited(): Promise<void> {
-		await this.until(() => this.exitCode !== undefined, 'koniec programu');
+		await this.until(() => this.exitCode !== undefined, 'end of the program');
 	}
 }
 
-/** Kolejne teksty wysłane do schowka przez OSC 52. */
+/** Successive texts sent to the clipboard through OSC 52. */
 export const copied = (app: App): string[] =>
 	[...app.output.matchAll(/\x1b\]52;c;([^\x07]*)\x07/g)].map(match => Buffer.from(match[1]!, 'base64').toString());
 
@@ -303,7 +303,7 @@ export async function withApp(
 		if (app.exitCode === undefined) {
 			app.kill('SIGKILL');
 		}
-		// Serwer kończy się sam, gdy zniknie klient; katalog można usunąć dopiero po nim.
+		// The server exits by itself when the client is gone; the folder can be removed only after that.
 		await new Promise(resolve => setTimeout(resolve, 100));
 		fixture.remove();
 	}

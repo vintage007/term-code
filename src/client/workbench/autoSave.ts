@@ -6,12 +6,12 @@ import type { Settings } from '../settings/settings.js';
 const AUTO_SAVE = 'files.autoSave';
 
 export interface AutoSaveHost {
-	/** Wszystkie otwarte pliki. */
+	/** All open files. */
 	documents(): readonly TextDocument[];
 	save(document: TextDocument): Promise<void>;
 }
 
-/** Zapis bez udziału użytkownika według `files.autoSave`. Odpowiada `editorAutoSave.ts` z VS Code. */
+/** Saving without the user according to `files.autoSave`. Corresponds to `editorAutoSave.ts` from VS Code. */
 export class AutoSave extends Disposable {
 	private readonly timers = new Map<TextDocument, NodeJS.Timeout>();
 	private focused: TextDocument | undefined;
@@ -31,23 +31,23 @@ export class AutoSave extends Disposable {
 		this._register(toDisposable(() => this.timers.forEach(timer => clearTimeout(timer))));
 	}
 
-	/** Kiedy zapisuje się ten plik. */
+	/** When this file is saved. */
 	modeFor(document: TextDocument): AutoSaveMode {
 		return this.settings.read(AUTO_SAVE, languageOf(document));
 	}
 
-	/** Terminal ma mówić, kiedy użytkownik przechodzi do innego okna. */
+	/** The terminal should report when the user switches to another window. */
 	get needsWindowFocus(): boolean {
 		return this.host.documents().some(document => ['onFocusChange', 'onWindowChange'].includes(this.modeFor(document)));
 	}
 
-	/** Zmieniła się treść albo plik został zapisany. Każda zmiana odsuwa zapis, żeby nie przerywał pisania. */
+	/** The content changed or the file was saved. Every change postpones the save, so as not to interrupt typing. */
 	update(document: TextDocument): void {
 		this.forget(document);
 		if (canSave(document) && this.modeFor(document) === 'afterDelay') {
 			const save = (): void => {
 				this.forget(document);
-				// Ustawienie mogło się zmienić w trakcie czekania.
+				// The setting may have changed while waiting.
 				if (canSave(document) && this.modeFor(document) === 'afterDelay') {
 					void this.host.save(document);
 				}
@@ -61,11 +61,11 @@ export class AutoSave extends Disposable {
 		this.timers.delete(document);
 	}
 
-	/** Plik, w którym się teraz pisze. Opuszczony zapisuje się, jeśli tak mówi ustawienie. */
+	/** The file being typed in now. One that was left is saved, if the setting says so. */
 	setFocused(document: TextDocument | undefined): void {
 		const previous = this.focused;
 		this.focused = document;
-		// Plik mógł stracić fokus dlatego, że zamknięto jego kartę.
+		// The file may have lost the focus because its tab was closed.
 		const isLeft = previous !== undefined && previous !== document && this.host.documents().includes(previous);
 		if (isLeft && canSave(previous) && this.modeFor(previous) === 'onFocusChange') {
 			void this.host.save(previous);
@@ -86,5 +86,5 @@ export class AutoSave extends Disposable {
 }
 
 const languageOf = ({ editor }: TextDocument): string => editor.model.getLanguageId();
-/** Pliku bez nazwy nie ma gdzie zapisać, a po nieudanym zapisie decyduje użytkownik. */
+/** An untitled file has nowhere to be saved, and after a failed save the user decides. */
 const canSave = (document: TextDocument): boolean => document.isDirty && !document.isUntitled && !document.hasSaveFailed;

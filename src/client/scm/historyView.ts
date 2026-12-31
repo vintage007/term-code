@@ -20,19 +20,19 @@ import { pickRef, type RefCommand } from './refPicker.js';
 import { BRANCH_ICON } from './statusItems.js';
 
 const BACKGROUND = 'sideBar.background';
-/** Dłuższy opis commita odsunąłby jego pliki poza ekran. Cały kopiuje „Copy Commit Message”. */
+/** A longer commit message would push its files off the screen. "Copy Commit Message" copies all of it. */
 const MAX_DETAIL_ROWS = 8;
-/** Nazwy z VS Code (`HistoryItemRefPicker`). */
+/** Names from VS Code (`HistoryItemRefPicker`). */
 const AUTO: RefCommand = { label: 'Auto', description: 'Current history item reference(s)' },
 	ALL: RefCommand = { label: 'All', description: 'All history item references' };
 
 export interface HistoryHost {
 	readonly quickInput: IQuickInputService;
-	/** Przenosi fokus na tę sekcję. */
+	/** Moves the focus to this section. */
 	focus(): void;
-	/** Otwiera menu tam, gdzie naciśnięto przycisk myszy. */
+	/** Opens a menu where the mouse button was pressed. */
 	showMenu(menu: MenuId): void;
-	/** Otwiera menu pod wybranym wierszem. */
+	/** Opens a menu below the selected line. */
 	showMenuAtRow(menu: MenuId): void;
 	openChange(range: CommitRange, change: GitFileChange, moveFocus: boolean): Promise<void>;
 	navigate<T>(action: Promise<T>): Promise<T>;
@@ -40,8 +40,8 @@ export interface HistoryHost {
 }
 
 /**
- * Sekcja „Graph” pod listą zmian: historia commitów z grafem gałęzi. Odpowiada `scmHistoryViewPane.ts` z VS Code. Pliki
- * commita widać po jego rozwinięciu, a porównanie dwóch commitów nad historią.
+ * The "Graph" section below the list of changes: the commit history with a graph of branches. Corresponds to `scmHistoryViewPane.ts` from
+ * VS Code. The files of a commit are visible after it is expanded, and a comparison of two commits above the history.
  */
 export class HistoryView extends Disposable implements ListView {
 	private readonly didChange = this._register(new Emitter<void>());
@@ -59,9 +59,9 @@ export class HistoryView extends Disposable implements ListView {
 	});
 	private readonly viewport = new ListViewport();
 	private scope: GitHistoryScope = 'auto';
-	/** Gałęzie i tagi, dla których wczytano historię. */
+	/** The branches and tags for which the history was loaded. */
 	private loadedVersion: string | undefined;
-	/** Commity, dla których powstał graf. Liczy się go tylko po ich zmianie. */
+	/** The commits for which the graph was made. It is computed only after they change. */
 	private laidOut: readonly GitCommit[] | undefined;
 	private nodes: readonly GraphNode[] = [];
 	private width = 0;
@@ -89,17 +89,17 @@ export class HistoryView extends Disposable implements ListView {
 		const { focused } = this.list;
 		return focused instanceof CommitRow ? focused : undefined;
 	}
-	/** Wiersz sekcji, w którym jest wybrana pozycja w ostatniej klatce. */
+	/** The line of the section with the selected item in the last frame. */
 	get focusedRow(): number {
 		return Math.max(0, Math.min(this.visibleRows - 1, this.list.focusedIndex - this.viewport.firstVisible));
 	}
 
-	//#region Wczytywanie
+	//#region Loading
 	private sync(): void {
 		const { status, state } = this.repository;
 		if (!status) {
 			if (state.kind !== 'error') {
-				// Otwarto inny katalog. Po błędzie, zwykle chwilowym, historia zostaje.
+				// Another folder was opened. After an error, usually a temporary one, the history stays.
 				this.reset();
 			}
 		} else if (this.isExpanded && status.refsVersion !== this.loadedVersion) {
@@ -121,12 +121,12 @@ export class HistoryView extends Disposable implements ListView {
 		const { commits, error, isLoading, isCut, hasMore } = this.pages,
 			{ status } = this.repository;
 		if (error !== undefined && typeof this.scope === 'object') {
-			// Wybranej gałęzi już nie ma.
+			// The chosen branch no longer exists.
 			this.changeScope('auto');
 			return;
 		}
 		if (error !== undefined) {
-			// Przy następnej zmianie w repozytorium spróbujemy jeszcze raz.
+			// We will try again after the next change in the repository.
 			this.loadedVersion = undefined;
 		}
 		if (status && commits !== this.laidOut) {
@@ -149,7 +149,7 @@ export class HistoryView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Pyta, czyją historię pokazać. W VS Code można wybrać kilka gałęzi naraz. */
+	/** Asks whose history to show. In VS Code several branches can be chosen at once. */
 	async pickScope(): Promise<void> {
 		const choice = await pickRef(this.host.quickInput, 'Select the branch or tag to view', this.repository.refs(), [AUTO, ALL]);
 		if (choice) {
@@ -169,8 +169,8 @@ export class HistoryView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Działania
-	/** Pokazuje pliki, którymi różnią się dwa commity. */
+	//#region Actions
+	/** Shows the files in which two commits differ. */
 	async showComparison(range: CommitRange): Promise<void> {
 		this.list.setComparison(range);
 		this.viewport.follow();
@@ -186,7 +186,7 @@ export class HistoryView extends Disposable implements ListView {
 		this.changeList(() => this.list.setComparison(undefined));
 	}
 
-	/** `Enter` albo kliknięcie: rozwija commit, a zmianę w pliku pokazuje obok. */
+	/** `Enter` or a click: expands a commit, and shows a change in a file next to it. */
 	async openFocused(moveFocus: boolean): Promise<void> {
 		const { focused } = this.list;
 		if (focused.kind === 'change') {
@@ -199,7 +199,7 @@ export class HistoryView extends Disposable implements ListView {
 			await this.expand(focused);
 		}
 	}
-	/** Spacja: pokazuje, co można zrobić z commitem, czyją historię wybrać, a zmianę bez przenoszenia fokusu. */
+	/** The space bar: shows what can be done with a commit, whose history to choose, and a change without moving the focus. */
 	async previewFocused(): Promise<void> {
 		const { kind } = this.list.focused;
 		if (kind === 'commit') {
@@ -233,12 +233,12 @@ export class HistoryView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Lista
-	/** Wybiera pierwszy wiersz, bo fokus przyszedł z góry. */
+	//#region List
+	/** Selects the first line, because the focus came from above. */
 	focusFirst(): void {
 		this.changeList(() => this.list.focus(this.list.rows[0]));
 	}
-	/** Zwraca `false`, gdy wyżej nie ma już nic. */
+	/** Returns `false` when there is nothing above any more. */
 	moveBy(delta: number): boolean {
 		const hasMoved = this.list.move(delta);
 		this.changeList(() => undefined);
@@ -253,7 +253,7 @@ export class HistoryView extends Disposable implements ListView {
 		this.loadMoreAtEnd(this.viewport.firstVisible + this.visibleRows - 1);
 		this.didChange.fire();
 	}
-	/** Starsze commity wczytują się same, gdy lista dojdzie do końca, jak w VS Code. */
+	/** Older commits load by themselves when the list reaches its end, as in VS Code. */
 	private loadMoreAtEnd(lastVisible: number): void {
 		if (lastVisible >= this.list.rows.length - 1) {
 			void this.pages.loadMore();
@@ -281,7 +281,7 @@ export class HistoryView extends Disposable implements ListView {
 		this.didChange.fire();
 	}
 
-	/** Zastępuje dymek z VS Code: identyfikator, autor, wiek, wszystkie gałęzie i tagi oraz opis. */
+	/** Replaces the tooltip from VS Code: the identifier, author, age, all branches and tags, and the message. */
 	private details(node: GraphNode): string[] {
 		const { id, author, date, message } = node.commit,
 			width = detailWidth(this.width, node);
@@ -294,7 +294,7 @@ export class HistoryView extends Disposable implements ListView {
 	}
 	//#endregion
 
-	//#region Rysowanie
+	//#region Drawing
 	render(width: number, rows: number, hasFocus: boolean): Row[] {
 		if (width !== this.width) {
 			this.width = width;
@@ -324,7 +324,7 @@ export class HistoryView extends Disposable implements ListView {
 		});
 	}
 
-	/** Kliknięcie robi to samo co `Enter`, ale fokus przenosi dopiero podwójne. */
+	/** A click does the same as `Enter`, but only a double click moves the focus. */
 	private rowTarget(row: HistoryRow): MouseTarget {
 		return {
 			press: ({ button }) => {
@@ -336,7 +336,7 @@ export class HistoryView extends Disposable implements ListView {
 				}
 			},
 			click: ({ clicks }) => {
-				// Drugie kliknięcie w commit zwinęłoby to, co rozwinęło pierwsze.
+				// The second click on a commit would collapse what the first one expanded.
 				if (row.kind !== 'note' && (clicks === 1 || row.kind === 'change')) {
 					this.host.run(this.host.navigate(this.openFocused(clicks > 1)));
 				}

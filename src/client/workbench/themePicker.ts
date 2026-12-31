@@ -11,7 +11,7 @@ const KINDS: Readonly<Record<ThemeEntry['uiTheme'], string>> = {
 };
 const ORDER = Object.keys(KINDS);
 
-/** Lista motywów. Zaznaczony widać od razu w całym oknie, a rezygnacja przywraca poprzedni. */
+/** The list of themes. The selected one is visible right away in the whole window, and canceling restores the previous one. */
 export async function pickTheme(theme: Theme, settings: Settings, quickInput: IQuickInputService): Promise<void> {
 	const items = theme.entries
 		.toSorted((a, b) => ORDER.indexOf(a.uiTheme) - ORDER.indexOf(b.uiTheme) || a.label.localeCompare(b.label))

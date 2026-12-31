@@ -1,4 +1,4 @@
-/** Liczba kolorów, które potrafi pokazać terminal. */
+/** The number of colors that the terminal can show. */
 export type ColorMode = 'none' | '16' | '256' | 'truecolor';
 
 const TRUECOLOR_PROGRAMS = new Set(['iTerm.app', 'WezTerm', 'ghostty', 'vscode']);
@@ -11,7 +11,7 @@ export function detectColorMode(env: NodeJS.ProcessEnv): ColorMode {
 	if (/^(truecolor|24bit)$/.test(env['COLORTERM'] ?? '') || term.endsWith('-direct')) {
 		return 'truecolor';
 	}
-	// W tmux o kolorach decyduje tmux, a nie program, w którym działa.
+	// In tmux, tmux decides about the colors, not the program it runs in.
 	if (!env['TMUX'] && TRUECOLOR_PROGRAMS.has(env['TERM_PROGRAM'] ?? '')) {
 		return 'truecolor';
 	}
@@ -20,13 +20,13 @@ export function detectColorMode(env: NodeJS.ProcessEnv): ColorMode {
 
 type Rgb = readonly [number, number, number];
 
-/** Najmniejszy stosunek jasności, przy którym WCAG uznaje większy tekst za czytelny. */
+/** The smallest contrast ratio at which WCAG considers larger text readable. */
 const MIN_CONTRAST = 3;
 const WHITE = '#ffffff',
 	BLACK = '#000000';
 const readable = new Map<string, string>();
 
-/** Stosunek jasności dwóch kolorów według WCAG, od 1 do 21. */
+/** The contrast ratio of two colors according to WCAG, from 1 to 21. */
 export function contrast(a: string, b: string): number {
 	const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
 	return (high + 0.05) / (low + 0.05);
@@ -40,7 +40,7 @@ function luminance(hex: string): number {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Kolor tekstu, a gdy na tym tle go nie widać, biały albo czarny. */
+/** The text color, or white or black when it cannot be seen on this background. */
 export function readableOn(background: string, text: string): string {
 	const key = text + background;
 	let color = readable.get(key);
@@ -53,7 +53,7 @@ export function readableOn(background: string, text: string): string {
 
 const parse = (hex: string): Rgb => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb;
 
-/** Standardowa paleta xterm. */
+/** The standard xterm palette. */
 const BASIC: readonly Rgb[] = [
 	[0, 0, 0],
 	[205, 0, 0],
@@ -91,7 +91,7 @@ function to16(color: Rgb): number {
 
 const cache = new Map<string, string>();
 
-/** Kod SGR koloru `#rrggbb`; pusty, gdy terminal ma działać bez kolorów. */
+/** The SGR code of the color `#rrggbb`; empty when the terminal should work without colors. */
 export function colorCode(hex: string, layer: 'fg' | 'bg', mode: ColorMode): string {
 	const key = `${mode}${layer}${hex}`;
 	let code = cache.get(key);

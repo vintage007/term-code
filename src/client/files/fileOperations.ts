@@ -7,20 +7,20 @@ import { cleanFileName, nextCopyName } from './fileNames.js';
 import { NameEdit } from './nameEdit.js';
 
 export interface FileOperationsHost extends FileMoverHost {
-	/** Drzewo plików, o ile jest otwarty katalog. */
+	/** The file tree, if a folder is open. */
 	explorer(): Explorer | undefined;
 	hasExplorerFocus(): boolean;
-	/** Pokazuje eksplorator i przenosi do niego fokus. */
+	/** Shows the Explorer and moves the focus to it. */
 	focusExplorer(): void;
-	/** Plik na aktywnej karcie. */
+	/** The file on the active tab. */
 	activeFile(): URI | undefined;
 	openFile(file: URI): Promise<unknown>;
 	openUntitled(): void;
-	/** Czy pytać przed przeniesieniem przeciągniętej pozycji. */
+	/** Whether to ask before moving a dragged item. */
 	confirmsDrop(): boolean;
-	/** Zapamiętuje, żeby więcej o to nie pytać. */
+	/** Remembers not to ask about this again. */
 	stopConfirmingDrop(): Promise<void>;
-	/** Klawisze naciśnięte przed końcem zmiany poczekają na jej wynik. */
+	/** Keys pressed before the change ends wait for its result. */
 	navigate<T>(change: Promise<T>): Promise<T>;
 	ask(message: string, detail: string, buttons: readonly string[]): Promise<string | undefined>;
 	showStatus(message: string): void;
@@ -35,29 +35,29 @@ const DELETE = 'Delete',
 	CANCEL = 'Cancel';
 const IRREVERSIBLE = 'This action is irreversible!';
 
-/** Jak przenieść pozycję: zwykle, a po pytaniu także zastępując to, co zajmuje jej miejsce, albo łącząc katalogi. */
+/** How to move an item: normally, or, after a question, also replacing what takes its place or merging the folders. */
 type MoveMode = 'move' | 'replace' | 'merge';
-/** Pozycja czekająca na wklejenie. */
+/** An item waiting to be pasted. */
 interface PasteSource {
 	readonly item: ExplorerItem;
-	/** Wklejenie ją przeniesie, zamiast skopiować. */
+	/** Pasting will move it instead of copying it. */
 	readonly isCut: boolean;
 }
-/** W docelowym katalogu jest już pozycja o tej nazwie. */
+/** The target folder already has an item with this name. */
 interface MoveConflict {
-	/** Oba są katalogami. */
+	/** Both are folders. */
 	readonly canMerge: boolean;
 }
 
 const isSame = (a: ExplorerItem, b: ExplorerItem): boolean => a.uri.toString() === b.uri.toString();
 
 /**
- * Tworzenie, kopiowanie, przenoszenie, zmiana nazwy i usuwanie plików w drzewie. Odpowiada `fileActions.ts` z VS Code,
- * który działa tylko w przeglądarce.
+ * Creating, copying, moving, renaming and deleting files in the tree. Corresponds to `fileActions.ts` from VS Code, which works only in a
+ * browser.
  */
 export class FileOperations {
 	private readonly mover: FileMover;
-	/** Zostaje po otwarciu innego katalogu, więc można wkleić plik z poprzedniego. */
+	/** Stays after another folder is opened, so a file from the previous one can be pasted. */
 	private pasteSource: PasteSource | undefined;
 
 	constructor(
@@ -67,7 +67,7 @@ export class FileOperations {
 		this.mover = new FileMover(host);
 	}
 
-	/** Pyta o nazwę w drzewie, w zaznaczonym katalogu albo obok zaznaczonego pliku. */
+	/** Asks for a name in the tree, in the selected folder or next to the selected file. */
 	async create(isDirectory: boolean): Promise<void> {
 		const explorer = this.host.explorer();
 		if (!explorer) {
@@ -95,7 +95,7 @@ export class FileOperations {
 		}
 	}
 
-	/** Pozycja, którą przeniesie wklejenie. */
+	/** The item that pasting will move. */
 	get cutItem(): ExplorerItem | undefined {
 		return this.pasteSource?.isCut ? this.pasteSource.item : undefined;
 	}
@@ -103,7 +103,7 @@ export class FileOperations {
 		return this.pasteSource !== undefined;
 	}
 
-	/** Wybiera zaznaczoną pozycję do przeniesienia. Na dysku nic się nie zmienia aż do wklejenia. */
+	/** Chooses the selected item to be moved. Nothing changes on disk until it is pasted. */
 	cut(): void {
 		this.selectForPaste(true);
 	}
@@ -118,7 +118,7 @@ export class FileOperations {
 		}
 	}
 
-	/** Przenosi wyciętą albo kopiuje skopiowaną pozycję do zaznaczonego katalogu lub do tego, w którym leży zaznaczony plik. */
+	/** Moves the cut item or copies the copied one to the selected folder or to the one that contains the selected file. */
 	async paste(): Promise<void> {
 		const explorer = this.host.explorer(),
 			source = this.pasteSource;
@@ -127,7 +127,7 @@ export class FileOperations {
 		}
 		const { item, isCut } = source,
 			selected = explorer.focused ?? explorer.root,
-			// Zaraz po skopiowaniu katalog jest nadal zaznaczony, a kopia ma stanąć obok niego.
+			// Right after copying, the folder is still selected, and the copy should go next to it.
 			folder = isSame(selected, item) ? (selected.parent ?? selected) : folderOf(selected);
 		if (isCut) {
 			this.pasteSource = undefined;
@@ -141,7 +141,7 @@ export class FileOperations {
 		}
 	}
 
-	/** Przenosi pozycję przeciągniętą myszą. Zwykle pyta, bo łatwo puścić przycisk nad innym katalogiem. */
+	/** Moves an item dragged with the mouse. It usually asks, because it is easy to release the button over a different folder. */
 	async drop(item: ExplorerItem, folder: ExplorerItem): Promise<void> {
 		const explorer = this.host.explorer();
 		if (!explorer || !(await this.confirmDrop(item, folder))) {
@@ -157,7 +157,7 @@ export class FileOperations {
 		const question = `Are you sure you want to move '${item.name}' into '${folder.name}'?`,
 			answer = await this.host.ask(question, '', [MOVE, MOVE_ALWAYS, CANCEL]);
 		if (answer === MOVE_ALWAYS) {
-			// Zgoda na to przeniesienie obowiązuje także wtedy, gdy nie udało się jej zapamiętać.
+			// The approval for this move holds also when it could not be remembered.
 			await this.host.stopConfirmingDrop().catch(error => this.host.reportError(error.message));
 		}
 		return answer === MOVE || answer === MOVE_ALWAYS;
@@ -165,7 +165,7 @@ export class FileOperations {
 
 	async delete(): Promise<void> {
 		const explorer = this.host.explorer();
-		// Bez czekania, żeby pytanie zasłoniło listę przed następnym klawiszem.
+		// Without waiting, so that the question covers the list before the next key.
 		const item = this.host.hasExplorerFocus() ? explorer?.focused : explorer && (await this.host.navigate(this.selectedItem(explorer)));
 		if (!explorer || !this.canChange(item)) {
 			return;
@@ -181,7 +181,7 @@ export class FileOperations {
 		}
 	}
 
-	/** Enter zatwierdza nazwę, a Escape z niej rezygnuje. Tab nie ma dokąd przejść. Pozostałe klawisze edytują pole. */
+	/** Enter confirms the name and Escape gives it up. Tab has nowhere to go. The other keys edit the field. */
 	handleInput(event: InputEvent): boolean {
 		const explorer = this.host.explorer(),
 			edit = explorer?.edit;
@@ -215,16 +215,16 @@ export class FileOperations {
 		}
 	}
 
-	/** Pozycja, której dotyczą polecenia: zaznaczona w eksploratorze, a poza nim aktywny plik. */
+	/** The item that commands concern: the one selected in the Explorer, and outside it the active file. */
 	private async selectedItem(explorer: Explorer): Promise<ExplorerItem | undefined> {
 		const file = this.host.activeFile();
 		return this.host.hasExplorerFocus() || !file ? explorer.focused : explorer.reveal(file);
 	}
 
-	/** Otwartego katalogu nie można zmienić z jego wnętrza. */
+	/** The open folder cannot be changed from inside itself. */
 	private canChange(item: ExplorerItem | undefined): item is ExplorerItem {
 		if (!item) {
-			// Np. aktywny plik z katalogu `.git`, którego drzewo nie pokazuje.
+			// E.g. the active file from the `.git` folder, which the tree does not show.
 			this.host.reportError('Select a file or folder in the explorer first.');
 		}
 		return item?.parent !== undefined;
@@ -267,12 +267,12 @@ export class FileOperations {
 		}
 	}
 
-	/** Zajętą nazwę zmienia na `a copy.txt`, więc niczego nie zastępuje. */
+	/** Changes a taken name to `a copy.txt`, so it replaces nothing. */
 	private async copyInto(explorer: Explorer, { uri, name, isDirectory }: ExplorerItem, folder: ExplorerItem): Promise<void> {
 		const { files } = this.host;
 		this.host.showStatus(`Copying '${name}'...`);
 		try {
-			// Kopia ma zawierać cały trwający zapis.
+			// The copy should contain the whole save in progress.
 			await Promise.all(this.host.documentsIn(uri).map(document => document.whenSaved()));
 			let copyName = name;
 			while (await files.exists(URI.joinPath(folder.uri, copyName))) {
@@ -287,7 +287,7 @@ export class FileOperations {
 		this.host.showStatus('');
 	}
 
-	/** Przenosi do innego katalogu. Gdy nazwa jest w nim zajęta, pyta, co zrobić. */
+	/** Moves to another folder. When the name is taken there, asks what to do. */
 	private async moveInto(explorer: Explorer, item: ExplorerItem, folder: ExplorerItem): Promise<void> {
 		const target = URI.joinPath(folder.uri, item.name);
 		try {
@@ -301,7 +301,7 @@ export class FileOperations {
 		}
 	}
 
-	/** Bez wyniku pozycja jest już przeniesiona. Inaczej jej nazwa jest zajęta. */
+	/** Without a result the item is already moved. Otherwise its name is taken. */
 	private async moveOrFindConflict(explorer: Explorer, item: ExplorerItem, target: URI): Promise<MoveConflict | undefined> {
 		try {
 			await this.move(explorer, item, target, 'move');
@@ -331,7 +331,7 @@ export class FileOperations {
 		return answer === MERGE ? 'merge' : answer === REPLACE ? 'replace' : undefined;
 	}
 
-	/** Przenosi pozycję i pokazuje ją w nowym miejscu. */
+	/** Moves an item and shows it in its new place. */
 	private async move(explorer: Explorer, item: ExplorerItem, target: URI, mode: MoveMode): Promise<void> {
 		const { uri, isExpanded } = item;
 		await (mode === 'merge' ? this.mover.merge(uri, target) : this.mover.move(uri, target, { overwrite: mode === 'replace' }));
@@ -352,7 +352,7 @@ export class FileOperations {
 			this.host.reportError(`Unable to delete '${item.name}': ${error.message}`);
 		}
 		this.host.showStatus('');
-		// Także po błędzie, bo część zawartości katalogu mogła już zniknąć.
+		// Also after an error, because part of the folder's contents may already be gone.
 		await explorer.load(item.parent!);
 		const { items } = explorer;
 		if (!items.includes(item)) {
@@ -362,7 +362,7 @@ export class FileOperations {
 }
 
 function deleteQuestion({ name, isDirectory, isSymbolicLink }: ExplorerItem): string {
-	// Usunięcie dowiązania nie rusza katalogu, na który wskazuje.
+	// Removing a link does not touch the folder it points to.
 	const contents = isDirectory && !isSymbolicLink ? ' and its contents' : '';
 	return `Are you sure you want to permanently delete '${name}'${contents}?`;
 }

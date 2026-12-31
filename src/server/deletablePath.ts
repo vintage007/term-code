@@ -1,8 +1,8 @@
 import * as path from 'node:path';
 
 /**
- * Ścieżka, którą wolno usunąć razem z zawartością. Bez ukośnika na końcu, bo ten wskazywałby katalog docelowy zamiast
- * dowiązania. Odmawia dla katalogu głównego, niezależnie od tego, co przysłał klient.
+ * A path that may be deleted together with its contents. Without a slash at the end, because it would point to the target folder instead of
+ * the link. Refuses the root folder, no matter what the client sent.
  */
 export function deletablePath(filePath: string): string {
 	const file = path.resolve(filePath);

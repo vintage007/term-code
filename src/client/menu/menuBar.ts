@@ -11,20 +11,20 @@ export interface MenuBarHost {
 	readonly contextKeys: ContextKeyService;
 	readonly keybindings: IKeybindingService;
 	readonly commands: ICommandService;
-	/** Skrót polecenia, który działa w bieżącym miejscu. */
+	/** The command's shortcut that works at the current place. */
 	keyLabel(command: string): string;
-	/** `context` to miejsce, na którym otwarto menu, np. karta. */
+	/** `context` is the place on which the menu was opened, e.g. a tab. */
 	run(command: string, context: unknown): void;
 }
 
 const MNEMONIC_MARK = '&&';
 
-/** Menu z paska na górze okna. */
+/** The menus on the bar at the top of the window. */
 export interface BarMenu {
 	readonly id: MenuId;
 	readonly name: string;
 }
-/** Od lewej, w kolejności z VS Code (`menubar.contribution.ts`). */
+/** From the left, in the order from VS Code (`menubar.contribution.ts`). */
 export const BAR_MENUS: readonly BarMenu[] = [
 	{ id: MenuId.MenubarFileMenu, name: 'File' },
 	{ id: MenuId.MenubarEditMenu, name: 'Edit' },
@@ -32,18 +32,17 @@ export const BAR_MENUS: readonly BarMenu[] = [
 ];
 
 /**
- * Otwarte menu: jedno z paska albo menu pod prawym przyciskiem myszy. Pozycje, ich kolejność i dostępność podaje rejestr
- * menu z VS Code.
+ * An open menu: one from the bar or a right-click menu. The items, their order and availability come from the menu registry of VS Code.
  */
 export class MenuBar implements MenuState {
 	private readonly menus: MenuService;
 	private items: readonly MenuEntry[] | undefined;
 	private focusedIndex = 0;
 	private context: unknown;
-	/** Otwarte menu z paska. Menu pod prawym przyciskiem nim nie jest. */
+	/** An open menu from the bar. A right-click menu is not one. */
 	barMenu: BarMenu | undefined;
 	readonly viewport = new ListViewport();
-	/** Tu ma być lewy górny róg menu, o ile się tam zmieści. */
+	/** The top left corner of the menu should be here, if it fits. */
 	origin: Point = { x: 0, y: 0 };
 
 	constructor(private readonly host: MenuBarHost) {
@@ -53,7 +52,7 @@ export class MenuBar implements MenuState {
 	get isOpen(): boolean {
 		return this.items !== undefined;
 	}
-	/** Pozycje otwartego menu. */
+	/** The items of the open menu. */
 	get entries(): readonly MenuEntry[] {
 		return this.items ?? [];
 	}
@@ -61,13 +60,13 @@ export class MenuBar implements MenuState {
 		return this.items?.[this.focusedIndex];
 	}
 
-	/** Menu wisi pod swoją nazwą na pasku. */
+	/** The menu hangs below its name on the bar. */
 	openBarMenu(menu = BAR_MENUS[0]!): void {
 		const x = BAR_MENUS.slice(0, BAR_MENUS.indexOf(menu)).reduce((sum, { name }) => sum + barMenuWidth(name), 0);
 		this.open(menu.id, { x, y: TITLE_BAR_ROWS });
 		this.barMenu = menu;
 	}
-	/** Dostępność pozycji zależy od miejsca, w którym był fokus. */
+	/** The availability of an item depends on the place that had the focus. */
 	open(menu: MenuId, origin: Point, context?: unknown): void {
 		const groups = this.menus.getMenuActions(menu, this.host.contextKeys);
 		this.barMenu = undefined;
@@ -93,7 +92,7 @@ export class MenuBar implements MenuState {
 		this.context = undefined;
 	}
 
-	/** Uruchamia dopiero puszczenie przycisku. Po „Exit” trafiłoby ono już do powłoki użytkownika. */
+	/** Only releasing the button runs it. After "Exit" the release would already reach the user's shell. */
 	readonly target = (entry: MenuEntry): MouseTarget => {
 		const focus = (): void => {
 			if (entry.isEnabled) {
@@ -111,7 +110,7 @@ export class MenuBar implements MenuState {
 		};
 	};
 
-	/** Gdy menu jest otwarte, wszystkie klawisze należą do niego. */
+	/** When a menu is open, all keys belong to it. */
 	handleKey({ key, alt, ctrl }: KeyEvent): void {
 		if (key === 'escape' || key === 'f10') {
 			this.close();
@@ -132,7 +131,7 @@ export class MenuBar implements MenuState {
 		}
 	}
 
-	/** Litera wybiera pozycję. Gdy ma ją kilka pozycji, tylko przechodzi do następnej z nich, jak w VS Code. */
+	/** A letter chooses an item. When several items have it, it only goes to the next of them, as in VS Code. */
 	pressMnemonic(char: string): void {
 		const matching = this.entries.filter(
 			({ isEnabled, label, mnemonic }) => isEnabled && label[mnemonic]?.toLowerCase() === char.toLowerCase(),
@@ -147,7 +146,7 @@ export class MenuBar implements MenuState {
 		}
 	}
 
-	/** Pomija niedostępne pozycje i przechodzi przez końce listy. */
+	/** Skips unavailable items and wraps around the ends of the list. */
 	private move(delta: 1 | -1): void {
 		const count = this.entries.length;
 		for (let i = 1; i <= count; i++) {
@@ -173,7 +172,10 @@ export class MenuBar implements MenuState {
 	}
 }
 
-/** Część poleceń ma w menu inną nazwę niż w palecie, np. „Column Selection Mode” zamiast „Toggle Column Selection Mode”. */
+/**
+ * Some commands have a different name in the menu than in the palette, e.g. "Column Selection Mode" instead of "Toggle Column Selection
+ * Mode".
+ */
 function menuTitle({ title }: MenuItemAction['item'] | SubmenuItemAction['item']): string {
 	return typeof title === 'string' ? title : (title.mnemonicTitle ?? title.value);
 }

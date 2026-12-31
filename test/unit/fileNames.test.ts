@@ -4,7 +4,7 @@ import { cleanFileName, nextCopyName, validateFileName } from '../../src/client/
 
 const isTaken = (name: string): boolean => name === 'zajęta.txt';
 
-describe('nazwy plików', () => {
+describe('file names', () => {
 	for (const [name, expected] of [
 		['a.txt', undefined],
 		['.ukryty', undefined],
@@ -23,7 +23,7 @@ describe('nazwy plików', () => {
 		['a/./b', /not valid/],
 		['x'.repeat(256), /not valid/],
 	] as const) {
-		it(`${JSON.stringify(name.slice(0, 20))}: ${expected ? 'błąd' : 'poprawna'}`, () => {
+		it(`${JSON.stringify(name.slice(0, 20))}: ${expected ? 'error' : 'valid'}`, () => {
 			const problem = validateFileName(name, isTaken);
 			if (expected) {
 				assert.match(problem!.message, expected);
@@ -34,18 +34,18 @@ describe('nazwy plików', () => {
 		});
 	}
 
-	it('o spacjach na brzegu tylko ostrzega', () => {
+	it('only warns about spaces at the edge', () => {
 		assert.deepEqual(validateFileName(' a.txt', isTaken), {
 			message: 'Leading or trailing whitespace detected in file or folder name.',
 			isError: false,
 		});
 	});
 
-	it('usuwa tabulatory z brzegów i ukośniki z końca', () => assert.equal(cleanFileName('\ta b/c//'), 'a b/c'));
+	it('removes tabs from the edges and slashes from the end', () => assert.equal(cleanFileName('\ta b/c//'), 'a b/c'));
 });
 
-describe('nazwy kopii', () => {
-	// Przypadki z `fileActions.test.ts` w VS Code.
+describe('names of copies', () => {
+	// Cases from `fileActions.test.ts` in VS Code.
 	for (const [name, isDirectory, expected] of [
 		['test.js', false, 'test copy.js'],
 		['test copy.js', false, 'test copy 2.js'],
@@ -63,6 +63,6 @@ describe('nazwy kopii', () => {
 		['test copy 0', true, 'test copy'],
 		['test copy 1', true, 'test copy 2'],
 	] as const) {
-		it(`${name} (${isDirectory ? 'katalog' : 'plik'}) -> ${expected}`, () => assert.equal(nextCopyName(name, isDirectory), expected));
+		it(`${name} (${isDirectory ? 'folder' : 'file'}) -> ${expected}`, () => assert.equal(nextCopyName(name, isDirectory), expected));
 	}
 });

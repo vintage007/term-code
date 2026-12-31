@@ -1,4 +1,4 @@
-/** Okno wyboru pliku i katalogu, którego VS Code używa przy pracy zdalnej. Działa bez przeglądarki. */
+/** The file and folder picker that VS Code uses for remote work. It works without a browser. */
 export { setInsertTextHandler } from './overrides/window.js';
 export type { IModelService } from 'vs/editor/common/services/model.js';
 export type { IAccessibilityService } from 'vs/platform/accessibility/common/accessibility.js';

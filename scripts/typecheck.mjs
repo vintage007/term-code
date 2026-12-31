@@ -1,9 +1,9 @@
-// Sprawdza typy naszego kodu. Pliki VS Code też są analizowane, ale mają własną konfigurację, więc ich błędów nie zgłaszamy.
+// Checks the types of our code. VS Code files are analyzed too, but they have their own configuration, so we do not report their errors.
 import { spawnSync } from 'node:child_process';
 
 /**
- * Tyle sterty ma Node na małym runnerze CI. Ten sam limit wszędzie sprawia, że import, który przez typy wciąga
- * zbyt dużą część VS Code, psuje sprawdzenie już na komputerze autora.
+ * This is how much heap Node has on a small CI runner. The same limit everywhere means that an import which, through types, pulls in too
+ * much of VS Code breaks the check already on the author's computer.
  */
 const MAX_HEAP_MB = 2048;
 
@@ -26,7 +26,7 @@ if (ours.length) {
 	console.error(ours.join('\n'));
 }
 if (status !== 0 && !stdout) {
-	console.error(`tsc nie uruchomił się poprawnie\n${stderr}`);
+	console.error(`tsc did not run correctly\n${stderr}`);
 	process.exit(1);
 }
 process.exit(ours.length ? 1 : 0);

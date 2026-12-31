@@ -15,7 +15,7 @@ function load(file: string): { colors: Record<string, string>; tokenColors: IRaw
 
 const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
 
-/** Terminal nie ma przezroczystości, więc kolor z kanałem alfa mieszamy z tłem. */
+/** The terminal has no transparency, so we blend a color with an alpha channel with the background. */
 function blend(color: string, over: string): string {
 	if (color.length !== 9) { return color.toLowerCase(); }
 	const alpha = channel(color, 3) / 255;

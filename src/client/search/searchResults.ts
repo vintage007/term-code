@@ -10,12 +10,12 @@ import {
 } from '../../upstream/textSearch.js';
 import { withPlainLineEnds, type Replacement } from '../editor/document.js';
 
-/** Najdłuższy fragment wiersza na liście wyników, jak w VS Code. */
+/** The longest part of a line on the list of results, as in VS Code. */
 const MAX_PREVIEW_CHARS = 250;
 
 /**
- * Trafienie. Odpowiada `searchTreeModel/match.ts` z VS Code; ten moduł przez same typy wczytuje cały czat i notatniki,
- * co podwaja pamięć potrzebną do sprawdzenia typów.
+ * A match. Corresponds to `searchTreeModel/match.ts` from VS Code; that module loads the whole chat and notebooks through types alone,
+ * which doubles the memory needed to check types.
  */
 export class Match {
 	private readonly text: string;
@@ -24,7 +24,7 @@ export class Match {
 
 	constructor(
 		readonly file: FileResult,
-		/** Wiersze podglądu; `preview` wskazuje w nich trafienie, a `source` w pliku. */
+		/** The lines of the preview; `preview` points to the match in them, and `source` in the file. */
 		private readonly lines: readonly string[],
 		private readonly preview: TextRange,
 		source: TextRange,
@@ -32,7 +32,7 @@ export class Match {
 		const { startLineNumber, startColumn, endLineNumber, endColumn } = source;
 		this.matchRange = new Range(startLineNumber + 1, startColumn + 1, endLineNumber + 1, endColumn + 1);
 		const matched = lines.slice(preview.startLineNumber, preview.endLineNumber + 1);
-		// Najpierw koniec: w jednym wierszu obcięcie początku przesunęłoby kolumny.
+		// The end first: within one line, cutting the start would shift the columns.
 		matched[matched.length - 1] = matched.at(-1)!.slice(0, preview.endColumn);
 		matched[0] = matched[0]!.slice(preview.startColumn);
 		this.text = matched.join('\n');
@@ -46,12 +46,12 @@ export class Match {
 		return this.matchRange;
 	}
 
-	/** Całe wiersze, w których jest trafienie. */
+	/** The whole lines that contain the match. */
 	get matchedLines(): readonly string[] {
 		return this.lines.slice(this.preview.startLineNumber, this.preview.endLineNumber + 1);
 	}
 
-	/** Pierwszy wiersz trafienia z tym, co je otacza. */
+	/** The first line of the match with what surrounds it. */
 	get excerpt(): { readonly before: string; readonly inside: string; readonly after: string } {
 		const line = this.lines[this.preview.startLineNumber]!,
 			{ startColumn, endColumn, startLineNumber, endLineNumber } = this.preview,
@@ -67,7 +67,7 @@ export class Match {
 		return { range: this.matchRange, expected: this.text, text: this.replaceString };
 	}
 
-	/** Wyrażenie, które sprawdza też otoczenie, np. `a(?=b)`, pasuje dopiero do całego wiersza, a `$` nie pasuje przed `\r`. */
+	/** An expression that also checks the surroundings, e.g. `a(?=b)`, matches only the whole line, and `$` does not match before `\r`. */
 	get replaceString(): string {
 		const { replacePattern, preserveCase } = this.file.results,
 			context = this.lines.join('\n');
@@ -118,7 +118,7 @@ export class FileResult {
 		this.add(results);
 	}
 
-	/** Usunięte trafienie nie wraca po ponownym przeszukaniu pliku. */
+	/** A removed match does not come back after the file is searched again. */
 	dismiss(match: Match): void {
 		this.dismissed.add(match.id());
 		this.found.delete(match.id());
@@ -127,14 +127,14 @@ export class FileResult {
 
 export type ResultItem = FileResult | Match;
 
-/** Wyniki jednego wyszukiwania w kolejności ścieżek, jako lista z rozwijanymi plikami. */
+/** The results of one search in the order of paths, as a list with expandable files. */
 export class SearchResults {
 	private readonly files: FileResult[] = [];
 	private readonly byPath = new Map<string, FileResult>();
 	private visible: ResultItem[] | undefined;
 	private focusedItem: ResultItem | undefined;
 	private replaceText = '';
-	/** Szukanie się nie skończyło, więc trafień może być więcej. */
+	/** The search did not finish, so there may be more matches. */
 	isIncomplete = true;
 	preserveCase = false;
 	replacePattern: ReplacePattern;
@@ -156,7 +156,7 @@ export class SearchResults {
 	get matchCount(): number {
 		return this.files.reduce((sum, file) => sum + file.count, 0);
 	}
-	/** Widoczne wiersze od góry do dołu. */
+	/** The visible lines from top to bottom. */
 	get items(): readonly ResultItem[] {
 		return (this.visible ??= this.files.flatMap((file): ResultItem[] => (file.isExpanded ? [file, ...file.matches] : [file])));
 	}
@@ -179,7 +179,7 @@ export class SearchResults {
 		this.visible = undefined;
 	}
 
-	/** Zastępuje trafienia w pliku, który się zmienił. */
+	/** Replaces the matches in a file that has changed. */
 	refresh(file: FileResult, results: readonly ITextSearchResult[]): void {
 		this.keepingFocus(() => {
 			file.set(results);
@@ -212,14 +212,14 @@ export class SearchResults {
 		this.focus(items[Math.min(items.length - 1, Math.max(0, index + delta))]);
 	}
 
-	/** Przechodzi do sąsiedniego trafienia, także w zwiniętym pliku. Za ostatnim jest pierwsze. */
+	/** Goes to a neighboring match, also in a collapsed file. After the last one comes the first. */
 	moveToMatch(delta: 1 | -1): Match | undefined {
 		const all = this.files.flatMap(file => file.matches),
 			{ focusedItem } = this;
 		const index =
 			focusedItem instanceof Match
 				? all.indexOf(focusedItem) + delta
-				: // Bez wybranego trafienia pierwsze w pliku jest następne, a ostatnie w pliku wcześniejszym poprzednie.
+				: // Without a selected match the next one is the first in the file, and the previous one the last in the preceding file.
 					(focusedItem ? all.findIndex(match => match.file === focusedItem) : 0) + (delta > 0 ? 0 : -1);
 		const match = all.at(index % all.length);
 		if (match) {
@@ -289,8 +289,8 @@ export class SearchResults {
 	}
 
 	/**
-	 * Gdy wybrany wiersz znika, wybrany staje się następny tego samego rodzaju, a gdy go nie ma, ostatni. Odświeżenie
-	 * pliku tworzy nowe trafienia, więc w tym samym pliku następne wyznacza położenie, a nie obiekt.
+	 * When the selected line disappears, the next one of the same kind becomes selected, and if there is none, the last. Refreshing a file
+	 * creates new matches, so within the same file the position decides which one is next, not the object.
 	 */
 	private keepingFocus(change: () => void): void {
 		const before = this.items,
@@ -313,7 +313,7 @@ export class SearchResults {
 	}
 }
 
-/** Pierwsze widoczne trafienie w tym samym pliku, nie wcześniejsze niż podane. */
+/** The first visible match in the same file, not earlier than the given one. */
 function nextInFile(previous: Match, visible: ReadonlySet<ResultItem>): Match | undefined {
 	const start = previous.range().getStartPosition();
 	return previous.file.matches.find(match => visible.has(match) && start.isBeforeOrEqual(match.range().getStartPosition()));

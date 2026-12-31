@@ -3,7 +3,7 @@ import { isValidBasename } from '../../upstream/fileNames.js';
 
 export interface NameProblem {
 	readonly message: string;
-	/** Ostrzeżenie nie przeszkadza w zatwierdzeniu nazwy. */
+	/** A warning does not prevent confirming the name. */
 	readonly isError: boolean;
 }
 
@@ -11,8 +11,8 @@ const MAX_SHOWN_NAME_LENGTH = 255;
 const isWindows = false;
 
 /**
- * Sprawdza nazwę wpisaną w eksploratorze. Reguły i teksty są z `validateFileName` w `fileActions.ts` z VS Code, którego nie
- * da się wczytać bez przeglądarki. Ukośnik jest dozwolony: `a/b.txt` tworzy także katalog.
+ * Checks a name typed in the Explorer. The rules and texts are from `validateFileName` in `fileActions.ts` from VS Code, which cannot be
+ * loaded without a browser. A slash is allowed: `a/b.txt` also creates the folder.
  */
 export function validateFileName(typed: string, isTaken: (name: string) => boolean): NameProblem | undefined {
 	const name = cleanFileName(typed);
@@ -35,15 +35,15 @@ export function validateFileName(typed: string, isTaken: (name: string) => boole
 		: undefined;
 }
 
-/** Nazwa bez tabulatorów na brzegach i ukośników na końcu. */
+/** The name without tabs at the edges and slashes at the end. */
 export const cleanFileName = (typed: string): string => typed.replace(/^\t+|\t+$/g, '').replace(/[\\/]+$/, '');
 
-/** Większy numer mógłby przestać rosnąć po dodaniu jedynki. */
+/** A larger number could stop growing after adding one. */
 const MAX_COPY_NUMBER = 2 ** 30;
 
 /**
- * Następna nazwa kopii: `a.txt`, `a copy.txt`, `a copy 2.txt`. Odpowiada `incrementFileName` w odmianie `simple`, domyślnej
- * w VS Code, z pliku `fileActions.ts`, którego nie da się wczytać bez przeglądarki.
+ * The next name of a copy: `a.txt`, `a copy.txt`, `a copy 2.txt`. Corresponds to `incrementFileName` in the `simple` variant, the default
+ * in VS Code, from the file `fileActions.ts`, which cannot be loaded without a browser.
  */
 export function nextCopyName(name: string, isDirectory: boolean): string {
 	const extension = isDirectory ? '' : posix.extname(name),

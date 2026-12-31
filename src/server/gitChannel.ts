@@ -25,7 +25,7 @@ const VERSIONS = ['head', 'index'] as const,
 	LOCAL_CHANGES: readonly GitLocalChanges[] = ['keep', 'stash', 'migrate', 'discard'],
 	PULL_MODES: readonly GitPull['mode'][] = ['default', 'merge', 'rebase'];
 
-/** Sprawdza polecenia klienta i przekazuje je do Gita. */
+/** Checks the client's commands and passes them on to Git. */
 export class GitChannel implements IServerChannel<unknown> {
 	private readonly handlers: Handlers;
 
@@ -91,7 +91,7 @@ export class GitChannel implements IServerChannel<unknown> {
 			abort: ({ folder }) => git.abort(parseFolder(folder)),
 			answer: async ({ id, answer }) => {
 				if (typeof id !== 'number' || (answer !== undefined && !isAnswer(answer))) {
-					throw new Error('Niepoprawna odpowiedź na pytanie Gita');
+					throw new Error('Invalid answer to a Git question');
 				}
 				askpass.answer(id, answer);
 			},
@@ -100,14 +100,14 @@ export class GitChannel implements IServerChannel<unknown> {
 
 	async call<T>(_context: unknown, command: string, argument?: unknown, token = CancellationToken.None): Promise<T> {
 		if (!Object.hasOwn(this.handlers, command)) {
-			throw new Error(`Nieznane polecenie ${command}`);
+			throw new Error(`Unknown command ${command}`);
 		}
 		return (await this.handlers[command as keyof GitChannelCommands]((argument ?? {}) as Fields, token)) as T;
 	}
 
 	listen<T>(_context: unknown, event: string): Event<T> {
 		if (event !== 'prompt') {
-			throw new Error(`Nieznane zdarzenie ${event}`);
+			throw new Error(`Unknown event ${event}`);
 		}
 		return this.askpass.onDidChange as Event<unknown> as Event<T>;
 	}
@@ -115,26 +115,26 @@ export class GitChannel implements IServerChannel<unknown> {
 
 function parseFolder(value: unknown): string {
 	if (!isPath(value) || !path.isAbsolute(value)) {
-		throw new Error('Niepoprawny katalog repozytorium');
+		throw new Error('Invalid repository folder');
 	}
 	return value;
 }
 
 /**
- * Pusta lista oznaczałaby dla Gita wszystkie pliki. Ukośnik wsteczny VS Code zamienia na zwykły, więc polecenie trafiłoby
- * w inny plik, niż wybrał użytkownik.
+ * An empty list would mean all files to Git. VS Code turns a backslash into a slash, so the command would hit a different file than the
+ * user chose.
  */
 function parsePaths(value: unknown): string[] {
 	if (!Array.isArray(value) || !value.length || value.length > MAX_GIT_PATHS) {
-		throw new Error('Niepoprawna lista plików');
+		throw new Error('Invalid list of files');
 	}
 	return value.map(parsePath);
 }
 function parsePath(value: unknown): string {
-	// Katalogów nie przyjmujemy, bo Git nie podaje ich na liście zmian, a polecenie objęłoby całą ich zawartość.
+	// We do not accept folders, because Git does not give them on the list of changes, and the command would cover all their contents.
 	const isFile = isPath(value) && path.normalize(value) === value && value !== '.' && !value.endsWith('/');
 	if (!isFile || path.isAbsolute(value) || value.split('/')[0] === '..') {
-		throw new Error('Niepoprawna ścieżka w repozytorium');
+		throw new Error('Invalid path in the repository');
 	}
 	if (value.includes('\\')) {
 		throw new Error(`Files with a backslash in the name are not supported: '${value}'`);
@@ -146,7 +146,7 @@ const isPath = (value: unknown): value is string =>
 
 function parseChoice<T>(value: unknown, choices: readonly T[]): T {
 	if (!choices.includes(value as T)) {
-		throw new Error('Niepoprawna wartość');
+		throw new Error('Invalid value');
 	}
 	return value as T;
 }
@@ -155,15 +155,15 @@ function parseRef(value: unknown): GitRefName {
 	const { type, name } = (value ?? {}) as Fields;
 	return { type: parseChoice(type, REF_TYPES), name: parseRefName(name) };
 }
-/** Resztę zasad nazewnictwa sprawdza Git. Nazwa z minusem na początku byłaby dla niego opcją. */
+/** Git checks the other naming rules. A name with a minus at the start would be an option to it. */
 function parseRefName(value: unknown): string {
 	if (typeof value !== 'string' || !value || value.length > MAX_GIT_REF_LENGTH || value.startsWith('-') || value.includes('\0')) {
-		throw new Error('Niepoprawna nazwa gałęzi');
+		throw new Error('Invalid branch name');
 	}
 	return value;
 }
 
-/** Identyfikator, a nie nazwa: ta mogłaby zacząć się od minusa albo wskazywać co innego, niż widział użytkownik. */
+/** An identifier, not a name: a name could start with a minus or point to something other than what the user saw. */
 const COMMIT_ID = /^[0-9a-f]{4,64}$/i;
 function parseCommit(value: unknown): string {
 	if (typeof value !== 'string' || !COMMIT_ID.test(value)) {
@@ -186,14 +186,14 @@ function parseScope(value: unknown): GitHistoryScope {
 }
 function parseLimit(value: unknown): number {
 	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_GIT_COMMITS) {
-		throw new Error('Niepoprawna liczba commitów');
+		throw new Error('Invalid number of commits');
 	}
 	return value;
 }
 
 function parseMessage(value: unknown): string {
 	if (typeof value !== 'string' || !value.trim() || value.length > MAX_COMMIT_MESSAGE_LENGTH) {
-		throw new Error('Niepoprawny opis commita');
+		throw new Error('Invalid commit message');
 	}
 	return value;
 }

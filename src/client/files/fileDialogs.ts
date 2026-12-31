@@ -20,17 +20,17 @@ import type { EditorServices } from '../editor/services.js';
 export interface FileDialogsHost {
 	readonly files: IFileService;
 	readonly quickInput: IQuickInputService;
-	/** Katalog domowy na serwerze; zastępuje go `~` na początku ścieżki. */
+	/** The home folder on the server; `~` at the start of a path stands for it. */
 	userHome(): Promise<URI>;
 	notify(message: string): void;
 }
 
 /**
- * Okna „Open File or Folder”, „Open Folder” i „Save As”. To okno VS Code do pracy zdalnej: ścieżka w polu, a pod nią zawartość
- * katalogu. Pyta serwer, więc pokazuje pliki z jego komputera. Tu są tylko usługi, których używa.
+ * The "Open File or Folder", "Open Folder" and "Save As" windows. This is the VS Code window for remote work: a path in a field, with the
+ * folder contents below it. It asks the server, so it shows files from the server's computer. Here are only the services it uses.
  */
 export class FileDialogs {
-	/** Pamięta wybór ukrytych plików. */
+	/** Remembers the choice about hidden files. */
 	private readonly storage = new InMemoryStorageService();
 
 	constructor(
@@ -38,17 +38,17 @@ export class FileDialogs {
 		private readonly host: FileDialogsHost,
 	) {}
 
-	/** Zaczyna od zawartości `parent`, żeby wybrać jedną z jego pozycji. */
+	/** Starts with the contents of `parent`, to choose one of its items. */
 	async openFileOrFolder(parent: URI): Promise<URI | undefined> {
 		return this.open({ title: 'Open File or Folder', canSelectFiles: true, canSelectFolders: true, defaultUri: parent });
 	}
 
-	/** Pokazuje same katalogi, a brakujący może utworzyć. */
+	/** Shows only folders, and can create a missing one. */
 	async openFolder(parent: URI): Promise<URI | undefined> {
 		return this.open({ title: 'Open Folder', canSelectFiles: false, canSelectFolders: true, defaultUri: parent });
 	}
 
-	/** Pyta też o nadpisanie istniejącego pliku i utworzenie brakującego katalogu. */
+	/** Also asks about overwriting an existing file and creating a missing folder. */
 	saveAs(suggested: URI): Promise<URI | undefined> {
 		return this.create().showSaveDialog({ title: 'Save As', defaultUri: suggested, availableFileSystems: [Schemas.vscodeRemote] });
 	}
@@ -58,7 +58,7 @@ export class FileDialogs {
 		return picked?.[0];
 	}
 
-	/** Okno działa raz i zwalnia się samo, gdy znika. */
+	/** The window works once and disposes of itself when it goes away. */
 	private create(): SimpleFileDialog {
 		const { host, services } = this,
 			userHome = (): Promise<URI> => host.userHome();
@@ -72,7 +72,7 @@ export class FileDialogs {
 			{ getModel: () => null } as unknown as IModelService,
 			services.languages,
 			{ remoteAuthority: REMOTE_AUTHORITY } as unknown as IWorkbenchEnvironmentService,
-			// Bez opisu serwera okno przyjmuje, że działa tam ten sam system co u klienta. Oba to zawsze Unix.
+			// Without a description of the server the window assumes the same system there as on the client. Both are always Unix.
 			{ getEnvironment: async () => null } as unknown as IRemoteAgentService,
 			{ defaultUriScheme: Schemas.vscodeRemote, userHome } as unknown as IPathService,
 			{} as IKeybindingService,

@@ -26,11 +26,11 @@ export class Highlighter {
 			loadGrammar: async () => textmate.parseRawGrammar(fs.readFileSync(grammarFile, 'utf8'), grammarFile),
 		});
 		const grammar = await registry.loadGrammar('source.ts');
-		if (!grammar) { throw new Error(`Nie wczytano gramatyki ${grammarFile}`); }
+		if (!grammar) { throw new Error(`Grammar not loaded: ${grammarFile}`); }
 		return new Highlighter(grammar, registry.getColorMap(), line);
 	}
 
-	/** Stan gramatyki zależy od poprzednich linii, więc po edycji ważne są tylko wyniki sprzed zmiany. */
+	/** The grammar state depends on the previous lines, so after an edit only results from before the change are valid. */
 	invalidateFrom(lineNumber: number): void {
 		this.states.length = Math.min(this.states.length, lineNumber);
 		for (const key of this.cache.keys()) { if (key >= lineNumber) { this.cache.delete(key); } }

@@ -1,4 +1,4 @@
-/** Osobny proces: po odrzuceniu klient VS Code uznaje za stracone wszystkie swoje połączenia. */
+/** A separate process: after a rejection the VS Code client considers all its connections lost. */
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -8,7 +8,7 @@ import { startLocalServer, type LocalServer } from '../../src/cli/serverProcess.
 import { connect } from '../../src/client/connection.js';
 import { product } from '../../src/upstream/remote.js';
 
-describe('odrzucanie klientów', () => {
+describe('rejecting clients', () => {
 	let root: string, server: LocalServer;
 
 	before(async () => {
@@ -21,13 +21,13 @@ describe('odrzucanie klientów', () => {
 	});
 
 	for (const [name, token] of [
-		['bez tokenu', ''],
-		['ze złym tokenem', 'f'.repeat(64)],
+		['without a token', ''],
+		['with a wrong token', 'f'.repeat(64)],
 	] as const) {
-		it(`odrzuca klienta ${name}`, () => assert.rejects(connect({ ...server, token, pathCaseSensitive: true }), /auth mismatch/));
+		it(`rejects a client ${name}`, () => assert.rejects(connect({ ...server, token, pathCaseSensitive: true }), /auth mismatch/));
 	}
 
-	it('odrzuca klienta z innej wersji programu', async () => {
+	it('rejects a client from another version of the program', async () => {
 		const mutable = product as { commit?: string },
 			commit = mutable.commit!;
 		mutable.commit = 'inna-wersja';

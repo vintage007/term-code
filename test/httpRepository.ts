@@ -10,9 +10,9 @@ export interface HttpRepository {
 	readonly close: () => void;
 }
 
-/** Udostępnia repozytorium przez HTTP na tym komputerze i wymaga hasła. Pozwala tylko pobierać. */
+/** Serves a repository over HTTP on this computer and requires a password. Allows only pulling. */
 export async function serveRepository(folder: string, { user, password }: { user: string; password: string }): Promise<HttpRepository> {
-	// Bez tego pliku Git nie pobierze repozytorium ze zwykłego serwera plików.
+	// Without this file Git will not fetch a repository from an ordinary file server.
 	execFileSync('git', ['-C', folder, 'update-server-info']);
 	const expected = `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 	const server = http.createServer((request, response) => {

@@ -16,32 +16,32 @@ import type {
 import { Disposable, Emitter, toDisposable, URI } from '../../upstream/editor.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 
-/** Co tyle sprawdzamy zmiany, których program sam nie widzi, np. z terminala. */
+/** How often we check for changes that the program does not see itself, e.g. from the terminal. */
 const POLL_MS = 3_000;
-/** W dużym repozytorium `git status` trwa długo, więc przerwa jest tyle razy dłuższa od niego i nie obciąża serwera. */
+/** In a large repository `git status` takes long, so the pause is this many times longer than it and does not load the server. */
 const POLL_IDLE_FACTOR = 20;
-/** Zapis kilku plików naraz to jedno odświeżenie. */
+/** Saving several files at once is one refresh. */
 const REFRESH_DELAY_MS = 200;
 
 export type RepositoryState =
 	| GitState
-	/** Nie ma otwartego katalogu. */
+	/** No folder is open. */
 	| { readonly kind: 'noFolder' }
 	| { readonly kind: 'loading' }
 	| { readonly kind: 'error'; readonly message: string };
 
-/** Co widać na ekranie: listę zmian lub porównanie, sam pasek stanu z gałęzią albo nic z Gita. */
+/** What is visible on the screen: the list of changes or a comparison, only the status bar with the branch, or nothing from Git. */
 export type WatchedPart = 'changes' | 'head' | 'nothing';
 
-/** Długie działanie, którego postęp widać i którego nie wolno zacząć drugi raz. */
+/** A long operation whose progress is visible and which must not be started a second time. */
 export type GitActivity = 'checkout' | 'sync';
 
-/** Repozytorium otwartego katalogu, takie jak widzi je serwer. */
+/** The repository of the open folder, as the server sees it. */
 export class GitRepository extends Disposable {
 	private readonly didChange = this._register(new Emitter<void>());
 	readonly onDidChange = this.didChange.event;
 	private readonly didChangeVersion = this._register(new Emitter<void>());
-	/** Zmienił się commit albo zmiany wybrane do następnego, więc porównania trzeba wczytać od nowa. */
+	/** The commit or the changes staged for the next one have changed, so comparisons must be loaded again. */
 	readonly onDidChangeVersion = this.didChangeVersion.event;
 
 	private folder: URI | undefined;
@@ -65,14 +65,14 @@ export class GitRepository extends Disposable {
 	get status(): GitRepositoryStatus | undefined {
 		return this.current.kind === 'ready' ? this.current : undefined;
 	}
-	/** Gałąź i jej połączenie z innym serwerem. Może być nowsze niż `status`, gdy listy zmian nie widać. */
+	/** The branch and its connection to another server. May be newer than `status` when the list of changes is not visible. */
 	get head(): GitHead | undefined {
 		return this.currentHead;
 	}
 	get activity(): GitActivity | undefined {
 		return this.currentActivity;
 	}
-	/** Trwa zmiana w repozytorium, np. commit z testami. */
+	/** A change in the repository is in progress, e.g. a commit with tests. */
 	get isChanging(): boolean {
 		return this.runningChanges > 0;
 	}
@@ -84,7 +84,10 @@ export class GitRepository extends Disposable {
 		this.refreshWatched();
 	}
 
-	/** Pyta serwer tylko o to, co widać na ekranie. Lista zmian w dużym repozytorium powstaje długo, a gałąź od razu. */
+	/**
+	 * Asks the server only for what is visible on the screen. The list of changes in a large repository takes long, and the branch comes
+	 * right away.
+	 */
 	setWatched(watched: WatchedPart): void {
 		if (watched !== this.watched) {
 			this.watched = watched;
@@ -98,7 +101,7 @@ export class GitRepository extends Disposable {
 		}
 	}
 
-	/** Kończy się po zapytaniu, które zaczęło się już po wywołaniu, więc wynik obejmuje wcześniejsze zmiany. */
+	/** Finishes after a query that started after the call, so the result includes earlier changes. */
 	refresh(): Promise<void> {
 		this.queued ??= this.loading.then(() => {
 			this.queued = undefined;
@@ -107,20 +110,20 @@ export class GitRepository extends Disposable {
 		});
 		return this.queued;
 	}
-	/** Odświeża samą gałąź i ją zwraca, o ile repozytorium jest i użytkownik mu ufa. */
+	/** Refreshes only the branch and returns it, if there is a repository and the user trusts it. */
 	async refreshHead(): Promise<GitHead | undefined> {
 		await (this.queued ?? (this.loading = this.loading.then(() => this.load('head'))));
 		return this.currentHead;
 	}
 
-	/** Coś się zmieniło na dysku. */
+	/** Something changed on disk. */
 	refreshSoon(): void {
 		if (this.watched === 'changes') {
 			this.schedule(REFRESH_DELAY_MS);
 		}
 	}
 
-	/** Wykonuje działanie, które może składać się z kilku zmian, i mówi w tym czasie, że trwa. */
+	/** Runs an operation that may consist of several changes, and reports in the meantime that it is in progress. */
 	async during<T>(activity: GitActivity, action: () => Promise<T>): Promise<T> {
 		this.currentActivity = activity;
 		this.didChange.fire();
@@ -141,7 +144,7 @@ export class GitRepository extends Disposable {
 	stage(changes: readonly GitChange[]): Promise<void> {
 		return this.changePaths('stage', changes);
 	}
-	/** Zmiana nazwy to też usunięcie starej. Bez niej zostałaby na liście jako osobna zmiana. */
+	/** A rename is also the deletion of the old name. Without it, the old name would stay on the list as a separate change. */
 	unstage(changes: readonly GitChange[]): Promise<void> {
 		const sources = changes.flatMap(({ type, originalPath }) => (type === 'renamed' && originalPath ? [originalPath] : []));
 		return this.changePaths('unstage', changes, sources);
@@ -175,7 +178,7 @@ export class GitRepository extends Disposable {
 	popStash(): Promise<void> {
 		return this.change(folder => this.connection.git('popStash', { folder }));
 	}
-	/** Bez nazwy pobiera z domyślnego serwera. */
+	/** Without a name pulls from the default server. */
 	fetch(remote?: string): Promise<void> {
 		return this.change(folder => this.connection.git('fetch', { folder, remote, all: false }));
 	}
@@ -185,7 +188,7 @@ export class GitRepository extends Disposable {
 	pull(options: Omit<GitPull, 'folder'>): Promise<GitChannelCommands['pull']['result']> {
 		return this.change(folder => this.connection.git('pull', { folder, ...options }));
 	}
-	/** `overwriteBranch` to bieżąca gałąź, o ile użytkownik zgodził się zastąpić ją na serwerze. */
+	/** `overwriteBranch` is the current branch, if the user agreed to replace it on the server. */
 	push(overwriteBranch?: string): Promise<void> {
 		return this.change(folder => this.connection.git('push', { folder, overwriteBranch }));
 	}
@@ -207,11 +210,11 @@ export class GitRepository extends Disposable {
 	createTag(name: string, message: string | undefined, commit: string | undefined): Promise<void> {
 		return this.change(folder => this.connection.git('createTag', { folder, name, message, commit }));
 	}
-	/** Kończy rebase, cherry-pick albo revert wstrzymany przez konflikt. */
+	/** Finishes a rebase, cherry-pick or revert held up by a conflict. */
 	continueOperation(): Promise<void> {
 		return this.change(folder => this.connection.git('continueOperation', { folder }));
 	}
-	/** Rezygnuje z działania wstrzymanego przez konflikt. */
+	/** Abandons an operation held up by a conflict. */
 	abort(): Promise<void> {
 		return this.change(folder => this.connection.git('abort', { folder }));
 	}
@@ -219,11 +222,11 @@ export class GitRepository extends Disposable {
 	history(scope: GitHistoryScope, limit: number): Promise<GitCommits> {
 		return this.connection.git('history', { folder: this.requireFolder(), scope, limit });
 	}
-	/** Commity, które zmieniły plik. */
+	/** The commits that changed the file. */
 	fileHistory(path: string, limit: number): Promise<GitCommits<GitFileCommit>> {
 		return this.connection.git('fileHistory', { folder: this.requireFolder(), path, limit });
 	}
-	/** Pliki, którymi różnią się dwa commity. */
+	/** The files in which two commits differ. */
 	compare(original: string | undefined, modified: string): Promise<GitChannelCommands['compare']['result']> {
 		return this.connection.git('compare', { folder: this.requireFolder(), original, modified });
 	}
@@ -235,7 +238,7 @@ export class GitRepository extends Disposable {
 	uriOf(path: string): URI {
 		return URI.joinPath(serverUri(this.status?.root ?? '/'), path);
 	}
-	/** Zmiany w pliku. Plik wybrany do commita i zmieniony potem jeszcze raz ma dwie. */
+	/** The changes in a file. A file that was staged and then changed again has two. */
 	changesIn(resource: URI | undefined): GitChange[] {
 		return resource ? (this.status?.changes.filter(({ path }) => this.uriOf(path).path === resource.path) ?? []) : [];
 	}
@@ -284,14 +287,15 @@ export class GitRepository extends Disposable {
 		if (this._store.isDisposed) {
 			return;
 		}
-		// W tym czasie użytkownik mógł otworzyć inny katalog.
+		// The user may have opened another folder in the meantime.
 		if (this.folder === folder) {
 			this.updateHead(state);
 			if (state.kind !== 'ready' || isStatus(state)) {
 				this.update(state);
 			}
 		}
-		// Bez repozytorium na pasku stanu nie ma czego odświeżać. Gdy powstanie, zauważy je widok z listą zmian.
+		// Without a repository there is nothing to refresh on the status bar. When one is created, the view with the list of changes will
+		// notice it.
 		if (this.watched === 'changes' || (this.watched === 'head' && this.currentHead)) {
 			this.schedule(Math.max(POLL_MS, (Date.now() - start) * POLL_IDLE_FACTOR));
 		}
@@ -304,7 +308,7 @@ export class GitRepository extends Disposable {
 
 	private updateHead(state: GitUnavailable | GitHead | { readonly kind: 'error' }): void {
 		if (state.kind === 'error' && this.currentHead) {
-			// Pojedyncze nieudane zapytanie, np. przy obciążonym dysku. Gałąź na pasku nie ma przez to migać.
+			// A single failed query, e.g. with a busy disk. The branch on the bar should not flicker because of it.
 			return;
 		}
 		const head = state.kind === 'ready' ? toHead(state) : undefined;

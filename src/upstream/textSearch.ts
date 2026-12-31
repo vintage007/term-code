@@ -1,4 +1,4 @@
-/** Kliencka część wyszukiwania w projekcie. Serwerowa jest w `search.ts`. */
+/** The client part of project search. The server part is in `search.ts`. */
 export { CancellationTokenSource, type CancellationToken } from 'vs/base/common/cancellation.js';
 export { comparePaths } from 'vs/base/common/comparers.js';
 export { CancellationError, isCancellationError } from 'vs/base/common/errors.js';

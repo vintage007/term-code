@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { MAX_LOG_FILES } from '../shared/limits.js';
 import { AbstractLogger, LogLevel } from '../upstream/server.js';
 
-/** Dziennik w pliku dostępnym tylko dla użytkownika. Zapis jest synchroniczny, żeby przetrwał awarię procesu. */
+/** A log in a file accessible only to the user. Writing is synchronous, so that it survives a crash of the process. */
 export class FileLogger extends AbstractLogger {
 	private readonly descriptor: number;
 
@@ -32,7 +32,7 @@ export class FileLogger extends AbstractLogger {
 	}
 	override flush(): void {}
 
-	/** Argumentów nie zapisujemy: VS Code potrafi przekazać w nich środowisko lub treść. */
+	/** We do not log arguments: VS Code may pass the environment or content in them. */
 	private write(level: LogLevel, label: string, message: string): void {
 		if (this.canLog(level)) {
 			fs.writeSync(this.descriptor, `${new Date().toISOString()} [${label}] ${message}\n`);

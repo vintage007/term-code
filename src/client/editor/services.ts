@@ -38,22 +38,22 @@ import type { TerminalCodeEditor } from './codeEditor.js';
 import type { Settings } from '../settings/settings.js';
 import { ModelOptions } from './modelOptions.js';
 
-/** To, czego edytor potrzebuje od okna programu. */
+/** What the editor needs from the program window. */
 export interface EditorHost {
 	readonly activeEditor: () => TerminalCodeEditor | undefined;
-	/** Edytor albo pole tekstowe, do którego trafia pisanie. */
+	/** The editor or text field that receives typing. */
 	readonly focusedInput: () => TerminalCodeEditor | undefined;
-	/** Przenosi fokus do edytora aktywnej karty. */
+	/** Moves the focus to the editor of the active tab. */
 	readonly focusEditor: () => void;
 	readonly quickInput: () => IQuickInputService;
 	readonly notify: (message: string) => void;
-	/** Pokazuje tekst na pasku stanu do następnego klawisza. */
+	/** Shows text on the status bar until the next key. */
 	readonly showStatus: (message: string) => void;
-	/** Otwiera menu w miejscu, w którym naciśnięto prawy przycisk myszy. */
+	/** Opens a menu at the place where the right mouse button was pressed. */
 	readonly showContextMenu: (menu: MenuId) => void;
 }
 
-/** Usługi, których potrzebują model i polecenia edytora VS Code. */
+/** Services needed by the model and commands of the VS Code editor. */
 export interface EditorServices {
 	readonly host: EditorHost;
 	readonly instantiation: InstantiationService;
@@ -81,7 +81,7 @@ export function createEditorServices(theme: Theme, settings: Settings, host: Edi
 		getActiveCodeEditor: () => host.activeEditor() ?? null,
 		getFocusedCodeEditor: () => host.focusedInput() ?? null,
 	} as unknown as ICodeEditorService;
-	// Lista wyboru sama używa tych usług, więc powstaje po nich.
+	// The selection list itself uses these services, so it is created after them.
 	const quickInput = {
 		pick: (...args: Parameters<IQuickInputService['pick']>) => host.quickInput().pick(...args),
 		createInputBox: () => host.quickInput().createInputBox(),
@@ -95,7 +95,7 @@ export function createEditorServices(theme: Theme, settings: Settings, host: Edi
 			[IContextKeyService, contextKeys],
 			[ILogService, new NullLogService()],
 			[INotificationService, notifications],
-			// Polecenia VS Code wymagają tej usługi. Ta wersja niczego nie zbiera ani nie wysyła.
+			// VS Code commands require this service. This version collects and sends nothing.
 			[ITelemetryService, NullTelemetryService],
 			[IUndoRedoService, new UndoRedoService({} as IDialogService, notifications)],
 			[IThemeService, { getColorTheme: () => theme.data, onDidColorThemeChange: theme.onDidChange }],
@@ -109,9 +109,9 @@ export function createEditorServices(theme: Theme, settings: Settings, host: Edi
 				},
 			],
 			[IQuickInputService, quickInput],
-			// Opcje szukania i historia poleceń żyją do końca programu.
+			// Find options and command history live until the program ends.
 			[IStorageService, new InMemoryStorageService()],
-			// Kontroler szukania tylko przekazuje je do okna, a nasze okno ich nie używa.
+			// The find controller only passes them on to the window, and our window does not use them.
 			[IAccessibilityService, {}],
 			[IClipboardService, {}],
 			[IContextViewService, {}],

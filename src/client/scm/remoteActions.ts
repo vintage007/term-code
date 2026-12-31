@@ -9,8 +9,8 @@ const CONFIRM_SYNC = 'git.confirmSync';
 type ConnectedHead = GitHead & { readonly branch: string; readonly upstream: GitUpstream };
 
 /**
- * Pobieranie i wysyłanie commitów. Pytania i kolejność kroków są takie jak w `commands.ts` i `repository.ts` z rozszerzenia
- * Git w VS Code. Działania trwają w tle, a pytania o hasło pokazuje `CredentialPrompts`.
+ * Pulling and pushing commits. The questions and the order of steps are as in `commands.ts` and `repository.ts` from the Git extension in
+ * VS Code. The operations run in the background, and `CredentialPrompts` shows the questions about a password.
  */
 export class RemoteActions {
 	constructor(
@@ -54,8 +54,8 @@ export class RemoteActions {
 	}
 
 	/**
-	 * Robi commit i od razu go wysyła. Przeszkody i zgodę na zastąpienie gałęzi na serwerze sprawdza przedtem, żeby nie
-	 * zostawić commita, którego nie ma dokąd wysłać. `commit` zwraca `false`, gdy commit nie powstał.
+	 * Makes a commit and pushes it right away. Checks for obstacles and for approval to replace the branch on the server beforehand, so as
+	 * not to leave a commit that has nowhere to go. `commit` returns `false` when the commit was not made.
 	 */
 	async commitAndPush(commit: () => Promise<boolean>, isForced: boolean): Promise<void> {
 		const head = await this.start(messages.NO_REMOTES_TO_PUSH);
@@ -70,7 +70,7 @@ export class RemoteActions {
 			this.host.notify(messages.NO_BRANCH_TO_PUSH);
 			return;
 		}
-		// Gałęzi, której nie ma jeszcze na serwerze, nie da się tam nadpisać.
+		// A branch that is not on the server yet cannot be overwritten there.
 		const overwritten = isForced && isConnected(head) ? head : undefined;
 		if (overwritten && !(await this.host.ask(messages.forcePushQuestion(nameOf(overwritten.upstream))))) {
 			return;
@@ -102,14 +102,14 @@ export class RemoteActions {
 		}
 	}
 
-	/** Pobiera commity z serwera, a potem wysyła swoje. */
+	/** Pulls commits from the server and then pushes its own. */
 	async sync(): Promise<void> {
 		const head = await this.start(messages.NO_REMOTES_TO_PUSH);
 		if (!head) {
 			return;
 		}
 		if (!isConnected(head)) {
-			// Gałąź, której nie ma jeszcze na serwerze, można tylko wysłać.
+			// A branch that is not on the server yet can only be pushed.
 			await this.push();
 			return;
 		}
@@ -137,13 +137,13 @@ export class RemoteActions {
 		}
 		const answer = await this.host.ask(messages.syncQuestion(nameOf(upstream)));
 		if (answer === messages.OK_NEVER_AGAIN) {
-			// Zgoda na samą synchronizację obowiązuje także wtedy, gdy nie udało się jej zapamiętać.
+			// The approval for the sync itself holds also when it could not be remembered.
 			await this.settings.updateValue(CONFIRM_SYNC, false).catch(error => this.host.notify(error.message));
 		}
 		return answer !== undefined;
 	}
 
-	/** Zwraca `false`, gdy użytkownik zrezygnował. */
+	/** Returns `false` when the user canceled. */
 	private async receive(head: ConnectedHead, mode: GitPull['mode'], evenIfRebased = false): Promise<boolean> {
 		const result = await this.repository.pull({ mode, evenIfRebased });
 		if (result === 'maybeRebased') {
@@ -171,7 +171,7 @@ export class RemoteActions {
 		}
 	}
 
-	/** Zwraca bieżącą gałąź, o ile jest z czym się połączyć i nic innego właśnie nie trwa. */
+	/** Returns the current branch, if there is something to connect to and nothing else is in progress. */
 	private async start(noRemotes: string): Promise<GitHead | undefined> {
 		const head = await startAction(this.repository, this.host);
 		if (head && !head.remotes.length) {
@@ -192,6 +192,6 @@ const toItem = ({ name, url }: GitHead['remotes'][number]): { label: string; des
 	description: url,
 });
 const isConnected = (head: GitHead): head is ConnectedHead => head.branch !== undefined && head.upstream !== undefined;
-/** Z tego serwera można tylko pobierać. */
+/** This server only allows pulling. */
 export const isReadOnly = ({ remotes, upstream }: GitHead): boolean =>
 	remotes.find(({ name }) => name === upstream?.remote)?.isReadOnly ?? false;

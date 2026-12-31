@@ -1,8 +1,8 @@
-/** Mysz: zdarzenia z terminala i miejsca na ekranie, które na nie reagują. */
+/** The mouse: events from the terminal and places on the screen that react to them. */
 
 export type MouseButton = 'left' | 'middle' | 'right';
 
-/** Komórka ekranu albo widoku, liczona od zera. */
+/** A cell of the screen or a view, counted from zero. */
 export interface Point {
 	readonly x: number;
 	readonly y: number;
@@ -17,39 +17,39 @@ export interface MouseEvent extends Point, MouseModifiers {
 	readonly type: 'mouse';
 	readonly action: 'press' | 'drag' | 'release';
 	readonly button: MouseButton;
-	/** Które to kliknięcie z rzędu w tym samym miejscu: 2 oznacza podwójne. */
+	/** Which click in a row at the same place it is: 2 means a double click. */
 	readonly clicks: number;
 }
-/** Ruch bez wciśniętego przycisku. Terminal zgłasza go tylko wtedy, gdy program o to poprosi. */
+/** Movement without a pressed button. The terminal reports it only when the program asks for it. */
 export interface HoverEvent extends Point {
 	readonly type: 'hover';
 }
 export interface WheelEvent extends Point, MouseModifiers {
 	readonly type: 'wheel';
-	/** Kierunek obrotu kółka: 1 oznacza w prawo i w dół. */
+	/** The direction of the wheel: 1 means right and down. */
 	readonly deltaX: number;
 	readonly deltaY: number;
 }
 
 /**
- * Miejsce na ekranie, które reaguje na mysz. Widok podaje je razem z tekstem (`Span.target`), więc położenie i zasłanianie
- * wynika z tego, co narysowano. Zdarzenia mają położenie względem lewego górnego rogu miejsca.
+ * A place on the screen that reacts to the mouse. A view gives it together with the text (`Span.target`), so the position and covering
+ * follow from what was drawn. Events have a position relative to the top left corner of the place.
  */
 export interface MouseTarget {
-	/** Naciśnięcie dowolnego przycisku. */
+	/** A press of any button. */
 	press?(event: MouseEvent): void;
-	/** Lewy przycisk naciśnięty i puszczony w tym samym miejscu. */
+	/** The left button pressed and released at the same place. */
 	click?(event: MouseEvent): void;
 	/**
-	 * Ruch z wciśniętym przyciskiem, także poza miejscem, w którym się zaczął. `over` to miejsce pod wskaźnikiem. Zwraca
-	 * `true`, gdy ruch ma się powtarzać, choć terminal nie przyśle już żadnego zdarzenia, np. żeby widok dalej się przewijał.
+	 * Movement with a pressed button, also outside the place where it started. `over` is the place under the pointer. Returns `true` when
+	 * the movement should repeat even though the terminal will send no more events, e.g. so that the view keeps scrolling.
 	 */
 	drag?(event: MouseEvent, over: MouseTarget | undefined): boolean;
 	release?(event: MouseEvent): void;
 }
 export interface MouseHit {
 	readonly target: MouseTarget;
-	/** Lewy górny róg miejsca na ekranie. */
+	/** The top left corner of a place on the screen. */
 	readonly origin: Point;
 }
 
@@ -59,10 +59,10 @@ const RELEASE_BUTTON = 3,
 	CTRL = 16,
 	MOTION = 32,
 	WHEEL = 64,
-	/** Dodatkowe przyciski, np. „wstecz”, których nie obsługujemy. */
+	/** Extra buttons, e.g. "back", which we do not support. */
 	EXTRA_BUTTONS = 128;
 const BUTTONS: readonly MouseButton[] = ['left', 'middle', 'right'];
-/** Kierunki kółka w kolejności kodów xterm: w górę, w dół, w lewo, w prawo. */
+/** The wheel directions in the order of xterm codes: up, down, left, right. */
 const WHEEL_DELTAS = [
 	{ deltaX: 0, deltaY: -1 },
 	{ deltaX: 0, deltaY: 1 },
@@ -70,7 +70,7 @@ const WHEEL_DELTAS = [
 	{ deltaX: 1, deltaY: 0 },
 ];
 
-/** Zdarzenie z kodu xterm. `column` i `row` są liczone od jedynki. Brak oznacza zdarzenie, którego nie obsługujemy. */
+/** An event from an xterm code. `column` and `row` are counted from one. None means an event that we do not support. */
 export function decodeMouse(
 	code: number,
 	column: number,
@@ -93,7 +93,7 @@ export function decodeMouse(
 	}
 	const isMotion = (code & MOTION) !== 0;
 	if (index === RELEASE_BUTTON) {
-		// Stary zapis nie mówi, który przycisk puszczono.
+		// The old notation does not say which button was released.
 		return isMotion
 			? { type: 'hover', x: common.x, y: common.y }
 			: { type: 'mouse', action: 'release', button: 'left', clicks: 1, ...common };
@@ -102,10 +102,13 @@ export function decodeMouse(
 	return { type: 'mouse', action, button: BUTTONS[index]!, clicks: 1, ...common };
 }
 
-/** Tyle czasu na następne kliknięcie daje VS Code (`mouseHandler.ts`). */
+/** How much time VS Code gives for the next click (`mouseHandler.ts`). */
 const MULTI_CLICK_MS = 400;
 
-/** Liczy kliknięcia z rzędu, bo terminal zgłasza każde osobno. Czas mierzy przy odbiorze zdarzenia, a nie przy obsłudze. */
+/**
+ * Counts clicks in a row, because the terminal reports each one separately. Measures time when the event is received, not when it is
+ * handled.
+ */
 export class ClickCounter {
 	private last: { readonly event: MouseEvent; readonly time: number } | undefined;
 
@@ -126,13 +129,13 @@ export class ClickCounter {
 	}
 }
 
-/** Co tyle powtarza się przeciąganie, np. poza krawędź widoku. */
+/** How often a drag repeats, e.g. past the edge of a view. */
 const DRAG_REPEAT_MS = 50;
 const MIN_DRAG_LINES_PER_SECOND = 30;
 
 /**
- * Ile wierszy przewinąć, gdy wskaźnik jest w wierszu `y` widoku o podanej wysokości; zero, gdy jest w środku. Prędkość jak
- * w VS Code (`dragScrolling.ts`): tym większa, im dalej za krawędzią.
+ * How many lines to scroll when the pointer is in line `y` of a view of the given height; zero when it is inside. The speed is as in VS
+ * Code (`dragScrolling.ts`): the further past the edge, the higher.
  */
 export function dragScrollLines(y: number, height: number): number {
 	const distance = y < 0 ? y : Math.max(0, y - height + 1),
@@ -140,18 +143,18 @@ export function dragScrollLines(y: number, height: number): number {
 	return Math.sign(distance) * Math.ceil((linesPerSecond * DRAG_REPEAT_MS) / 1000);
 }
 
-/** Kieruje zdarzenia do miejsc na ekranie. Ruch i puszczenie dostaje to miejsce, w którym naciśnięto przycisk. */
+/** Directs events to places on the screen. The place where the button was pressed gets the movement and the release. */
 export class MouseDispatcher {
 	private pressed: (MouseHit & { readonly button: MouseButton }) | undefined;
 	private repeatTimer: NodeJS.Timeout | undefined;
 
 	constructor(
 		private readonly find: (point: Point) => MouseHit | undefined,
-		/** Powtórzony ruch mógł zmienić widok, a nie towarzyszy mu żadne zdarzenie. */
+		/** A repeated movement may have changed the view, and no event accompanies it. */
 		private readonly didRepeatDrag: () => void,
 	) {}
 
-	/** Miejsce, w którym naciśnięto przycisk i jeszcze go nie puszczono. */
+	/** The place where a button was pressed and not yet released. */
 	get pressedTarget(): MouseTarget | undefined {
 		return this.pressed?.target;
 	}
@@ -176,12 +179,12 @@ export class MouseDispatcher {
 		this.pressed = undefined;
 		pressed.target.release?.(local);
 		if (event.button === 'left' && isSamePoint(this.find(event)?.origin, pressed.origin)) {
-			// Widok mógł się od naciśnięcia przerysować, ale kliknięcie dotyczy tego, co było pod wskaźnikiem na początku.
+			// The view may have been redrawn since the press, but the click concerns what was under the pointer at the start.
 			pressed.target.click?.(local);
 		}
 	}
 
-	/** Kończy przeciąganie, np. po naciśnięciu klawisza, który mógł zamknąć widok. */
+	/** Ends a drag, e.g. after a key press that may have closed the view. */
 	cancel(): void {
 		clearTimeout(this.repeatTimer);
 		this.pressed = undefined;

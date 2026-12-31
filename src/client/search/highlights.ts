@@ -3,17 +3,17 @@ import { ModelDecorationOptions } from '../../upstream/textSearch.js';
 import type { TextDocument } from '../editor/document.js';
 import { Match, type SearchResults } from './searchResults.js';
 
-/** Klasy te same, co przy szukaniu w pliku, więc edytor rysuje je tak samo. */
+/** The same classes as for find in a file, so the editor draws them the same way. */
 const FOUND = ModelDecorationOptions.register({ description: 'search-find-match', className: 'findMatch' }),
 	CURRENT = ModelDecorationOptions.register({ description: 'search-current-find-match', className: 'currentFindMatch', zIndex: 13 });
 
-/** Wyróżnia w otwartych plikach trafienia z widoku wyszukiwania. */
+/** Highlights matches from the search view in open files. */
 export class SearchHighlights implements IDisposable {
 	private decorations = new Map<TextDocument, string[]>();
 
 	constructor(private readonly documents: () => readonly TextDocument[]) {}
 
-	/** Bez wyników usuwa wyróżnienia. */
+	/** Without results removes the highlights. */
 	update(results: SearchResults | undefined): void {
 		const decorations = new Map<TextDocument, string[]>();
 		for (const document of this.documents()) {

@@ -17,7 +17,7 @@ const has =
 		parts.every(part => text(app).includes(part));
 const hasNot = (app: App, part: string) => (): boolean => !text(app).includes(part);
 const read = (file: string): string => fs.readFileSync(file, 'utf8');
-/** Katalog obok otwartego projektu. */
+/** A folder next to the open project. */
 const addSibling = ({ root }: Fixture, name: string, files: Record<string, string>): string => {
 	const folder = path.join(root, name);
 	fs.mkdirSync(folder);
@@ -27,8 +27,8 @@ const addSibling = ({ root }: Fixture, name: string, files: Record<string, strin
 	return folder;
 };
 
-describe('menu File', { concurrency: 4 }, () => {
-	it('otwiera się z klawiatury, pokazuje skróty i mieści w 80×24', () =>
+describe('File menu', { concurrency: 4 }, () => {
+	it('opens from the keyboard, shows shortcuts and fits in 80×24', () =>
 		withApp(
 			project,
 			async app => {
@@ -43,15 +43,15 @@ describe('menu File', { concurrency: 4 }, () => {
 				]) {
 					assert.match(text(app), line);
 				}
-				await app.press(KEY.escape, hasNot(app, 'New Text File'), 'Escape zamyka');
+				await app.press(KEY.escape, hasNot(app, 'New Text File'), 'Escape closes');
 				await app.press(KEY.alt('f'), 'New Text File', 'Alt+F');
-				await app.press(KEY.f10, hasNot(app, 'New Text File'), 'F10 drugi raz zamyka');
-				await app.press(KEY.f1 + 'application menu' + KEY.enter, 'New Text File', 'z palety');
+				await app.press(KEY.f10, hasNot(app, 'New Text File'), 'F10 a second time closes');
+				await app.press(KEY.f1 + 'application menu' + KEY.enter, 'New Text File', 'from the palette');
 			},
 			{ cols: 80, rows: 24 },
 		));
 
-	it('litera wybiera pozycję, a następne klawisze trafiają już do pliku', () =>
+	it('a letter chooses an item, and the following keys already go to the file', () =>
 		withApp(project, async app => {
 			await app.until('plik.txt');
 			await app.press(KEY.f10 + 'nnotatka', /1 {2}notatka/);
@@ -59,7 +59,7 @@ describe('menu File', { concurrency: 4 }, () => {
 			assert.match(app.screen[0]!, /^ File {2}Edit {2}Selection +Untitled-1 - projekt - term-code/);
 		}));
 
-	it('działa w najmniejszym oknie', () =>
+	it('works in the smallest window', () =>
 		withApp(
 			project,
 			async app => {
@@ -73,59 +73,59 @@ describe('menu File', { concurrency: 4 }, () => {
 		));
 });
 
-describe('pliki w eksploratorze', { concurrency: 4 }, () => {
-	it('tworzy plik w zaznaczonym katalogu, a pisać można od razu', () =>
+describe('files in the Explorer', { concurrency: 4 }, () => {
+	it('creates a file in the selected folder, ready for typing right away', () =>
 		withApp(project, async (app, { file }) => {
 			await app.until('plik.txt');
 			await app.press(NEW_FILE + 'nowy.ts' + KEY.enter + 'let x;', /1 {2}let x;/);
 			assert.match(app.tabs, /nowy\.ts ●/);
 			await app.press(KEY.ctrl('s'), /nowy\.ts ×/);
 			assert.equal(read(file('src/nowy.ts')), 'let x;');
-			await app.until(/ nowy\.ts +│/, 'widać go w drzewie');
+			await app.until(/ nowy\.ts +│/, 'it is visible in the tree');
 		}));
 
-	it('tworzy plik obok otwartego, także gdy fokus jest w edytorze', () =>
+	it('creates a file next to the open one, also when the focus is in the editor', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'a.ts' + KEY.enter, /const a/);
 			await app.press(NEW_FILE + 'c.ts' + KEY.enter, /c\.ts ×/);
-			assert.ok(fs.existsSync(file('src/c.ts')), 'plik w tym samym katalogu');
+			assert.ok(fs.existsSync(file('src/c.ts')), 'file in the same folder');
 		}));
 
-	it('strzałka w górę zaznacza cały katalog, więc nowy powstaje w nim', () =>
+	it('the up arrow selects the whole folder, so a new one is created in it', () =>
 		withApp({ 'src/a.ts': '' }, async (app, { file }) => {
 			await app.until('src');
 			await app.press(KEY.up + NEW_FOLDER + 'docs/plan' + KEY.enter, () => app.screen.some(line => / plan +│/.test(line)));
 			assert.ok(fs.statSync(file('docs/plan')).isDirectory());
-			await app.press(NEW_FILE + 'a/b.md' + KEY.enter, /b\.md ×/, 'plik razem z katalogiem');
+			await app.press(NEW_FILE + 'a/b.md' + KEY.enter, /b\.md ×/, 'a file together with a folder');
 			assert.equal(read(file('docs/plan/a/b.md')), '');
 		}));
 
-	it('wyjaśnia, dlaczego nazwa jest zła, i niczego nie tworzy', () =>
+	it('explains why a name is wrong and creates nothing', () =>
 		withApp(project, async (app, { file, root }) => {
 			await app.until('plik.txt');
 			await app.press(KEY.up + NEW_FILE + 'plik.txt', 'already exists');
-			await app.press(KEY.ctrl('a') + '../obok.txt' + KEY.enter, 'not valid as', 'Enter nie zatwierdza');
+			await app.press(KEY.ctrl('a') + '../obok.txt' + KEY.enter, 'not valid as', 'Enter does not confirm');
 			await app.press(KEY.ctrl('a') + KEY.backspace + KEY.enter, 'be provided');
 			await app.press(KEY.escape, hasNot(app, 'be provided'));
 			assert.deepEqual(fs.readdirSync(file('.')).sort(), ['plik.txt', 'src']);
 			assert.ok(!fs.existsSync(path.join(root, 'obok.txt')));
-			await app.press(KEY.down + KEY.down + KEY.enter, /1 {2}raz/, 'lista znów działa');
+			await app.press(KEY.down + KEY.down + KEY.enter, /1 {2}raz/, 'the list works again');
 		}));
 
-	it('zmienia nazwę otwartego pliku i zachowuje niezapisane zmiany', () =>
+	it('renames an open file and keeps the unsaved changes', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
 			await app.press('XY', /1 {2}XYraz/);
-			await app.press(KEY.showExplorer + KEY.f2 + 'nowa' + KEY.enter, /nowa\.txt ●/, 'zaznaczona jest nazwa bez rozszerzenia');
+			await app.press(KEY.showExplorer + KEY.f2 + 'nowa' + KEY.enter, /nowa\.txt ●/, 'the name without the extension is selected');
 			assert.ok(!fs.existsSync(file('plik.txt')));
 			assert.equal(read(file('nowa.txt')), 'raz\n');
 			await app.press(KEY.ctrl('s'), /nowa\.txt ×/);
 			assert.equal(read(file('nowa.txt')), 'XYraz\n');
-			assert.ok(!fs.existsSync(file('plik.txt')), 'zapis nie przywraca starej nazwy');
-			await app.press(KEY.showExplorer + 'Z', /1 {2}XYZraz/, 'kursor został na miejscu');
+			assert.ok(!fs.existsSync(file('plik.txt')), 'saving does not bring back the old name');
+			await app.press(KEY.showExplorer + 'Z', /1 {2}XYZraz/, 'the cursor stayed in place');
 		}));
 
-	it('nie nadpisuje cudzych zmian po zmianie nazwy', () =>
+	it("does not overwrite someone else's changes after a rename", () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
 			await app.press('X', /●/);
@@ -136,7 +136,7 @@ describe('pliki w eksploratorze', { concurrency: 4 }, () => {
 			assert.equal(read(file('nowa.txt')), 'cudze');
 		}));
 
-	it('zmiana nazwy katalogu przenosi otwarte z niego pliki', () =>
+	it('renaming a folder moves the files opened from it', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'a.ts' + KEY.enter, /const a/);
 			await app.press('X' + KEY.ctrl('p') + 'b.ts' + KEY.enter, /const b/);
@@ -146,28 +146,28 @@ describe('pliki w eksploratorze', { concurrency: 4 }, () => {
 			assert.ok(!fs.existsSync(file('src')));
 		}));
 
-	it('usuwa po potwierdzeniu i zamyka kartę', () =>
+	it('deletes after confirmation and closes the tab', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
 			await app.press(KEY.showExplorer + KEY.backspace, has(app, "permanently delete 'plik.txt'?", '[Delete]', 'irreversible'));
 			await app.press(KEY.escape, hasNot(app, 'irreversible'));
-			assert.ok(fs.existsSync(file('plik.txt')), 'Escape anuluje');
+			assert.ok(fs.existsSync(file('plik.txt')), 'Escape cancels');
 			await app.press(KEY.delete, '[Delete]');
 			await app.press(KEY.enter, hasNot(app, 'plik.txt'));
 			assert.ok(!fs.existsSync(file('plik.txt')));
-			await app.press(KEY.backspace, "permanently delete 'src' and its", 'zaznaczony jest następny');
+			await app.press(KEY.backspace, "permanently delete 'src' and its", 'the next one is selected');
 		}));
 
-	it('ostrzega przed utratą niezapisanych zmian w katalogu', () =>
+	it('warns before unsaved changes in a folder are lost', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'a.ts' + KEY.enter, /const a/);
 			await app.press('X', /●/);
 			await app.press(KEY.showExplorer + KEY.left + KEY.delete, 'with unsaved changes in 1');
-			await app.press(KEY.enter, () => !app.tabs.includes('a.ts'), 'karta znika bez drugiego pytania');
+			await app.press(KEY.enter, () => !app.tabs.includes('a.ts'), 'the tab disappears without a second question');
 			assert.ok(!fs.existsSync(file('src')));
 		}));
 
-	it('z menu usuwa aktywny plik, a nie zaznaczony wcześniej w eksploratorze', () =>
+	it('from the menu deletes the active file, not the one selected earlier in the Explorer', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
 			await app.press(KEY.showExplorer + KEY.up + KEY.showExplorer + KEY.f10 + 'd', "permanently delete 'plik.txt'?");
@@ -175,7 +175,7 @@ describe('pliki w eksploratorze', { concurrency: 4 }, () => {
 			assert.ok(fs.existsSync(file('src/a.ts')));
 		}));
 
-	it('mówi, dlaczego nie utworzył, nie zmienił nazwy i nie usunął pliku', { skip: process.getuid?.() === 0 }, () =>
+	it('says why it did not create, rename or delete a file', { skip: process.getuid?.() === 0 }, () =>
 		withApp(project, async (app, { file }) => {
 			await app.until('plik.txt');
 			fs.chmodSync(file('.'), 0o500);
@@ -186,14 +186,14 @@ describe('pliki w eksploratorze', { concurrency: 4 }, () => {
 				await app.press(KEY.escape, hasNot(app, 'Unable to'));
 				await app.press(KEY.delete, '[Delete]');
 				await app.press(KEY.enter, "Unable to delete 'plik.txt'");
-				await app.until(/ plik\.txt +│/, 'zostaje na liście');
+				await app.until(/ plik\.txt +│/, 'stays on the list');
 			} finally {
 				fs.chmodSync(file('.'), 0o700);
 			}
 		}),
 	);
 
-	it('pokazuje znaki sterujące w nazwie, zamiast je wykonać', () =>
+	it('shows control characters in a name instead of executing them', () =>
 		withApp({ 'zly\x1b[2J.txt': 'raz' }, async (app, { file }) => {
 			await app.until('zly␛[2J.txt');
 			await app.press(KEY.f2 + KEY.home + 'X', /Xzly␛\[2J\.txt/);
@@ -204,26 +204,26 @@ describe('pliki w eksploratorze', { concurrency: 4 }, () => {
 		}));
 });
 
-describe('otwieranie i zapis pod nazwą', { concurrency: 4 }, () => {
+describe('opening and saving under a name', { concurrency: 4 }, () => {
 	for (const [name, keys, title] of [
 		['Ctrl+O', KEY.ctrl('o'), 'Open File or Folder'],
 		['Ctrl+K Ctrl+O', OPEN_FOLDER, 'Open Folder'],
 	] as const) {
-		it(`${name} otwiera inny katalog w miejsce bieżącego`, () =>
+		it(`${name} opens another folder in place of the current one`, () =>
 			withApp(project, async (app, fixture) => {
 				addSibling(fixture, 'drugi', { 'inny.txt': 'z drugiego' });
 				await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
-				await app.press(keys, has(app, title, 'projekt', 'drugi'), 'lista zaczyna się od sąsiednich katalogów');
+				await app.press(keys, has(app, title, 'projekt', 'drugi'), 'the list starts with neighboring folders');
 				await app.press('drugi' + KEY.enter, /drugi\/ +│/);
-				await app.press(KEY.enter, /DRUGI/, 'nazwa katalogu w eksploratorze');
-				assert.doesNotMatch(app.tabs, /plik\.txt/, 'karty poprzedniego znikają');
+				await app.press(KEY.enter, /DRUGI/, 'folder name in the Explorer');
+				assert.doesNotMatch(app.tabs, /plik\.txt/, 'the tabs of the previous one disappear');
 				await app.press(KEY.ctrl('p') + 'txt', 'inny.txt  ');
-				assert.doesNotMatch(text(app), /plik\.txt/, 'szybkie otwieranie zna tylko nowy katalog');
+				assert.doesNotMatch(text(app), /plik\.txt/, 'quick open knows only the new folder');
 				await app.press(KEY.enter, /1 {2}z drugiego/);
 			}));
 	}
 
-	it('przed zmianą katalogu pyta o niezapisane pliki i można się rozmyślić', () =>
+	it("before changing the folder asks about unsaved files, and it is possible to change one's mind", () =>
 		withApp(project, async (app, fixture) => {
 			addSibling(fixture, 'drugi', { 'inny.txt': '' });
 			await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
@@ -231,24 +231,24 @@ describe('otwieranie i zapis pod nazwą', { concurrency: 4 }, () => {
 			await app.press('drugi' + KEY.enter, /drugi\/ +│/);
 			await app.press(KEY.enter, '[Save]');
 			await app.press(KEY.escape, hasNot(app, '[Save]'));
-			assert.match(app.tabs, /plik\.txt ●/, 'wszystko zostaje');
+			assert.match(app.tabs, /plik\.txt ●/, 'everything stays');
 			assert.match(app.screen[2]!, /PROJEKT/);
 		}));
 
-	it('Ctrl+O otwiera wybrany plik i zostawia katalog; ~ prowadzi do katalogu domowego', () =>
+	it('Ctrl+O opens the chosen file and keeps the folder; ~ leads to the home folder', () =>
 		withApp(project, async (app, fixture) => {
 			addSibling(fixture, 'drugi', { 'inny.txt': 'z drugiego' });
 			await app.until('plik.txt');
 			await app.press(KEY.ctrl('o'), 'Enter: Open');
-			await app.press('projekt' + KEY.enter, has(app, '│ ..', '│ src', '│ plik.txt'), 'katalogi i pliki');
-			await app.press(KEY.ctrl('a') + '~', has(app, 'dane', 'drugi', 'projekt'), 'katalog domowy');
+			await app.press('projekt' + KEY.enter, has(app, '│ ..', '│ src', '│ plik.txt'), 'folders and files');
+			await app.press(KEY.ctrl('a') + '~', has(app, 'dane', 'drugi', 'projekt'), 'home folder');
 			await app.press('dru' + KEY.enter, 'inny.txt');
 			await app.press(KEY.down, 'Enter: Select');
-			await app.press(KEY.down + KEY.up + KEY.down + KEY.enter + 'X', /1 {2}Xz drugiego/, 'pisać można od razu');
+			await app.press(KEY.down + KEY.up + KEY.down + KEY.enter + 'X', /1 {2}Xz drugiego/, 'typing is possible right away');
 			assert.match(app.screen[2]!, /PROJEKT/);
 		}));
 
-	it('mówi, że ścieżka nie istnieje, i proponuje utworzenie katalogu', () =>
+	it('says that the path does not exist and offers to create the folder', () =>
 		withApp(project, async (app, { root }) => {
 			await app.until('plik.txt');
 			await app.press(KEY.ctrl('o') + 'brak.txt' + KEY.enter, 'Please enter a path that exists.');
@@ -258,42 +258,42 @@ describe('otwieranie i zapis pod nazwą', { concurrency: 4 }, () => {
 			assert.ok(fs.statSync(path.join(root, 'nowy')).isDirectory());
 		}));
 
-	it('nowy plik bez nazwy dostaje ją przy zapisie', () =>
+	it('a new untitled file gets its name when saved', () =>
 		withApp(project, async (app, { file }) => {
 			await app.until('plik.txt');
 			await app.press(KEY.ctrl('n') + 'treść' + KEY.ctrl('n') + 'drugi', /Untitled-1 ● .Untitled-2 ●/);
 			await app.press(KEY.ctrl('s'), has(app, 'Save As', 'projekt/Untitled-2'));
-			await app.press('notatki.md' + KEY.enter + '!', /notatki\.md ●/, 'następny klawisz trafia już do pliku');
+			await app.press('notatki.md' + KEY.enter + '!', /notatki\.md ●/, 'the next key already goes to the file');
 			assert.equal(read(file('notatki.md')), 'drugi');
 			assert.match(app.status, /Markdown/);
 			await app.press(KEY.ctrl('s'), /notatki\.md ×/);
 			assert.equal(read(file('notatki.md')), 'drugi!');
 		}));
 
-	it('pyta przed nadpisaniem istniejącego pliku', () =>
+	it('asks before overwriting an existing file', () =>
 		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'a.ts' + KEY.enter, /const a/);
 			await app.press(KEY.saveAs, 'Save As');
-			await app.press('b' + KEY.enter, 'b.ts already exists. Are you sure you want to overwrite it?', 'zaznaczona jest sama nazwa');
-			await app.press(KEY.escape, 'Save As', 'Escape wraca do wyboru nazwy');
+			await app.press('b' + KEY.enter, 'b.ts already exists. Are you sure you want to overwrite it?', 'only the name is selected');
+			await app.press(KEY.escape, 'Save As', 'Escape goes back to choosing the name');
 			assert.equal(read(file('src/b.ts')), project['src/b.ts']);
 			await app.press(KEY.enter, 'already exists');
 			await app.press(KEY.enter, /b\.ts ×/);
 			assert.equal(read(file('src/b.ts')), project['src/a.ts']);
-			assert.equal(read(file('src/a.ts')), project['src/a.ts'], 'pierwowzór zostaje');
+			assert.equal(read(file('src/a.ts')), project['src/a.ts'], 'the original stays');
 			assert.doesNotMatch(app.tabs, /a\.ts/);
 		}));
 
-	it('zamyka katalog', () =>
+	it('closes the folder', () =>
 		withApp(project, async app => {
 			await app.press(KEY.ctrl('p') + 'plik.txt' + KEY.enter, 'Ln 1, Col 1');
 			await app.press(CLOSE_FOLDER, () => !app.tabs.includes('EXPLORER') && !app.tabs.includes('plik.txt'));
 			await app.press(NEW_FOLDER, 'Open a folder first.');
 			await app.press(KEY.escape, hasNot(app, 'Open a folder first.'));
-			await app.press(NEW_FILE + 'x', /Untitled-1 ●/, 'New File tworzy plik bez nazwy');
+			await app.press(NEW_FILE + 'x', /Untitled-1 ●/, 'New File creates an untitled file');
 		}));
 
-	it('przy wyjściu pyta o plik bez nazwy, a po zerwaniu połączenia zachowuje jego treść', async () => {
+	it('on exit asks about an untitled file, and after a dropped connection keeps its content', async () => {
 		const fixture = createFixture(project);
 		const first = new App(fixture, '.');
 		try {
@@ -314,12 +314,12 @@ describe('otwieranie i zapis pod nazwą', { concurrency: 4 }, () => {
 		}
 	});
 
-	it('zmiana katalogu nie kończy terminala', () =>
+	it('changing the folder does not end the terminal', () =>
 		withApp(project, async (app, fixture) => {
 			addSibling(fixture, 'drugi', {});
 			await app.until('plik.txt');
 			await app.press(KEY.ctrlJ, /│\$/);
-			await app.press('A=zyje' + KEY.enter + OPEN_FOLDER, 'Enter: Open', 'skrót działa także z terminala');
+			await app.press('A=zyje' + KEY.enter + OPEN_FOLDER, 'Enter: Open', 'the shortcut works from the terminal too');
 			await app.press('drugi' + KEY.enter, /drugi\/ +│/);
 			await app.press(KEY.enter, 'DRUGI');
 			await app.press(KEY.ctrlJ + 'echo $A-nadal' + KEY.enter, 'zyje-nadal');

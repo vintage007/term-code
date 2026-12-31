@@ -1,6 +1,6 @@
 /**
- * Obraz widziany z zewnątrz, tak jak używa go użytkownik: `docker run -it` z podmontowanym katalogiem, bez sieci i z systemem
- * plików tylko do odczytu. Uruchamia go `make test-image`, bo wymaga Dockera i zbudowanego obrazu.
+ * The image seen from outside, the way a user runs it: `docker run -it` with a mounted folder, without a network and with a read-only file
+ * system. `make test-image` runs it, because it needs Docker and a built image.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -26,7 +26,7 @@ function start(fixture: Fixture, name: string): App {
 	return new App(fixture, 'a.txt', { command, env });
 }
 
-/** Uruchamia obraz z katalogiem projektu z `fixture`. Dane programu zostają w nazwanym wolumenie. */
+/** Runs the image with the project folder from `fixture`. The program's data stays in a named volume. */
 async function withContainer(run: (app: App, fixture: Fixture, name: string) => Promise<void>): Promise<void> {
 	const fixture = createFixture({ 'a.txt': 'raz\n' }),
 		name = path.basename(fixture.root);
@@ -39,8 +39,8 @@ async function withContainer(run: (app: App, fixture: Fixture, name: string) => 
 	}
 }
 
-describe('obraz', { concurrency: 4 }, () => {
-	it('zapisuje w podmontowanym katalogu jako użytkownik i kończy się bez śladu', () =>
+describe('image', { concurrency: 4 }, () => {
+	it('saves in the mounted folder as the user and exits without a trace', () =>
 		withContainer(async (app, { file }, name) => {
 			await app.until('Ln 1, Col 1');
 			await app.press('X', /●/);
@@ -52,17 +52,17 @@ describe('obraz', { concurrency: 4 }, () => {
 			assert.equal(app.exitCode, 0);
 			assert.ok(app.isRestored);
 			// Podman itself writes the container name to /etc.
-			assert.match(docker('diff', name), /^(C \/etc\n)?$/, 'nic poza /data i /work');
+			assert.match(docker('diff', name), /^(C \/etc\n)?$/, 'nothing outside /data and /work');
 		}));
 
-	it('dopasowuje się do nowego rozmiaru okna', () =>
+	it('adjusts to the new window size', () =>
 		withContainer(async app => {
 			await app.until('Ln 1, Col 1');
 			app.resize(140, 40);
-			await app.until(() => app.status.trimEnd().length > 100 && app.status.includes('Ln 1, Col 1'), 'pasek stanu na całą szerokość');
+			await app.until(() => app.status.trimEnd().length > 100 && app.status.includes('Ln 1, Col 1'), 'status bar at full width');
 		}));
 
-	it('po `docker stop` oddaje terminal, a następny kontener podaje, gdzie są niezapisane zmiany', () =>
+	it('after `docker stop` gives the terminal back, and the next container says where the unsaved changes are', () =>
 		withContainer(async (app, fixture, name) => {
 			await app.until('Ln 1, Col 1');
 			await app.press('niezapisane ', /●/);
@@ -88,16 +88,16 @@ describe('obraz', { concurrency: 4 }, () => {
 					'cat /data/.term-code/recovery/shown/*/content',
 				);
 			assert.equal(readCopy(...USER), 'niezapisane raz\n');
-			assert.throws(() => readCopy('--user', '12345:12345'), /Permission denied/, 'kopia jest prywatna');
+			assert.throws(() => readCopy('--user', '12345:12345'), /Permission denied/, 'the copy is private');
 		}));
 
-	it('nie zostawia martwych procesów po poleceniach z terminala', () =>
+	it('leaves no dead processes after commands from the terminal', () =>
 		withContainer(async (app, _fixture, name) => {
 			await app.until('Ln 1, Col 1');
 			await app.press(KEY.ctrlJ, /\$ +$/);
-			// Proces z podpowłoki traci rodzica, więc po jego końcu musi go sprzątnąć pierwszy proces kontenera.
+			// A process from a subshell loses its parent, so when it ends, the container's first process must clean it up.
 			await app.press('(sleep 0.2 &); echo go""towe' + KEY.enter, 'gotowe');
-			await app.until(() => !/sleep/.test(docker('top', name)), 'koniec procesu w tle');
+			await app.until(() => !/sleep/.test(docker('top', name)), 'end of a background process');
 			assert.doesNotMatch(docker('top', name), /defunct/);
 		}));
 });

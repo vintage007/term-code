@@ -3,12 +3,12 @@ import { GitError, GitErrorCodes } from '../upstream/git.js';
 const MAX_ERROR_LENGTH = 500;
 const FORCE_PUSH_REJECTED =
 	'Can\'t force push refs to remote. The tip of the remote-tracking branch has been updated since the last checkout. Try running "Pull" first to pull the latest changes from the remote branch first.';
-/** Hasło w adresie, np. `https://ja:tajne@serwer`. Nie ma go po co pokazywać na ekranie. */
+/** A password in an address, e.g. `https://me:secret@server`. There is no reason to show it on the screen. */
 const URL_PASSWORD = /(\/\/[^/:@\s]*):[^/@\s]*@/g;
 
 export const withoutPassword = (text: string): string => text.replace(URL_PASSWORD, '$1@');
 
-/** Komunikaty z `commands.ts` z rozszerzenia Git w VS Code. */
+/** Messages from `commands.ts` from the Git extension in VS Code. */
 const MESSAGES: Readonly<Record<string, string>> = {
 	[GitErrorCodes.NoUserNameConfigured]: 'Make sure you configure your "user.name" and "user.email" in git.',
 	[GitErrorCodes.NoUserEmailConfigured]: 'Make sure you configure your "user.name" and "user.email" in git.',
@@ -19,19 +19,20 @@ const MESSAGES: Readonly<Record<string, string>> = {
 };
 const PUSH_REJECTED = 'Can\'t push refs to remote. Try running "Pull" first to integrate your changes.';
 
-/** Protokół przekazuje klientowi tylko komunikat, a powód jest w tym, co wypisał Git. */
+/** The protocol passes only the message on to the client, and the reason is in what Git printed. */
 export function readableError(error: unknown): unknown {
 	if (!(error instanceof GitError)) {
 		return error;
 	}
 	const { stdout = '', stderr = '' } = error;
-	// Następny konflikt w trakcie rebase nie ma w VS Code własnego kodu.
+	// The next conflict during a rebase has no code of its own in VS Code.
 	const code = error.gitErrorCode ?? (/^CONFLICT \(/m.test(stdout) ? GitErrorCodes.Conflict : ''),
 		message = MESSAGES[code];
 	if (message) {
 		return new Error(message, { cause: error });
 	}
-	// `[remote rejected]` to odmowa serwera, np. chronionej gałęzi. Pobranie zmian by nie pomogło, a powód podaje serwer.
+	// `[remote rejected]` is a refusal by the server, e.g. for a protected branch. Pulling changes would not help, and the server gives the
+	// reason.
 	if (code === GitErrorCodes.PushRejected && /! \[rejected\]/.test(stderr)) {
 		return new Error(PUSH_REJECTED, { cause: error });
 	}

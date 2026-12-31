@@ -7,9 +7,9 @@ type Cleanup =
 	'files.trimTrailingWhitespace' | 'files.trimTrailingWhitespaceInRegexAndStrings' | 'files.trimFinalNewlines' | 'files.insertFinalNewline';
 
 /**
- * Porządki przed zapisem według `files.trimTrailingWhitespace`, `files.trimFinalNewlines` i `files.insertFinalNewline`, w tej
- * kolejności. Zachowanie jest z `saveParticipants.ts` w VS Code, który wymaga przeglądarki. Zapis automatyczny nie rusza
- * wierszy z kursorem, bo użytkownik może w nich właśnie pisać.
+ * Cleanup before saving according to `files.trimTrailingWhitespace`, `files.trimFinalNewlines` and `files.insertFinalNewline`, in this
+ * order. The behavior is from `saveParticipants.ts` in VS Code, which needs a browser. Auto save does not touch lines with a cursor,
+ * because the user may be typing in them right now.
  */
 export function prepareForSaving(editor: TerminalCodeEditor, settings: Settings, isAutomatic: boolean): void {
 	const { model } = editor,
@@ -18,7 +18,7 @@ export function prepareForSaving(editor: TerminalCodeEditor, settings: Settings,
 	const apply = (source: string, edits: IIdentifiedSingleEditOperation[]): void => {
 		if (edits.length) {
 			editor.pushUndoStop();
-			// Bez podanego zaznaczenia kursor przeskoczyłby za zmieniony tekst.
+			// Without a given selection the cursor would jump past the changed text.
 			editor.executeEdits(source, edits, editor.getSelections());
 			editor.pushUndoStop();
 		}
@@ -40,7 +40,7 @@ function removeFinalLines({ model }: TerminalCodeEditor, lastLineInUse: number):
 	while (lastNonEmpty > 0 && model.getLineLength(lastNonEmpty) === 0) {
 		lastNonEmpty--;
 	}
-	// Pierwszy pusty wiersz zostaje: to koniec ostatniego wiersza z treścią.
+	// The first empty line stays: it is the end of the last line with content.
 	const from = Math.max(lastNonEmpty, lastLineInUse) + 1,
 		range = model.validateRange(new Range(from, 1, lineCount, model.getLineMaxColumn(lineCount)));
 	return lineCount === 1 || range.isEmpty() ? [] : [{ range, text: '' }];

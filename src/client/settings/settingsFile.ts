@@ -14,15 +14,15 @@ import {
 } from '../../upstream/settings.js';
 import { COLOR_THEME, configurationRegistry, GLOB_SETTINGS } from './schema.js';
 
-/** Treść nowego pliku, taka jak w VS Code. */
+/** The content of a new file, the same as in VS Code. */
 export const EMPTY_SETTINGS_FILE = '{\n}';
 
-/** Czyje to ustawienia. Projekt może pochodzić od kogoś obcego, więc wolno mu mniej. */
+/** Whose settings these are. A project may come from a stranger, so it is allowed less. */
 export type SettingsOwner = 'user' | 'project';
 
 export interface ParsedSettings {
 	readonly model: ConfigurationModel;
-	/** Opisy błędów. Poprawne ustawienia działają mimo nich, a zamiast błędnych te z niższej warstwy. */
+	/** Descriptions of the errors. Valid settings work despite them, and in place of invalid ones those from the lower layer. */
 	readonly problems: readonly string[];
 }
 
@@ -30,7 +30,7 @@ const DEFAULT_INDENT = '    ';
 const PARSE_OPTIONS = { allowTrailingComma: true, allowEmptyContent: true };
 type Values = Readonly<Record<string, unknown>>;
 
-/** Czyta `settings.json`. VS Code podkreśla błędy w edytorze JSON; u nas opisuje je lista `problems`. */
+/** Reads `settings.json`. VS Code underlines errors in the JSON editor; here the `problems` list describes them. */
 export function parseSettings(text: string, owner: SettingsOwner): ParsedSettings {
 	const errors: ParseError[] = [],
 		content: unknown = parseJson(text, errors, PARSE_OPTIONS) ?? {};
@@ -44,7 +44,7 @@ export function parseSettings(text: string, owner: SettingsOwner): ParsedSetting
 	return { model: parser.configurationModel, problems };
 }
 
-/** Zmienia jedno ustawienie, a komentarze i układ pliku zostawia. `undefined` usuwa wpis. */
+/** Changes one setting and leaves the file's comments and layout. `undefined` removes the entry. */
 export function changeSetting(text: string, key: string, value: unknown): string {
 	const errors: ParseError[] = [];
 	parseJson(text, errors, PARSE_OPTIONS);
@@ -57,7 +57,7 @@ export function changeSetting(text: string, key: string, value: unknown): string
 	return applyEdits(source, setProperty(source, [key], value, { tabSize: indent.length, insertSpaces: !indent.includes('\t'), eol }));
 }
 
-/** Ustawienia mogą być zagnieżdżone (`"editor": { "tabSize": 2 }`) albo dotyczyć języka (`"[python]": { … }`). */
+/** Settings may be nested (`"editor": { "tabSize": 2 }`) or concern a language (`"[python]": { … }`). */
 function keepValid(values: Values, prefix: string, owner: SettingsOwner, problems: string[]): Values & Record<string, unknown> {
 	const valid: Record<string, unknown> = {};
 	for (const [name, original] of Object.entries(values)) {
@@ -77,11 +77,11 @@ function keepValid(values: Values, prefix: string, owner: SettingsOwner, problem
 
 const schemaOf = (key: string): IConfigurationPropertySchema | undefined => {
 	const properties = configurationRegistry.getConfigurationProperties();
-	// Klucz języka też bywa w spisie, bo wbudowane rozszerzenia podają dla niego wartości domyślne.
+	// A language key may also be on the list, because the built-in extensions give default values for it.
 	return Object.hasOwn(properties, key) && !OVERRIDE_PROPERTY_REGEX.test(key) ? properties[key] : undefined;
 };
 
-/** Ustawień, których program nie zna, nie ocenia: plik może być wspólny z VS Code. */
+/** Does not judge settings that the program does not know: the file may be shared with VS Code. */
 function findProblem(key: string, value: unknown, owner: SettingsOwner): string | undefined {
 	const schema = schemaOf(key);
 	if (!schema) {
@@ -111,16 +111,15 @@ function findGlobProblem(globs: Values, owner: SettingsOwner): string | undefine
 }
 
 /**
- * Największa liczba gwiazdek w jednej części ścieżki albo liczba części `**`. VS Code zamienia wzorzec na wyrażenie
- * regularne, którego czas rośnie wykładniczo z ich liczbą: przy pięciu jedna długa nazwa pliku zatrzymałaby program na
- * kilkadziesiąt sekund.
+ * The largest number of asterisks in one part of a path, or the number of `**` parts. VS Code turns a pattern into a regular expression
+ * whose time grows exponentially with their number: with five of them one long file name would stop the program for several dozen seconds.
  */
 export function countWildcards(glob: string): number {
 	let expanded = glob;
 	for (let group = CHOICE.exec(expanded); group; group = CHOICE.exec(expanded)) {
-		// Z każdego nawiasu do ścieżki pasuje jedna możliwość, więc liczy się tylko najgorsza.
+		// From each brace group one option matches a path, so only the worst one counts.
 		const worst = group[1]!.split(',').reduce((a, b) => (countStars(b) > countStars(a) ? b : a));
-		// Gwiazdki po obu stronach nawiasu VS Code zamienia osobno, więc nie wolno ich skleić w jedną.
+		// VS Code converts asterisks on both sides of a brace group separately, so they must not be joined into one.
 		expanded = `${expanded.slice(0, group.index)}\0${worst}\0${expanded.slice(group.index + group[0].length)}`;
 	}
 	const segments = expanded.split('/'),

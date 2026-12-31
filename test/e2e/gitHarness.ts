@@ -1,4 +1,4 @@
-/** Program z otwartym repozytorium Gita. */
+/** The program with a Git repository open. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRepository, type TestRepository } from '../gitRepository.js';
@@ -11,11 +11,11 @@ export const has = (app: App, value: string | RegExp) => (): boolean =>
 	typeof value === 'string' ? text(app).includes(value) : value.test(text(app));
 export const hasNot = (app: App, value: string | RegExp) => (): boolean => !has(app, value)();
 const GRAPH = /^ [⌄›] GRAPH/;
-/** Wiersze listy zmian bez wcięcia i odstępów, np. `a.txt M`. */
+/** The lines of the list of changes without indentation and spacing, e.g. `a.txt M`. */
 const changes = (app: App): string[] => {
 	const lines = app.screen.slice(1, -1).map(line => line.slice(4).replace(/ *│.*$/, '')),
 		first = lines.findIndex(line => /^ [⌄›] \S/.test(line)),
-		// Niżej jest historia commitów.
+		// Below is the commit history.
 		end = lines.findIndex(line => GRAPH.test(line));
 	return first < 0
 		? []
@@ -31,11 +31,11 @@ const changes = (app: App): string[] => {
 };
 export const shows = (app: App, expected: string[]) => (): boolean => JSON.stringify(changes(app)) === JSON.stringify(expected);
 
-/** Tyle bez rysowania oznacza, że program skończył. */
+/** This long without drawing means that the program has finished. */
 const QUIET_MS = 500;
 /**
- * Czeka, aż program przestanie rysować; przy pętli rysowania nigdy to nie nastąpi. Długości wyjścia nie wolno porównywać od razu
- * po zmianie na ekranie, bo pole, które urosło, zleca jeszcze jedną klatkę.
+ * Waits until the program stops drawing; with a drawing loop this never happens. Output lengths must not be compared right after a change
+ * on the screen, because a field that has grown requests one more frame.
  */
 export const stopsDrawing = (app: App): Promise<void> => {
 	let drawn = app.output.length,
@@ -46,10 +46,10 @@ export const stopsDrawing = (app: App): Promise<void> => {
 			since = Date.now();
 		}
 		return Date.now() - since >= QUIET_MS;
-	}, 'koniec rysowania');
+	}, 'end of drawing');
 };
 
-/** Zapisuje zgodę na uruchamianie Gita w katalogu testu. */
+/** Saves the approval for running Git in the test folder. */
 export function trust({ work, data }: Pick<Fixture, 'work' | 'data'>): void {
 	fs.mkdirSync(data, { mode: 0o700 });
 	fs.writeFileSync(path.join(data, 'trusted-folders.json'), JSON.stringify({ version: 1, folders: [work] }));
@@ -60,7 +60,7 @@ interface GitOptions {
 	readonly cols?: number;
 	readonly rows?: number;
 
-	/** Zmienia pliki po pierwszym commicie. */
+	/** Changes files after the first commit. */
 	readonly change?: (repository: TestRepository) => void;
 }
 export const withRepository = (
@@ -87,10 +87,10 @@ export const editAll = (repository: TestRepository): void => {
 };
 export const ALL = ['⌄ Changes 3', 'a.txt M', 'b.txt M', 'nowy.txt U'];
 
-/** Uruchamia polecenie z palety. */
+/** Runs a command from the palette. */
 export const run = (command: string): string => KEY.f1 + command + KEY.enter;
 export const current = (repository: TestRepository): string => repository.git('branch', '--show-current').trim();
-/** Zakłada puste repozytorium, które udaje inny serwer, i wysyła do niego bieżącą gałąź. */
+/** Creates an empty repository that pretends to be another server and pushes the current branch to it. */
 export const addRemote = (repository: TestRepository, fixture: Fixture, name = 'origin'): string => {
 	const remote = path.join(fixture.root, `${name}.git`);
 	repository.git('init', '-q', '--bare', '-b', 'main', remote);
@@ -98,7 +98,7 @@ export const addRemote = (repository: TestRepository, fixture: Fixture, name = '
 	repository.git('push', '-q', '-u', name, 'HEAD');
 	return remote;
 };
-/** Ktoś inny wysyła commit na ten sam serwer. */
+/** Someone else pushes a commit to the same server. */
 export const pushFromElsewhere = (repository: TestRepository, fixture: Fixture, name: string, content: string): void => {
 	const other = path.join(fixture.root, 'inny'),
 		git = (...args: string[]): string => repository.git('-C', other, '-c', 'user.name=Inny', '-c', 'user.email=inny@example.com', ...args);

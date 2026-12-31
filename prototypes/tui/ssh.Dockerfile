@@ -1,4 +1,4 @@
-# Tylko do pomiarów: serwer SSH i tmux, w których działają prototypy.
+# Only for measurements: the SSH server and tmux in which the prototypes run.
 FROM debian:12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends openssh-server tmux procps iproute2 locales-all && rm -rf /var/lib/apt/lists/* \
 	&& mkdir -p /run/sshd && useradd -m -s /bin/bash tester && install -d -o tester -g tester -m 700 /home/tester/.ssh

@@ -14,14 +14,14 @@ const replacement = (line: number, column: number, expected: string, text: strin
 	text,
 });
 
-describe('zamiana w tekście', () => {
+describe('replacing in text', () => {
 	for (const [name, source, replacements, expected] of [
-		['kilka w wierszu, w dowolnej kolejności', 'a b a', [replacement(1, 5, 'a', 'xyz'), replacement(1, 1, 'a', '')], ' b xyz'],
-		['znacznik BOM', '\ufeffa\na', [replacement(1, 1, 'a', 'b'), replacement(2, 1, 'a', 'b')], '\ufeffb\nb'],
-		['nowy wiersz przejmuje styl pliku', 'a\r\nb', [replacement(2, 1, 'b', 'c\nd')], 'a\r\nc\r\nd'],
-		['samotny powrót karetki nie kończy wiersza', 'a\rb\nc', [replacement(1, 3, 'b', 'x')], 'a\rx\nc'],
-		['trafienie w kilku wierszach', 'a\r\nb\r\nc', [replacement(1, 1, 'a\r\nb', 'x')], 'x\r\nc'],
-		['puste trafienie', 'ab', [replacement(1, 2, '', '-')], 'a-b'],
+		['several in a line, in any order', 'a b a', [replacement(1, 5, 'a', 'xyz'), replacement(1, 1, 'a', '')], ' b xyz'],
+		['byte order mark', '\ufeffa\na', [replacement(1, 1, 'a', 'b'), replacement(2, 1, 'a', 'b')], '\ufeffb\nb'],
+		['a new line takes over the style of the file', 'a\r\nb', [replacement(2, 1, 'b', 'c\nd')], 'a\r\nc\r\nd'],
+		['a lone carriage return does not end a line', 'a\rb\nc', [replacement(1, 3, 'b', 'x')], 'a\rx\nc'],
+		['match in several lines', 'a\r\nb\r\nc', [replacement(1, 1, 'a\r\nb', 'x')], 'x\r\nc'],
+		['empty match', 'ab', [replacement(1, 2, '', '-')], 'a-b'],
 	] as const) {
 		it(name, () => {
 			const result = applyReplacements(source, replacements);
@@ -31,23 +31,23 @@ describe('zamiana w tekście', () => {
 	}
 
 	for (const [name, replacements] of [
-		['inna treść', [replacement(1, 1, 'x', 'y')]],
-		['wiersz poza plikiem', [replacement(9, 1, 'a', 'y')]],
-		['puste trafienie poza plikiem', [replacement(9, 1, '', 'y')]],
-		['kolumna poza wierszem', [replacement(1, 90, 'a', 'y')]],
+		['different content', [replacement(1, 1, 'x', 'y')]],
+		['line outside the file', [replacement(9, 1, 'a', 'y')]],
+		['empty match outside the file', [replacement(9, 1, '', 'y')]],
+		['column outside the line', [replacement(1, 90, 'a', 'y')]],
 	] as const) {
-		it(`pomija: ${name}`, () => assert.deepEqual(applyReplacements('abc\nd', replacements), { text: 'abc\nd', applied: [] }));
+		it(`skips: ${name}`, () => assert.deepEqual(applyReplacements('abc\nd', replacements), { text: 'abc\nd', applied: [] }));
 	}
 
-	it('pomija trafienie zachodzące na poprzednie', () => {
+	it('skips a match overlapping the previous one', () => {
 		const { text, applied } = applyReplacements('aaa', [replacement(1, 1, 'aa', 'b'), replacement(1, 2, 'aa', 'b')]);
 		assert.equal(text, 'ba');
 		assert.equal(applied.length, 1);
 	});
 });
 
-describe('trafienie', () => {
-	/** Trafienie wyrażenia w podanym tekście, z podglądem całych wierszy, tak jak zwraca je ripgrep. */
+describe('match', () => {
+	/** A match of an expression in the given text, with a preview of whole lines, the way ripgrep returns it. */
 	const find = (pattern: string, source: string, replace = '', preserveCase = false): Match => {
 		const results = new SearchResults({ contentPattern: { pattern, isRegExp: true, isMultiline: pattern.includes('\\n') } } as ITextQuery);
 		results.replaceString = replace;
@@ -65,39 +65,39 @@ describe('trafienie', () => {
 	};
 
 	for (const [name, pattern, source, replace, expected] of [
-		['zwykły tekst', 'kot', 'ma kot psa', 'lis', { expected: 'kot', text: 'lis' }],
-		['grupy', '(\\w+)=(\\d+)', 'x a=12 y', '$2:$1', { expected: 'a=12', text: '12:a' }],
-		['wyprzedzenie', 'kot(?=ek)', 'jest kotek', '[$0]', { expected: 'kot', text: '[kot]' }],
-		['cofnięcie', '(?<=ma )kot', 'ma kot', 'lis', { expected: 'kot', text: 'lis' }],
-		['kilka wierszy', 'a\\nb', 'xa\nby', '-', { expected: 'a\nb', text: '-' }],
-		['kilka wierszy CRLF', 'a\\r?\\nb', 'xa\r\nby', '-', { expected: 'a\r\nb', text: '-' }],
-		['nowy wiersz w zamianie', 'a', 'a', 'b\\nc', { expected: 'a', text: 'b\nc' }],
+		['ordinary text', 'kot', 'ma kot psa', 'lis', { expected: 'kot', text: 'lis' }],
+		['groups', '(\\w+)=(\\d+)', 'x a=12 y', '$2:$1', { expected: 'a=12', text: '12:a' }],
+		['lookahead', 'kot(?=ek)', 'jest kotek', '[$0]', { expected: 'kot', text: '[kot]' }],
+		['lookbehind', '(?<=ma )kot', 'ma kot', 'lis', { expected: 'kot', text: 'lis' }],
+		['several lines', 'a\\nb', 'xa\nby', '-', { expected: 'a\nb', text: '-' }],
+		['several CRLF lines', 'a\\r?\\nb', 'xa\r\nby', '-', { expected: 'a\r\nb', text: '-' }],
+		['new line in the replacement', 'a', 'a', 'b\\nc', { expected: 'a', text: 'b\nc' }],
 	] as const) {
-		it(`zamienia: ${name}`, () => {
+		it(`replaces: ${name}`, () => {
 			const { expected: found, text } = find(pattern, source, replace).replacement;
 			assert.deepEqual({ expected: found, text }, expected);
 		});
 	}
 
-	it('zachowuje wielkość liter', () => assert.equal(find('kot', 'KOT', 'lis', true).replaceString, 'LIS'));
+	it('preserves case', () => assert.equal(find('kot', 'KOT', 'lis', true).replaceString, 'LIS'));
 
-	it('podgląd to pierwszy wiersz trafienia', () => {
+	it('the preview is the first line of the match', () => {
 		assert.deepEqual(find('a\\nb', 'xa\nby').excerpt, { before: 'x', inside: 'a', after: '' });
 		assert.deepEqual(find('kot', 'ma kot psa').excerpt, { before: 'ma ', inside: 'kot', after: ' psa' });
-		assert.equal(find('b+', `a${'b'.repeat(900)}`).excerpt.inside.length, 250, 'długie trafienie jest skrócone');
+		assert.equal(find('b+', `a${'b'.repeat(900)}`).excerpt.inside.length, 250, 'a long match is shortened');
 	});
 
-	it('jako tekst do schowka ma numer i kolumnę, a dalsze wiersze sam numer', () => {
+	it('as text for the clipboard has the number and column, and further lines just the number', () => {
 		assert.equal(resultText(find('b', 'x\nabc')), '2,2: abc');
 		assert.equal(resultText(find('b\\s+c', 'x\nab\r\n\r\ncd\ne')), '2,2: ab\n3:   \n4:   cd');
 	});
 
-	it('liczy wiersze i kolumny od jedynki, jak edytor', () => assert.equal(find('b', 'x\nab').range().toString(), '[2,2 -> 2,3]'));
+	it('counts lines and columns from one, like the editor', () => assert.equal(find('b', 'x\nab').range().toString(), '[2,2 -> 2,3]'));
 });
 
-describe('lista wyników', () => {
+describe('list of results', () => {
 	const query = { contentPattern: { pattern: 'a' } } as ITextQuery;
-	/** Plik z trafieniami „a” w kolejnych wierszach. */
+	/** A file with matches of "a" in successive lines. */
 	const add = (results: SearchResults, path: string, count: number): void =>
 		results.add({
 			resource: serverUri(path),
@@ -116,13 +116,13 @@ describe('lista wyników', () => {
 		return results;
 	};
 
-	it('układa pliki według ścieżek i łączy trafienia tego samego pliku', () => {
+	it('orders files by path and joins matches from the same file', () => {
 		const results = create();
 		add(results, '/b.ts', 3);
 		assert.deepEqual(results.items.map(label), ['/a.ts', '/a.ts:1', '/b.ts', '/b.ts:1', '/b.ts:2', '/b.ts:3', '/a/z.ts', '/a/z.ts:1']);
 	});
 
-	it('po usunięciu wybiera następny wiersz tego samego rodzaju, a na końcu ostatni', () => {
+	it('after a removal selects the next line of the same kind, and at the end the last one', () => {
 		const results = create();
 		results.focus(results.items[1]);
 		results.remove(results.focused!);
@@ -134,7 +134,7 @@ describe('lista wyników', () => {
 		assert.equal(results.focused, undefined);
 	});
 
-	it('odświeżenie pliku zachowuje wybór i nie przywraca usuniętych', () => {
+	it('refreshing a file keeps the selection and does not bring back removed ones', () => {
 		const results = create(),
 			file = results.fileAt(serverUri('/b.ts'))!,
 			[first, second] = file.matches;
@@ -145,7 +145,7 @@ describe('lista wyników', () => {
 		assert.equal(label(results.focused), '/b.ts:2');
 	});
 
-	/** Wynik ponownego przeszukania: trafienia „a” w podanych miejscach, jako nowe obiekty. */
+	/** The result of another search: matches of "a" at the given places, as new objects. */
 	const found = (...places: readonly (readonly [line: number, column: number])[]): ITextSearchResult[] =>
 		places.map(([line, column]) => ({
 			previewText: `${' '.repeat(column)}a\n`,
@@ -157,11 +157,11 @@ describe('lista wyników', () => {
 			],
 		}));
 	for (const [name, places, expected] of [
-		['następne w tym samym pliku', [[1, 0]], '/b.ts:2'],
-		['następne przesunięte w tym samym wierszu', [[0, 7]], '/b.ts:1'],
-		['trafienie w następnym pliku, gdy w tym już nie ma dalszych', [], '/a/z.ts:1'],
+		['the next one in the same file', [[1, 0]], '/b.ts:2'],
+		['the next one shifted within the same line', [[0, 7]], '/b.ts:1'],
+		['a match in the next file when this one has no further ones', [], '/a/z.ts:1'],
 	] as const) {
-		it(`gdy odświeżenie usuwa wybrane trafienie, wybiera ${name}`, () => {
+		it(`when a refresh removes the selected match, selects ${name}`, () => {
 			const results = create(),
 				file = results.fileAt(serverUri('/b.ts'))!;
 			results.focus(file.matches[0]);
@@ -170,7 +170,7 @@ describe('lista wyników', () => {
 		});
 	}
 
-	it('przechodzi po trafieniach także w zwiniętych plikach', () => {
+	it('goes through matches also in collapsed files', () => {
 		const results = create();
 		for (const file of results.allFiles) {
 			results.setExpanded(file, false);
