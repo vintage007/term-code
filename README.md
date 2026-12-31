@@ -166,7 +166,7 @@ Git is the `git` program installed on the server. It is run by the command layer
 
 The Node version and its checksums are in `scripts/node.txt`. The file explains why it is temporarily newer than in VS Code.
 
-CI builds and tests the packages and the image only after a tag is created, so after changing them run these commands yourself or make a release candidate. CI tests the Mac package on macOS 15 and 26.
+CI builds and tests the packages and the image only after a tag is created, so after changing them run these commands yourself or make a release candidate. How this works, on which systems the packages are tested and where to see the results: [docs/pipeline.md](docs/pipeline.md).
 
 GitHub sometimes has no free macOS machine. It then cancels the job after 15 minutes, and the whole run turns red although nothing is broken. The `rerun` workflow starts such jobs again by itself, at most twice for one run, so wait before you act: the run turns yellow again. It does not touch a run in which any job got a machine and failed. If there is still no machine at the third attempt, choose **Re-run jobs**, **Re-run failed jobs** on the page of that run.
 
