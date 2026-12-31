@@ -8,6 +8,8 @@ on:
       - v[0-9]+.[0-9]+.[0-9]+
       - v[0-9]+.[0-9]+.[0-9]+-rc[1-9]
       - v[0-9]+.[0-9]+.[0-9]+-rc[1-9][0-9]
+  # For the `final-release` job: a tag created by a workflow does not start other workflows by itself.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +24,18 @@ jobs:
       actions: read
       contents: read
     steps:
+      # Started by hand, this workflow could also run for a branch or for a version that is already published.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::$GITHUB_REF_NAME is not a tag. Only a tag can be released."
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::$GITHUB_REF_NAME has already been released, and published files do not change."
+            exit 1
+          fi
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -33,13 +47,18 @@ jobs:
           fi
           echo "$passed"
       # The final version is the same commit that was already released as its candidate, so that it could be tried first.
+      # The result of the `release` job counts, not of the whole run, because `final-release` in that run may still be waiting.
       - if: ${{ !contains(github.ref_name, '-rc') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          candidate=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event push \
-            --commit "$GITHUB_SHA" --status success --json headBranch,url \
-            --jq '.[] | select(.headBranch | startswith(env.GITHUB_REF_NAME + "-rc")) | .headBranch + " " + .url')
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event push \
+            --commit "$GITHUB_SHA" --json headBranch,databaseId \
+            --jq '.[] | select(.headBranch | startswith(env.GITHUB_REF_NAME + "-rc")) | .databaseId')
+          candidate=$(for run in $runs; do
+            gh run view "$run" --repo "$GITHUB_REPOSITORY" --json headBranch,url,jobs \
+              --jq 'select(any(.jobs[]; .name == "release" and .conclusion == "success")) | .headBranch + " " + .url'
+          done)
           if [ -z "$candidate" ]; then
             echo "::error::Commit $GITHUB_SHA has not been released as a candidate for $GITHUB_REF_NAME, such as $GITHUB_REF_NAME-rc1. Release one from this commit, then rerun this job."
             exit 1
@@ -101,6 +120,41 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease="$PRERELEASE" \
             --title "term-code $version" --notes "Docker image: \`ghcr.io/$GITHUB_REPOSITORY:$version\`"
+
+  # The button that turns a tried candidate into the final version. The job waits until someone approves it, because the
+  # `final-release` environment in the repository settings requires that. Then it tags the same commit without the suffix.
+  final-release:
+    if: ${{ contains(github.ref_name, '-rc') }}
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: final-release
+      deployment: false
+    permissions:
+      actions: write
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # GitHub creates a missing environment without any rules, and then the job would start without asking anyone.
+      - run: |
+          rule=$(gh api "repos/$GITHUB_REPOSITORY/environments/final-release" \
+            --jq '.protection_rules[] | select(.type == "required_reviewers") | .type')
+          if [ -z "$rule" ]; then
+            echo "::error::The final-release environment does not require an approval. Set required reviewers in the repository settings, then rerun this job."
+            exit 1
+          fi
+      - run: |
+          version=${GITHUB_REF_NAME%-rc*}
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f ref="refs/tags/$version" -f sha="$GITHUB_SHA"; then
+            echo "::error::The tag $version was not created. If it does not exist yet, push it yourself, as described in README.md: GitHub does not let a workflow tag a commit whose workflow files differ from those on main."
+            exit 1
+          fi
+          if ! gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$version"; then
+            echo "::error::The tag $version exists, but its release has not started. On the Actions page choose release, Run workflow and the tag $version."
+            exit 1
+          fi
 
   # The final version replaces its candidates. Their tags stay, because they show which commits were tried.
   remove-candidates:
