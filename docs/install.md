@@ -9,7 +9,7 @@ The Git features need the `git` program. The image already includes it; with a p
 
 ## Where to get the packages
 
-They are on the [Releases](https://github.com/vintage007/term-code/releases) page. Until the first release is there, build them on your own computer; they end up in the `dist/` folder:
+They are on the [Releases](https://github.com/vintage007/term-code/releases) page. You can also build them on your own computer; they end up in the `dist/` folder:
 
 ```sh
 make setup      # once
