@@ -5,3 +5,6 @@ out/
 dist/
 session.md
 .DS_Store
+
+# Results of the soak test.
+logs/

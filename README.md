@@ -164,6 +164,7 @@ Git is the `git` program installed on the server. It is run by the command layer
 | `make image` | builds the Docker image from the packages |
 | `make test-image` | tests the image, also with a read-only file system and after `docker stop` |
 | `make audit-image` | scans the image for vulnerabilities that already have a fix |
+| `make soak`, `make soak-stop` | uses an image like a person for many hours, for example a release candidate for a whole day; [how it works](docs/soak-test.md) |
 
 The Node version and its checksums are in `scripts/node.txt`. The file explains why it is temporarily newer than in VS Code.
 
@@ -186,7 +187,7 @@ GitHub sometimes has no free macOS machine. It then cancels the job after 15 min
 
 3. CI makes sure that this commit has passed all the checks on `main` and that no new vulnerabilities are known in the dependencies. Then it builds and tests the packages, builds the image from them and tests that too, one stage after another. If a stage fails, the next one does not start. If you pushed a tag yourself before `main` was green, rerun the `verify` job later; a new tag is not needed.
 4. The packages with checksums appear on the [Releases](https://github.com/vintage007/term-code/releases) page, and the image for both architectures in the `ghcr.io/vintage007/term-code` registry. These are the same files that passed the tests. They carry the `rc1` suffix in their names and in `term-code --version`. The description lists what has changed since the previous final version. It is made from the titles of the merged pull requests, as described in [docs/pipeline.md](docs/pipeline.md#release-description).
-5. Try the candidate. If it needs a fix, merge the fix and wait for the next candidate. If it is good, make the actual release: on the [Actions](https://github.com/vintage007/term-code/actions/workflows/release.yml) page open the run of this candidate and choose **Review deployments**, `final-release`, **Approve and deploy**. The `final-release` job, which has been waiting for this, creates the tag `v0.1.0` on the same commit and starts its release.
+5. Try the candidate, also with the [soak test](docs/soak-test.md). If it needs a fix, merge the fix and wait for the next candidate. If it is good, make the actual release: on the [Actions](https://github.com/vintage007/term-code/actions/workflows/release.yml) page open the run of this candidate and choose **Review deployments**, `final-release`, **Approve and deploy**. The `final-release` job, which has been waiting for this, creates the tag `v0.1.0` on the same commit and starts its release.
 
    Every candidate has its own `final-release` job. Approve only the one you want to release and leave the others.
 

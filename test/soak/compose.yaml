@@ -1,0 +1,38 @@
+# The soak test: a "person" who uses term-code for hours. How to run it and read the results: docs/soak-test.md.
+name: term-code-soak
+
+services:
+  soak:
+    build:
+      context: ../..
+      dockerfile: test/soak/Dockerfile
+      args:
+        # The image to test, for example a release candidate: ghcr.io/vintage007/term-code:0.2.0-rc1
+        TERM_CODE_IMAGE: ${TERM_CODE_IMAGE:?Set TERM_CODE_IMAGE to the image to test, for example ghcr.io/vintage007/term-code:0.2.0-rc1}
+    image: term-code-soak
+    environment:
+      TERM_CODE_IMAGE: ${TERM_CODE_IMAGE}
+      # Empty: until `docker compose stop`.
+      SOAK_HOURS: ${SOAK_HOURS:-}
+      # mixed, person or burst.
+      SOAK_PACE: ${SOAK_PACE:-mixed}
+      # The seed from an earlier report repeats the same choices. Empty: a random one.
+      SOAK_SEED: ${SOAK_SEED:-}
+      SOAK_ONLY: ${SOAK_ONLY:-}
+      SOAK_TOUR: ${SOAK_TOUR:-}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ../../logs:/logs
+      # The projects that the "person" works on. They disappear together with the container.
+      - /work
+      - /data
+    # The same limits with which the program should work on a bastion host.
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # A leak should end the test, not the computer.
+    mem_limit: 2g
+    pids_limit: 512
+    # Longer than the 10 seconds that Docker gives by default is not needed: the report is written right away.
+    stop_grace_period: 10s
