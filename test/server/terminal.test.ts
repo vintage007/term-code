@@ -7,6 +7,7 @@ import { startLocalServer, type LocalServer } from '../../src/cli/serverProcess.
 import { connect, type ServerConnection } from '../../src/client/connection.js';
 import { MAX_TERMINAL_INPUT_LENGTH, MAX_TERMINALS } from '../../src/shared/limits.js';
 import type { TerminalEvent, TerminalLaunch } from '../../src/shared/protocol.js';
+import { isRunning } from '../isRunning.js';
 
 const WAIT_MS = 10_000;
 let nextId = 1;
@@ -53,15 +54,6 @@ class Shell {
 		this.listener.dispose();
 	}
 }
-
-const isRunning = (pid: number): boolean => {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch {
-		return false;
-	}
-};
 
 describe('terminal na serwerze', () => {
 	let root: string, server: LocalServer, connection: ServerConnection;
