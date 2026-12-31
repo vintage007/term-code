@@ -1,0 +1,59 @@
+# GitHub cancels a job that has waited 15 minutes for a machine and does not try again. That happens often on macOS.
+# This starts such jobs again, at most twice for one run. A job that got a machine and failed stays red, because someone
+# has to look at it.
+name: rerun
+
+# This event always takes this file from main and gives it a token that can write, also after a pull request from a stranger.
+# That is why nothing is checked out here, and nothing from the other run is executed.
+on:
+  workflow_run:
+    workflows: [checks, release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  without-machine:
+    # A run cancelled by a person or by a newer commit ends as `cancelled`, not `failure`. The third attempt is the last one.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+    steps:
+      # Rerunning the checks of an older commit would cancel the checks of a newer one (`concurrency` in checks.yml).
+      - run: |
+          newest=$(gh run list --workflow "$WORKFLOW_ID" --branch "$BRANCH" --event "$EVENT" --limit 1 \
+            --json databaseId,attempt --jq '.[] | "\(.databaseId) \(.attempt)"')
+          if [ "$newest" != "$RUN_ID $RUN_ATTEMPT" ]; then
+            echo "Not rerun: there is a newer run, or someone has already rerun this one."
+            exit 0
+          fi
+
+          # `checks-passed` only repeats the result of the other jobs.
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and .name != "checks-passed") | .id')
+          if [ -z "$jobs" ]; then
+            echo "Not rerun: no job was left without a machine."
+            exit 0
+          fi
+          for job in $jobs; do
+            messages=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
+            if [[ $messages != *"The job was not acquired by Runner"* ]]; then
+              echo "Not rerun: job $job failed for another reason than a missing machine."
+              exit 0
+            fi
+          done
+
+          gh run rerun "$RUN_ID" --failed
+          echo "Rerun: attempt $((RUN_ATTEMPT + 1))."

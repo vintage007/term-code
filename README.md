@@ -168,6 +168,8 @@ The Node version and its checksums are in `scripts/node.txt`. The file explains 
 
 CI builds and tests the packages and the image only after a tag is created, so after changing them run these commands yourself or make a release candidate. CI tests the Mac package on macOS 15 and 26.
 
+GitHub sometimes has no free macOS machine. It then cancels the job after 15 minutes, and the whole run turns red although nothing is broken. The `rerun` workflow starts such jobs again by itself, at most twice for one run, so wait before you act: the run turns yellow again. It does not touch a run in which any job got a machine and failed. If there is still no machine at the third attempt, choose **Re-run jobs**, **Re-run failed jobs** on the page of that run.
+
 ### New release
 
 1. Change `version` in `package.json` in a pull request and merge it. Enter only the version, without the `rc` suffix.
