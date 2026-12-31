@@ -1,11 +1,10 @@
-# Checks for every pull request, the main branch and releases. Commands live in the Makefile; here only the environment and the order.
+# Checks for every pull request and the main branch. Commands live in the Makefile; here only the environment and the order.
 name: checks
 
 on:
   pull_request:
   push:
     branches: [main]
-  workflow_call:
 
 permissions:
   contents: read
@@ -16,8 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Documentation alone needs only the secret scan. The pattern lists nothing else, so a new kind of file goes through
-  # all checks by default. The same applies to a release and when it is impossible to tell what changed.
+  # A pull request with documentation alone needs only the secret scan. The pattern lists nothing else, so a new kind of file
+  # goes through all checks by default, also when it is impossible to tell what changed. On main nothing is skipped, because
+  # a release relies on that result (release.yml).
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -30,10 +30,10 @@ jobs:
           persist-credentials: false
       - id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           code=true
-          if [ "$GITHUB_REF_TYPE" = branch ] && files=$(git diff --name-only "$BASE...HEAD") && [ -n "$files" ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && files=$(git diff --name-only "$BASE...HEAD") && [ -n "$files" ]; then
             echo "$files"
             echo "$files" | grep -qvE '^(docs|\.claude)/|\.md$' || code=false
           fi
