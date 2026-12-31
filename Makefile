@@ -1,5 +1,8 @@
 # Node in .tools has the version from scripts/node.txt; the system version is not used.
 export PATH := $(CURDIR)/.tools/node/bin:$(CURDIR)/node_modules/.bin:$(PATH)
+# `make` 3.81 from macOS runs simple commands without a shell and looks for them in the PATH it was started with, not in the one above.
+# It always uses the shell when SHELL is not just a path to one.
+SHELL := /usr/bin/env sh
 ARGS ?= .
 VERSION := $(or $(shell ./scripts/version.sh),$(error Could not determine the program version))
 IMAGE := term-code:$(VERSION)
