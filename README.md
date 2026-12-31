@@ -10,9 +10,60 @@ The first part of the local version works: the File, Edit and Selection menus, a
 
 ## Running
 
-On a server, the easiest way is the standalone package, which works as soon as you unpack it: no root, no internet and no Node installation. There is also a Docker image. Both ways step by step: [docs/install.md](docs/install.md).
+You can run the program from a standalone package or from the Docker image. A package needs no root, no internet and no Node installation. The commands below open the folder `~/project`; put your own in its place. The latest version number is on the [Releases](https://github.com/vintage007/term-code/releases) page. `Ctrl+Q` quits the program.
 
-From source:
+A permanent installation, a server without internet, updating, removing and Git in the container: [docs/install.md](docs/install.md).
+
+### macOS: package
+
+For Apple Silicon (M1 or newer) and macOS 13.5 or newer. Download the package, check that it is intact, unpack it and run it:
+
+```sh
+VERSION=0.1.0
+PACKAGE=term-code-$VERSION-darwin-arm64
+curl -fLO "https://github.com/vintage007/term-code/releases/download/v$VERSION/{$PACKAGE.tar.gz,SHA256SUMS}"
+shasum -a 256 --check --ignore-missing SHA256SUMS
+tar -xzf "$PACKAGE.tar.gz"
+"./$PACKAGE/bin/term-code" ~/project
+```
+
+macOS may block a package downloaded with a browser instead of `curl`: [how to unblock it](docs/install.md#on-a-mac).
+
+### Linux: package
+
+For x64 and arm64 with glibc 2.28 or newer, which means Debian 10, Ubuntu 20.04, RHEL 8 or newer. On an ARM processor (`uname -m` prints `aarch64`) replace `linux-x64` with `linux-arm64`.
+
+```sh
+VERSION=0.1.0
+PACKAGE=term-code-$VERSION-linux-x64
+curl -fLO "https://github.com/vintage007/term-code/releases/download/v$VERSION/{$PACKAGE.tar.gz,SHA256SUMS}"
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf "$PACKAGE.tar.gz"
+"./$PACKAGE/bin/term-code" ~/project
+```
+
+### macOS and Linux: Docker
+
+The same command works on both systems, because the image has both architectures. It is downloaded on the first run.
+
+```sh
+docker run -it --rm \
+  --user "$(id -u):$(id -g)" \
+  -e TERM -e COLORTERM \
+  -v ~/project:/work \
+  -v term-code:/data \
+  ghcr.io/vintage007/term-code:0.1.0
+```
+
+The program sees only the folder given before `:/work`. Settings and copies of unsaved files stay in the `term-code` volume for next time. What each option does: [docs/install.md](docs/install.md#docker-image).
+
+### Windows
+
+TODO: there is no package for Windows, and nothing has been tested on it yet.
+
+### From source
+
+On macOS and Linux:
 
 ```sh
 make setup                 # once: the VS Code submodule, Node and dependencies
@@ -20,8 +71,6 @@ make run ARGS=~/project    # a folder or a file; without ARGS, the current folde
 ```
 
 Without `make`, after building: `.tools/node/bin/node out/cli.mjs ~/project`.
-
-Supported systems: Linux x64 and arm64 with glibc 2.28 or newer, and macOS 13.5 or newer on Apple Silicon.
 
 ## Shortcuts
 
