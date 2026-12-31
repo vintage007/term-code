@@ -23,7 +23,7 @@ make package    # packages for all systems
 | `term-code-<version>-darwin-arm64.tar.gz` | Mac with Apple Silicon, macOS 13.5 or newer |
 | `SHA256SUMS` | checksums |
 
-A version with the `rc` suffix and a number, such as `0.1.0-rc1`, is a release candidate that precedes the actual `0.1.0`.
+A version with the `rc` suffix and a number, such as `0.1.0-rc1`, is a release candidate that precedes the actual `0.1.0`. Its packages and image are removed once `0.1.0` is released.
 
 Linux needs the glibc library 2.28 or newer, which means Debian 10, Ubuntu 20.04, RHEL 8 or newer. `uname -m` shows the server's processor: `x86_64` is x64 and `aarch64` is arm64.
 

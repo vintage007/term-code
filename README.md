@@ -140,7 +140,7 @@ CI builds and tests the packages and the image only after a tag is created, so a
    git push origin v0.1.0
    ```
 
-   CI goes through the same stages again. It refuses a commit that has not been released successfully as a candidate for this version.
+   CI goes through the same stages again. It refuses a commit that has not been released successfully as a candidate for this version. After the release it removes the packages and images of all the candidates for this version; their tags stay.
 
 If the number in the tag does not match `package.json`, no release is made. A tag in any other form, such as `v0.1.0-RC1`, starts nothing. Do not create a release by hand on the Releases page, because CI will then not add the packages to it.
 

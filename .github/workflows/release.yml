@@ -101,3 +101,44 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease="$PRERELEASE" \
             --title "term-code $version" --notes "Docker image: \`ghcr.io/$GITHUB_REPOSITORY:$version\`"
+
+  # The final version replaces its candidates. Their tags stay, because they show which commits were tried.
+  remove-candidates:
+    if: ${{ !contains(github.ref_name, '-rc') }}
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      packages: write
+    defaults:
+      run:
+        # Unlike the default shell, it also stops when a command before a pipe fails.
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          candidates=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            --jq '.[].tagName | select(startswith(env.GITHUB_REF_NAME + "-rc"))')
+          for tag in $candidates; do
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+          done
+      # In the registry an image is an index with the tag and a separate, untagged entry for each architecture. The index
+      # goes last: without it, a rerun after a failure would not find the other entries.
+      - run: |
+          image=ghcr.io/$GITHUB_REPOSITORY
+          api=/users/$GITHUB_REPOSITORY_OWNER/packages/container/${GITHUB_REPOSITORY#*/}/versions
+          entries=$(gh api --paginate --slurp "$api?per_page=100" | jq 'add')
+          candidates=$(jq -r --arg prefix "${GITHUB_REF_NAME#v}-rc" \
+            '.[] | select(any(.metadata.container.tags[]; startswith($prefix))) | .name' <<<"$entries")
+          for index in $candidates; do
+            architectures=$(docker buildx imagetools inspect --raw "$image@$index" | jq -r '.manifests[].digest')
+            for digest in $architectures "$index"; do
+              id=$(jq -r --arg digest "$digest" '.[] | select(.name == $digest) | .id' <<<"$entries")
+              if [ -n "$id" ]; then
+                echo "Deleting $digest"
+                gh api --method DELETE "$api/$id"
+              fi
+            done
+          done
