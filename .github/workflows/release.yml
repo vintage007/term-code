@@ -32,6 +32,19 @@ jobs:
             exit 1
           fi
           echo "$passed"
+      # The final version is the same commit that was already released as its candidate, so that it could be tried first.
+      - if: ${{ !contains(github.ref_name, '-rc') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          candidate=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event push \
+            --commit "$GITHUB_SHA" --status success --json headBranch,url \
+            --jq '.[] | select(.headBranch | startswith(env.GITHUB_REF_NAME + "-rc")) | .headBranch + " " + .url')
+          if [ -z "$candidate" ]; then
+            echo "::error::Commit $GITHUB_SHA has not been released as a candidate for $GITHUB_REF_NAME, such as $GITHUB_REF_NAME-rc1. Release one from this commit, then rerun this job."
+            exit 1
+          fi
+          echo "$candidate"
       # A vulnerability may have been published since the checks on main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
