@@ -103,6 +103,15 @@ function createFile(directory: string, time: string, name: LogName): number {
 	}
 }
 
+/** For a start without a log: one that was turned on only once must not stay longer than the others. */
+export function cleanLogs(directory: string): void {
+	try {
+		removeOldLogs(directory, Date.now());
+	} catch {
+		// Usually there is no such folder. Nobody asked for a log, so another reason is not worth a message either.
+	}
+}
+
 /** The time of the last entry decides, so the file of a program that has been running for a long time stays. */
 function removeOldLogs(directory: string, now: number): void {
 	const logs = fs
