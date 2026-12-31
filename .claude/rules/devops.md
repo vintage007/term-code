@@ -11,7 +11,7 @@ These rules apply to files being created or changed. Do not add CI, containers o
 - One archive per platform, with its own Node and native modules. It works after unpacking: no Node installation, no root and no internet.
 - Platforms as in `project.md`: Linux x64, Linux arm64 and macOS arm64.
 - Build native modules for Linux against glibc 2.28 and verify this in CI, because a build made on a newer system will not start on an older one.
-- It contains only what the program uses. Watch its size and startup time.
+- It contains only what the program uses. Watch its size and startup time. Tests and the soak tester (`test/soak/`) are only for the repository: they never get into the packages or the published image, and the soak test runs only locally, not in CI.
 - The final test runs the finished archive on a clean system, not code from the repo: the oldest and newest supported Debian, Fedora and macOS. GitHub offers macOS 15 and newer, so CI does not cover versions 13.5 to 14.
 
 ## Container

@@ -2,7 +2,7 @@
 
 The soak test runs the finished program for many hours and uses it the way a person does. It creates, edits, renames, moves and deletes files, searches and replaces, makes commits, branches, merges and conflicts, pushes to a server, works in the terminal, changes settings, themes and shortcuts, resizes the window, quits and starts again. It shows what short tests cannot: memory that grows, a program that slows down, and errors that happen once in a few hundred actions.
 
-It is run by hand, usually on a release candidate. CI does not run it.
+It is run by hand on your own computer, usually on a release candidate. CI does not run it. The tester is not part of the program: the packages and the published image do not contain it, and `make soak` adds it only to a separate local image, `term-code-soak`.
 
 ## How to run it
 
