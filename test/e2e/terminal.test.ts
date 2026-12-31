@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { isRunning } from '../isRunning.js';
 import { KEY, withApp, type App } from './harness.js';
 
 const files = { 'a.txt': 'raz\n', 'b.txt': 'dwa\n' };
@@ -139,6 +140,7 @@ describe('terminal', { concurrency: 4 }, () => {
 			app.send(KEY.ctrl('q'));
 			await app.exited();
 			assert.equal(app.exitCode, 0);
-			assert.throws(() => process.kill(pid, 0), /ESRCH/);
+			// The system ends the shell once its terminal is gone, so the shell may outlive the program for a moment.
+			await app.until(() => !isRunning(pid), 'the end of the shell');
 		}));
 });

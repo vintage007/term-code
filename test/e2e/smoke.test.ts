@@ -24,7 +24,7 @@ describe('najważniejsze funkcje', { concurrency: 4 }, () => {
 			fs.symlinkSync(command, link);
 			assert.match(
 				execFileSync(link, [...args, '--version'], { encoding: 'utf8' }),
-				/^\d+\.\d+\.\d+\n\S+\nBased on Code - OSS \d+\.\d+\.\d+\n$/,
+				/^\d+\.\d+\.\d+(-rc\d+)?\n\S+\nBased on Code - OSS \d+\.\d+\.\d+\n$/,
 			);
 		} finally {
 			fs.rmSync(folder, { recursive: true });

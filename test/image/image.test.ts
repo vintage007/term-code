@@ -13,23 +13,22 @@ import { App, createFixture, KEY, type Fixture } from '../e2e/harness.js';
 const IMAGE = process.env['TERM_CODE_IMAGE']!;
 const { uid, gid } = os.userInfo();
 const USER = ['--user', `${uid}:${gid}`];
-/** W CI Docker działa na innej maszynie i widzi tylko katalog projektu. */
-const SHARED_FOLDER = path.resolve('out');
 const docker = (...args: string[]): string => execFileSync('docker', args, { encoding: 'utf8', stdio: 'pipe' });
+/** The `docker` command may be Podman. By default it adds a writable `/tmp`, so the test would miss a write outside `/data`. */
+const READ_ONLY = ['--read-only', ...(docker('version').includes('Podman') ? ['--read-only-tmpfs=false'] : [])];
 
 function start(fixture: Fixture, name: string): App {
-	const command = ['docker', 'run', '--interactive', '--tty', '--name', name, '--read-only', '--network', 'none'];
+	const command = ['docker', 'run', '--interactive', '--tty', '--name', name, ...READ_ONLY, '--network', 'none'];
 	command.push(...USER, '--env', 'TERM', '--env', 'COLORTERM');
 	command.push('--volume', `${fixture.work}:/work`, '--volume', `${name}:/data`, IMAGE);
-	return new App(fixture, 'a.txt', {
-		command,
-		env: { HOME: os.homedir(), ...pick('DOCKER_HOST', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH') },
-	});
+	// Podman keeps container state in this folder, so `docker stop` and the test's other commands must use the same one.
+	const env = { HOME: os.homedir(), XDG_RUNTIME_DIR: process.env['XDG_RUNTIME_DIR'] ?? '' };
+	return new App(fixture, 'a.txt', { command, env });
 }
 
 /** Uruchamia obraz z katalogiem projektu z `fixture`. Dane programu zostają w nazwanym wolumenie. */
 async function withContainer(run: (app: App, fixture: Fixture, name: string) => Promise<void>): Promise<void> {
-	const fixture = createFixture({ 'a.txt': 'raz\n' }, SHARED_FOLDER),
+	const fixture = createFixture({ 'a.txt': 'raz\n' }),
 		name = path.basename(fixture.root);
 	try {
 		await run(start(fixture, name), fixture, name);
@@ -39,8 +38,6 @@ async function withContainer(run: (app: App, fixture: Fixture, name: string) => 
 		fixture.remove();
 	}
 }
-const pick = (...names: string[]): Record<string, string> =>
-	Object.fromEntries(names.flatMap(name => (process.env[name] === undefined ? [] : [[name, process.env[name]]])));
 
 describe('obraz', { concurrency: 4 }, () => {
 	it('zapisuje w podmontowanym katalogu jako użytkownik i kończy się bez śladu', () =>
@@ -54,7 +51,8 @@ describe('obraz', { concurrency: 4 }, () => {
 			await app.exited();
 			assert.equal(app.exitCode, 0);
 			assert.ok(app.isRestored);
-			assert.match(docker('diff', name), /^$/, 'nic poza /data i /work');
+			// Podman itself writes the container name to /etc.
+			assert.match(docker('diff', name), /^(C \/etc\n)?$/, 'nic poza /data i /work');
 		}));
 
 	it('dopasowuje się do nowego rozmiaru okna', () =>

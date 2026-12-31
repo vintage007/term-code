@@ -1,152 +1,152 @@
-# Różnice względem VS Code
+# Differences from VS Code
 
-Świadome odstępstwa i ich powody.
+Deliberate deviations and their reasons.
 
-## Skróty
+## Shortcuts
 
-Na każdym systemie obowiązują skróty z Linuksa, bo terminal nie przekazuje klawisza `Cmd`. Każdy z nich można zmienić: [Własne skróty](keymap.md#własne-skróty).
+The Linux shortcuts apply on every system, because the terminal does not pass on the `Cmd` key. You can change each of them: [Custom shortcuts](keymap.md#custom-shortcuts).
 
-| Skrót | VS Code | term-code | Powód |
+| Shortcut | VS Code | term-code | Reason |
 |---|---|---|---|
-| `Ctrl+Shift+[`, `Ctrl+Shift+]` | zwinięcie i rozwinięcie kodu | strona w górę, strona w dół | klawiatura Apple nie ma osobnych PageUp i PageDown |
-| `Ctrl+]`, `Ctrl+[` | zwiększenie i zmniejszenie wcięcia wiersza | następna i poprzednia karta | `Ctrl+PageDown` i `Ctrl+PageUp` wymagają brakujących klawiszy; wcięcie zmieniają `Tab` i `Shift+Tab` |
-| `Ctrl+J` | pokazuje lub ukrywa panel | otwiera terminal, wraca do niego, a z terminala ukrywa panel | jeden skrót, który działa w każdym terminalu, wystarcza do pracy z terminalem i plikami |
-| `Ctrl+Shift+J` poza wyszukiwaniem | brak | kolejny terminal | leży obok `Ctrl+J`; ``Ctrl+Shift+` `` też działa |
-| `Ctrl+D` w pliku | zaznacza następne wystąpienie | usuwa wiersz | życzenie autora; `Ctrl+Shift+K` nie dociera z klasycznych terminali, a następne wystąpienie zaznacza `Ctrl+K D` |
-| `Ctrl+K D` | porównuje plik z zapisaną wersją | zaznacza następne wystąpienie | życzenie autora; `Ctrl+D` usuwa wiersz, a porównywania z zapisaną wersją jeszcze nie ma |
-| `Ctrl+Shift+W` w terminalu | zamyka okno programu | kończy powłokę i zamyka jej kartę | życzenie autora; `Ctrl+W` w powłoce usuwa słowo |
-| `Ctrl+C` w terminalu z zaznaczonym tekstem | na Linuksie przerywa program, na Windows kopiuje | kopiuje i usuwa zaznaczenie; następny przerywa program | klasyczny terminal nie odróżnia `Ctrl+Shift+C` od `Ctrl+C` |
-| `Ctrl+]`, `Ctrl+[` w terminalu | trafiają do powłoki | następny i poprzedni terminal | tak samo jak karty edytora; `Ctrl+PageDown` wymaga brakującego klawisza |
-| `Ctrl+K N`, `Ctrl+K Shift+N` | brak | nowy plik i nowy katalog w eksploratorze | VS Code ma te polecenia tylko pod myszą |
-| `Ctrl+K H` | brak | pokazuje historię commitów | VS Code nie ma do niej skrótu; ten działa w każdym terminalu |
-| `Ctrl+K G` | brak | pokazuje „Source Control” | skrót z VS Code, `Ctrl+Shift+G`, też działa, ale klasyczny terminal go nie przekazuje |
-| `+`, `=`, `-`, `Delete` i `Backspace` na liście zmian Gita | brak | wybierają do commita, wycofują i odrzucają zmiany | VS Code ma te działania tylko pod myszą |
-| `F7`, `Shift+F7` w porównaniu | otwierają podgląd zmian dla czytników ekranu | następna i poprzednia zmiana | skrót z VS Code, `Alt+F5`, też działa, ale na klawiaturze Apple wymaga kilku klawiszy naraz |
-| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | brak | przesuwają kartę | skrót z VS Code, `Ctrl+Shift+PageUp` i `Ctrl+Shift+PageDown`, też działa, ale wymaga brakujących klawiszy, a część terminali go przejmuje |
-| `Ctrl+O` | na Linuksie otwiera tylko plik, a na macOS plik lub katalog | plik lub katalog | życzenie autora; jeden skrót wystarcza |
-| `F10` | krok przy debugowaniu; menu otwiera sam `Alt` | menu File, a z niego strzałkami w bok Edit i Selection | terminal nie przekazuje samego `Alt`, a `Alt+F` na Macu często wpisuje znak |
-| `Backspace` w eksploratorze | brak | usuwa plik, po potwierdzeniu | klawiatura Apple nie ma osobnego Delete |
-| `Ctrl+P` na otwartej liście plików | wybiera, a puszczenie `Ctrl` otwiera | wybiera następny, a otwiera `Enter` | terminal nie przekazuje puszczenia klawisza |
+| `Ctrl+Shift+[`, `Ctrl+Shift+]` | folding and unfolding code | page up, page down | an Apple keyboard has no separate PageUp and PageDown |
+| `Ctrl+]`, `Ctrl+[` | increasing and decreasing the line's indentation | next and previous tab | `Ctrl+PageDown` and `Ctrl+PageUp` need keys that are missing; `Tab` and `Shift+Tab` change the indentation |
+| `Ctrl+J` | shows or hides the panel | opens the terminal, returns to it, and from the terminal hides the panel | one shortcut that works in every terminal is enough for working with the terminal and files |
+| `Ctrl+Shift+J` outside search | none | another terminal | it is next to `Ctrl+J`; ``Ctrl+Shift+` `` works too |
+| `Ctrl+D` in a file | selects the next occurrence | deletes the line | the author's preference; `Ctrl+Shift+K` does not arrive from classic terminals, and `Ctrl+K D` selects the next occurrence |
+| `Ctrl+K D` | compares the file with the saved version | selects the next occurrence | the author's preference; `Ctrl+D` deletes the line, and comparing with the saved version does not exist yet |
+| `Ctrl+Shift+W` in the terminal | closes the program window | ends the shell and closes its tab | the author's preference; `Ctrl+W` in the shell deletes a word |
+| `Ctrl+C` in the terminal with text selected | on Linux interrupts the program, on Windows copies | copies and clears the selection; the next one interrupts the program | a classic terminal does not tell `Ctrl+Shift+C` from `Ctrl+C` |
+| `Ctrl+]`, `Ctrl+[` in the terminal | go to the shell | next and previous terminal | the same as editor tabs; `Ctrl+PageDown` needs a key that is missing |
+| `Ctrl+K N`, `Ctrl+K Shift+N` | none | new file and new folder in the Explorer | VS Code has these commands only under the mouse |
+| `Ctrl+K H` | none | shows the commit history | VS Code has no shortcut for it; this one works in every terminal |
+| `Ctrl+K G` | none | shows "Source Control" | the VS Code shortcut, `Ctrl+Shift+G`, works too, but a classic terminal does not pass it on |
+| `+`, `=`, `-`, `Delete` and `Backspace` on the Git list of changes | none | stage, unstage and discard changes | VS Code has these actions only under the mouse |
+| `F7`, `Shift+F7` in the comparison | open the change view for screen readers | next and previous change | the VS Code shortcut, `Alt+F5`, works too, but on an Apple keyboard it needs several keys at once |
+| `Ctrl+K Shift+←`, `Ctrl+K Shift+→` | none | move the tab | the VS Code shortcut, `Ctrl+Shift+PageUp` and `Ctrl+Shift+PageDown`, works too, but needs keys that are missing, and some terminals take it over |
+| `Ctrl+O` | on Linux opens only a file, on macOS a file or folder | a file or folder | the author's preference; one shortcut is enough |
+| `F10` | a debugging step; `Alt` alone opens the menu | the File menu, and from it Edit and Selection with the sideways arrows | the terminal does not pass on `Alt` alone, and `Alt+F` on a Mac often types a character |
+| `Backspace` in the Explorer | none | deletes the file, after confirmation | an Apple keyboard has no separate Delete |
+| `Ctrl+P` on an open file list | selects, and releasing `Ctrl` opens | selects the next one, and `Enter` opens it | the terminal does not pass on the release of a key |
 
-``Ctrl+` `` klasyczny terminal wysyła tak samo jak `Ctrl+Spacja`, dlatego terminal otwiera zawsze działający `Ctrl+J`.
+A classic terminal sends ``Ctrl+` `` the same way as `Ctrl+Space`, so `Ctrl+J`, which always works, opens the terminal.
 
-`Ctrl+Shift+P`, `Ctrl+Shift+F`, `Ctrl+Shift+H` i `Shift+Enter` w oknie szukania docierają tylko z terminali z rozszerzonymi klawiszami (niżej). Zawsze działają `F1`, a w nim „Find in Files” i „Replace in Files”, oraz `Shift+F3`.
+`Ctrl+Shift+P`, `Ctrl+Shift+F`, `Ctrl+Shift+H` and `Shift+Enter` in the find window arrive only from terminals with extended keys (below). `F1`, with "Find in Files" and "Replace in Files" in it, and `Shift+F3` always work.
 
-Skróty opcji szukania (`Alt+C`, `Alt+W`, `Alt+R`, `Alt+L`) na Macu często wpisują znak, np. „ć”, bo tak działa `Option`. Opcje włącza wtedy `Tab` i spacja. Tak samo dostępna jest zamiana wszystkich trafień (`All`), bo wiele terminali nie odróżnia `Ctrl+Alt+Enter` od `Alt+Enter`.
+The shortcuts for search options (`Alt+C`, `Alt+W`, `Alt+R`, `Alt+L`) often type a character on a Mac, such as "ć", because that is how `Option` works. `Tab` and the space bar then turn the options on. Replacing all matches (`All`) is available the same way, because many terminals do not tell `Ctrl+Alt+Enter` from `Alt+Enter`.
 
-### Kiedy działa `Ctrl+Shift+[`
+### When `Ctrl+Shift+[` works
 
-Klasyczny terminal wysyła `Ctrl+[` i `Ctrl+Shift+[` tak samo jak `Escape`, a `Ctrl+Shift+]` tak samo jak `Ctrl+]`. Program włącza rozszerzone klawisze tam, gdzie terminal je zna, np. w iTerm2, kitty, Ghostty, WezTerm i foot.
+A classic terminal sends `Ctrl+[` and `Ctrl+Shift+[` the same way as `Escape`, and `Ctrl+Shift+]` the same way as `Ctrl+]`. The program turns on extended keys where the terminal knows them, for example in iTerm2, kitty, Ghostty, WezTerm and foot.
 
-- **Terminal.app** w macOS ich nie ma. Zostają `Fn+↑` i `Fn+↓`, czyli PageUp i PageDown, a z `Ctrl` poprzednia i następna karta.
-- **tmux** przekazuje je po dopisaniu do `~/.tmux.conf`:
+- **Terminal.app** in macOS does not have them. What remains is `Fn+↑` and `Fn+↓`, that is, PageUp and PageDown, and with `Ctrl` the previous and next tab.
+- **tmux** passes them on after you add this to `~/.tmux.conf`:
 
   ```
   set -s extended-keys on
   set -as terminal-features 'xterm*:extkeys'
   ```
 
-## Zachowanie
+## Behavior
 
-| Obszar | term-code | Powód |
+| Area | term-code | Reason |
 |---|---|---|
-| Uruchomienie bez ścieżki | otwiera bieżący katalog | w terminalu katalog roboczy jest już wybrany |
-| Menu | tylko „File”, „Edit” i „Selection”; w „File” są też „New Folder”, „Rename” i „Delete Permanently” | pozostałe menu jeszcze niezrobione; te trzy pozycje VS Code ma tylko pod prawym przyciskiem myszy |
-| Menu „Edit”: „Cut”, „Copy” i „Paste” | dotyczą tego, co ma fokus, także plików w eksploratorze; bez niczego do skopiowania są niedostępne | w VS Code są zawsze dostępne, ale „Cut” i „Copy” nie działają na plikach z eksploratora |
-| Menu „Edit”: „Emmet: Expand Abbreviation” | brak | Emmet to rozszerzenie wbudowane w VS Code, a program jeszcze nie uruchamia rozszerzeń |
-| Menu „Selection”: klawisz do dodawania kursora | na każdym systemie `Alt` albo `Ctrl` | na Macu VS Code proponuje `Cmd`, którego terminal nie przekazuje |
-| Menu „Selection”: „Select All” w terminalu | zaznacza treść terminala | dotyczy miejsca z fokusem, tak jak „Copy” i „Paste” z menu „Edit” |
-| Menu pod prawym przyciskiem | tylko pozycje, które program już obsługuje; paski aktywności, tytułu i stanu nie mają menu | w VS Code wybiera się tam głównie, co ma być widać, a tego jeszcze nie ma |
-| „Copy Relative Path” na głównym katalogu | niedostępne | VS Code kopiuje wtedy pusty tekst |
-| „Open in Integrated Terminal” | także w palecie | każde polecenie ma działać bez myszy; VS Code ma je tylko w menu |
-| Zamykanie kilku kart naraz | karta znika od razu po odpowiedzi na pytanie o jej zmiany | VS Code zamyka karty dopiero po ostatniej odpowiedzi, a po „Don't Save” i późniejszym „Cancel” odrzuca zmiany w karcie, która zostaje |
-| Mysz: wskazywanie bez klikania | otwiera tylko schowany pasek boczny, po zatrzymaniu na ikonie; poza tym nic nie podświetla i nie pokazuje dymków | życzenie autora; każdy ruch myszy obciążałby łącze SSH, więc program prosi o nie terminal tylko przy schowanym pasku |
-| Mysz: przeciąganie | zaznacza tekst oraz przenosi pliki w eksploratorze i karty na pasku; nie przenosi tekstu, nie otwiera plików upuszczonych na edytor i nie zmienia rozmiaru paneli | jeszcze niezrobione |
-| Przeciąganie pliku | dokąd trafi, mówi też pasek stanu | terminal nie pokaże nazwy przy wskaźniku, a przy małej liczbie kolorów podświetlenie słabo widać |
-| Pytanie po upuszczeniu pliku | „Move, Don't Ask Again” jako osobny przycisk | w oknie terminala nie ma pola wyboru, które VS Code pokazuje obok przycisków |
-| Przeciąganie karty | karta zajmuje miejsce tej, na którą ją upuszczono | VS Code patrzy, na którą połowę karty; w terminalu karta ma tylko kilka znaków |
-| Kopiowanie i przenoszenie plików | jedna pozycja naraz, bez cofania; wklejony plik się nie otwiera | zaznaczania wielu pozycji i cofania jeszcze nie ma; bez kart podglądu każdy wklejony plik zostawiałby otwartą kartę |
-| Wklejenie wyciętego pliku, gdy nazwa jest zajęta | pyta, czy zastąpić albo połączyć katalogi, tak samo jak po przeciągnięciu | VS Code pokazuje wtedy tylko błąd |
-| Kopiowanie plików przeciąganiem z `Ctrl` | brak; `Ctrl+C` i `Ctrl+V` działają | w iTerm2 `Ctrl` z kliknięciem to prawy przycisk |
-| Kopia pliku lub katalogu | pojawia się dopiero w całości; katalogu z potokiem lub gniazdem nie kopiuje | VS Code po błędzie zostawia niepełną kopię, a na potoku zawiesiłby serwer |
-| Kopia programu z bitem `setuid` lub `setgid` | traci ten bit | kopia należy do Ciebie, więc inni uruchamialiby ją z Twoimi uprawnieniami |
-| Przenoszenie na inny dysk | kopiuje dowiązania jako dowiązania, a źródło usuwa w miejscu | VS Code kopiuje to, na co wskazują, gubi zerwane, a źródło przenosi do wspólnego `/tmp` |
-| Mysz: kliknięcie pliku w eksploratorze | otwiera go na stałej karcie | nie ma jeszcze kart podglądu, które VS Code zastępuje następnym plikiem |
-| Mysz: kliknięcie znaku w edytorze | kursor staje przed tym znakiem | terminal podaje komórkę, a nie jej połowę |
-| „Open Recent” i praca z kilkoma katalogami naraz | brak | jeszcze niezrobione |
-| Okna „Open” i „Save As” | ścieżka w polu, a pod nią lista | to okno VS Code do pracy zdalnej; systemowe wymaga środowiska graficznego |
-| Katalog, od którego zaczyna okno „Open” | nadrzędny wobec otwartego | tam zwykle leżą inne repozytoria; VS Code zaczyna od ostatniego pliku, ale pliki z projektu szybciej otwiera `Ctrl+P` |
-| Usuwanie plików | na stałe, bez kosza i cofania, zawsze po pytaniu | serwer nie ma kosza; tak samo robi VS Code przy pracy zdalnej |
-| Usuwanie katalogu | od razu, w miejscu | VS Code przenosi go do `/tmp` i kasuje w tle: na wspólnym serwerze treść byłaby tam widoczna, a po zakończeniu programu zostałaby na dysku |
-| Zmiana katalogu | terminale działają dalej, a nowe startują w nowym katalogu | zamknięcie przerwałoby uruchomione w nich programy |
-| Zmiana nazwy lub przeniesienie otwartego pliku | zachowuje niezapisane zmiany, ale czyści historię cofania | VS Code łączy tę historię z położeniem pliku |
-| Wpisywanie nazwy w eksploratorze | przejście w inne miejsce rezygnuje ze zmiany | VS Code zatwierdza wtedy nazwę, a skrótem klawiszowym łatwo wyjść z pola przypadkiem |
-| `↑` z pierwszej pozycji eksploratora | zaznacza cały katalog, tak jak kliknięcie pustego miejsca | w VS Code działa tylko kliknięcie |
-| Karta pliku bez nazwy | zawsze „Untitled-1” | VS Code pokazuje na niej początek treści; jeszcze niezrobione |
-| Schowek | `Ctrl+V` wkleja tekst skopiowany w programie; tekst z komputera wkleja skrót terminala | program nie odczytuje schowka użytkownika |
-| Okno szukania | zajmuje wiersz nad treścią, zamiast ją przykrywać | w wąskim terminalu zasłaniałoby trafienia |
-| Pole szukania | jeden wiersz, bez historii pod strzałkami | jeszcze niezrobione; nowy wiersz znajdzie `\n` w wyrażeniu regularnym |
-| Terminal | karty terminali są w nagłówku panelu; bez podziału na okna, linków i integracji z powłoką | jeszcze niezrobione |
-| Zaznaczanie w terminalu | obejmuje też komórkę pod wskaźnikiem | bez tego nie dałoby się zaznaczyć ostatniej kolumny |
-| Powłoka w terminalu | nie widzi zmiennych Twojego terminala, np. `TMUX` | działa w innym terminalu, więc programy dostałyby błędne informacje |
-| Koniec programu | kończy też powłoki i to, co w nich działa; zadania w tle (`&`) zależą od powłoki, jak przy zamknięciu każdego terminala | serwer kończy się razem z klientem |
-| Szukanie w projekcie | wyniki jako lista plików, bez drzewa katalogów, edytora wyników i szukania tylko w otwartych plikach | jeszcze niezrobione |
-| Strzałki w polach szukania w projekcie | przechodzą do następnego pola i do wyników | pola mają jeden wiersz, a `Ctrl` ze strzałkami przechwytuje macOS |
-| Podgląd zamiany w projekcie | na liście wyników, bez porównania plików obok siebie | jeszcze niezrobione |
-| Zamiana w plikach, które nie są otwarte | nie można jej cofnąć; program o tym uprzedza | VS Code cofa ją dla wielu plików naraz, a u nas cofanie działa w karcie |
-| Zamiana po zmianie pliku na dysku | pomija miejsca, których treść się zmieniła, i podaje ich liczbę | bezpieczeństwo: na serwerze pliki zmieniają też inni |
-| Zaufanie do katalogu (Workspace Trust) | program pyta dopiero przy otwarciu widoku Gita lub poleceniu Gita, a bez zgody nie działa tylko Git | nic innego nie uruchamia dziś programów z otwartego katalogu; zgodę cofa usunięcie wpisu z `~/.term-code/trusted-folders.json` |
-| Git: zakres | zmiany, commit, historia, gałęzie, `fetch`, `pull` i `push`; bez listy `stash`, scalania i zmiany nazwy gałęzi, usuwania ich na serwerze, usuwania tagów, dodawania serwerów, zakładania repozytorium i kilku repozytoriów naraz | jeszcze niezrobione; te rzeczy zrobisz w terminalu |
-| Git: lista przy przycisku „Commit” | „Commit & Push”, „Commit (Amend)”, „Create New Branch & Commit”, „Commit & Force Push” i „Amend & Force Push”; bez „Commit & Sync” | zestaw wybrał autor; trzech z tych pozycji VS Code nie ma |
-| Git: lista przy „Sync Changes” i „Publish Branch” | taka sama jak przy „Commit” | zaraz po commicie najłatwiej zauważyć, że trzeba go poprawić |
-| Git: „Commit (Amend)” bez wybranych zmian | program pyta, czy dołączyć wszystkie; gdy nie ma żadnych, prosi o nowy opis | VS Code bez pytania pomija niewybrane zmiany, więc commit zostałby taki sam |
-| Git: wymuszone wysłanie | zawsze za zgodą, z nazwą zastępowanej gałęzi; bez „Don't Ask Again” | VS Code domyślnie je blokuje, a włącza się je w ustawieniach, których program nie obsługuje |
-| Git: gałąź na pasku stanu | bez `*` i `+`, które oznaczają zmiany w plikach | wymagałoby to sprawdzania całego repozytorium co kilka sekund, także gdy listy zmian nie widać |
-| Git: lista gałęzi | ostatni commit w tym samym wierszu, a dokładnie wpisana nazwa jest od razu wybrana | wiersz listy ma jedną linię; w VS Code pierwsza bywa gałąź o podobnej nazwie |
-| Git: przełączenie, które nadpisałoby zmiany | pyta także o pliki, których Git nie śledzi; `Force Checkout` odrzuca tylko to, co przeszkadza | VS Code pokazuje wtedy błąd Gita, a `Force Checkout` odrzuca wszystkie zmiany w repozytorium |
-| Git: chowanie zmian przy przełączaniu | bez pytania o opis; gdy przełączyć się nie da, zmiany od razu wracają | mniej kroków; w VS Code zostałyby schowane |
-| Git: commity po obu stronach | program pyta, czy scalić, czy zrobić rebase | VS Code pokazuje błąd Gita, który każe zmienić ustawienia |
-| Git: tagi przy `pull` | tylko te, które dotyczą pobranych commitów, jak w samym Gicie | VS Code pobiera wszystkie i przerywa, gdy któryś przesunięto na serwerze |
-| Git: menu „…” w widoku | brak; polecenia są w palecie (`F1`) | jeszcze niezrobione |
-| Git: odświeżanie listy | co kilka sekund, i tylko gdy ją lub porównanie widać; w dużym repozytorium rzadziej | VS Code śledzi wszystkie katalogi, co na serwerze zajmuje dużo zasobów systemu |
-| Git: zgoda na połączenie z nowym serwerem SSH | na początku zaznaczone jest „no”, a pytanie zawiera cały tekst z SSH | pytanie pojawia się w trakcie pracy, więc przypadkowy `Enter` nie może oznaczać zgody |
-| Git: hasło klucza GPG | Git nie zapyta o nie; commit podpisywany takim kluczem udaje się wtedy, gdy hasło pamięta agent | GPG pyta własnym programem na ekranie zajętym przez edytor |
-| Git: nazwy plików z ukośnikiem wstecznym | działania na takim pliku są odrzucane | VS Code zamienia ten znak na `/` i zmieniłby inny plik |
-| Git: wycofanie z commita pliku o nowej nazwie | wycofuje też usunięcie starej | w VS Code stara nazwa zostaje na liście jako usunięta |
-| Git: odwracanie commita i reset | „Revert Commit” i „Reset to Commit...” w menu commita i w palecie | życzenie autora; VS Code ich nie ma |
-| Git: menu commita | otwiera je też `Spacja` i `…` w wierszu; jest w nim także „Undo Last Commit” | menu nie może zależeć od prawego przycisku myszy |
-| Git: pliki commita | pod commitem na liście, a każdy otwiera się osobno | VS Code pokazuje wszystkie naraz w jednym edytorze, którego jeszcze nie ma |
-| Git: opis commita | pod rozwiniętym commitem, do 8 wierszy; cały kopiuje „Copy Commit Message” | VS Code pokazuje go w dymku pod wskaźnikiem myszy |
-| Git: wynik „Compare with...” | lista plików nad historią | jak wyżej: VS Code otwiera edytor wielu plików |
-| Git: zakres historii | „Auto”, „All” albo jedna gałąź; bez wierszy „Incoming Changes” i „Outgoing Changes” oraz „Compare with Merge Base” | jeszcze niezrobione; liczbę commitów do pobrania i wysłania pokazuje pasek stanu |
-| Git: długość historii | do 5000 commitów | układ grafu liczy się po każdej zmianie od początku |
-| Git: etykiety w historii | wszystkie gałęzie i tagi: pierwsza z nazwą, pozostałe jako liczba | VS Code domyślnie ukrywa te spoza wybranego zakresu, więc nie byłoby widać np. nowego tagu |
-| Git: cherry-pick commita scalającego | program pyta i bierze wszystkie zmiany, które wniósł | VS Code pokazuje błąd Gita |
-| Git: „Undo Last Commit” | opis wraca do pola tylko wtedy, gdy jest ono puste | VS Code zastępuje to, co już wpisano |
-| Git: „Open File” na pliku z historii | otwiera plik z dysku | karta z samą dawną wersją jest jeszcze niezrobiona; dawną wersję pokazuje porównanie |
-| Historia pliku („Timeline”) | tylko commity otwartego pliku; bez zmian niezatwierdzonych, historii katalogu i kopii lokalnych; widać ją, gdy ufasz repozytorium | jeszcze niezrobione; zmiany niezatwierdzone pokazuje „Git: Open Changes” |
-| Konflikty Gita | plik otwiera się ze znacznikami, bez edytora scalania | jeszcze niezrobione |
-| Porównanie plików | zawsze obok siebie | życzenie autora; VS Code w wąskim oknie pokazuje zmiany jedna pod drugą |
-| Porównanie: zmiany samych odstępów | widoczne | VS Code je domyślnie pomija i ma do tego przycisk, którego jeszcze nie ma |
-| Porównanie: bardzo różne pliki | po 0,3 s kończy z mniej dokładnym wynikiem | VS Code liczy w osobnym wątku do 5 s; u nas wstrzymałoby to klawiaturę |
-| Zmiany Gita w eksploratorze i przy numerach wierszy | brak | jeszcze niezrobione |
-| Pliki większe niż 50 MB | szukanie w projekcie je pomija | program ich nie otwiera, a długi wiersz musiałby zmieścić się w pamięci |
-| Czas szukania w projekcie | najwyżej 5 minut; potem wyniki są niepełne i program to mówi | katalogiem może być nawet `/` |
-| Szybkie otwieranie | tylko pliki, bez symboli (`@`, `#`) i samego `:` | symbole wymagają rozszerzeń językowych, czyli kolejnego etapu |
-| Bardzo duże katalogi | szybkie otwieranie przeszukuje do 300 tys. plików i mówi, gdy lista jest niepełna; pełna ścieżka działa zawsze | lista jest w pamięci serwera, a katalogiem może być nawet `/` |
-| Edytor skrótów: działania | spacja i prawy przycisk otwierają tę samą listę zamiast menu | jedno miejsce dla klawiatury i myszy |
-| Edytor skrótów: `↓`, `↑` i `Enter` w polu szukania | przechodzą na listę i z powrotem | `Ctrl+↓` przechwytuje macOS |
-| Edytor skrótów: warunek „when” | osobne pole, bez podpowiadania nazw | podpowiedzi czekają na kolejny etap |
-| Edytor skrótów: okno nagrywania | wymienia nazwy poleceń z tym samym skrótem, a nie tylko ich liczbę | liczby nie da się kliknąć, żeby je zobaczyć |
-| Błędy w `keybindings.json` | opisuje je powiadomienie po zapisaniu; poprawne wpisy działają | nie ma jeszcze podkreślania błędów w JSON |
-| Skrót z samego modyfikatora, np. `shift shift` | niedostępny | terminal nie przekazuje naciśnięcia samego `Shift` |
-| Historia poleceń i opcje szukania | pamiętane do końca programu | jeszcze niezrobione |
-| Kodowanie plików | tylko UTF-8; innych plików nie otwiera | zapis zmieniłby ich treść |
-| Ustawienia | tylko plik `settings.json`, bez ekranu z listą ustawień i bez podpowiadania nazw; `Ctrl+,` otwiera plik | jeszcze niezrobione; listę ma [Ustawienia](settings.md) |
-| Ustawienia: błędy | powiadomienie z nazwą ustawienia i dozwolonymi wartościami; błędna wartość nie działa | nie ma jeszcze podkreślania błędów w JSON; VS Code część błędnych wartości po cichu poprawia |
-| Ustawienia projektu | `git.confirmSync` i `explorer.confirmDragAndDrop` działają tylko z pliku użytkownika, a wzorce plików mają najwyżej 3 gwiazdki w jednej części ścieżki | bezpieczeństwo: cudze repozytorium nie może wyłączyć pytań o zgodę ani zatrzymać programu |
-| Automatyczny zapis po konflikcie lub błędzie | czeka, aż zapiszesz plik sam | okno z pytaniem przerwałoby pisanie |
-| Motywy | 10 wbudowanych; bez motywów z rozszerzeń, ikon plików i dopasowania do systemu | rozszerzenia to kolejny etap |
-| Motywy o wysokim kontraście | zaznaczenie ma tło w kolorze ramki | VS Code rysuje ramkę, na którą w komórce terminala nie ma miejsca |
-| Zaznaczony tekst w motywie, w którym byłby nieczytelny | biały albo czarny | w terminalu wiersz ma więcej kolorów niż w VS Code, a motyw nie dobiera ich do zaznaczenia |
-| Terminal: `terminal.integrated.scrollback` | najwyżej 50000 wierszy | każdy terminal trzyma je w pamięci, a VS Code nie ma limitu |
+| Starting without a path | opens the current folder | in a terminal the working folder is already chosen |
+| Menus | only "File", "Edit" and "Selection"; "File" also has "New Folder", "Rename" and "Delete Permanently" | the other menus are not done yet; VS Code has these three items only under the right mouse button |
+| "Edit" menu: "Cut", "Copy" and "Paste" | apply to whatever has the focus, also files in the Explorer; with nothing to copy they are unavailable | in VS Code they are always available, but "Cut" and "Copy" do not work on files from the Explorer |
+| "Edit" menu: "Emmet: Expand Abbreviation" | none | Emmet is an extension built into VS Code, and the program does not run extensions yet |
+| "Selection" menu: the key for adding a cursor | `Alt` or `Ctrl` on every system | on a Mac, VS Code offers `Cmd`, which the terminal does not pass on |
+| "Selection" menu: "Select All" in the terminal | selects the terminal content | it applies to the place with the focus, like "Copy" and "Paste" from the "Edit" menu |
+| Right-click menu | only items the program already supports; the activity, title and status bars have no menu | in VS Code you mostly choose there what should be visible, and that does not exist yet |
+| "Copy Relative Path" on the root folder | unavailable | VS Code then copies empty text |
+| "Open in Integrated Terminal" | also in the palette | every command should work without a mouse; VS Code has it only in the menu |
+| Closing several tabs at once | a tab disappears right after you answer the question about its changes | VS Code closes the tabs only after the last answer, and after "Don't Save" and a later "Cancel" it discards the changes in a tab that stays |
+| Mouse: pointing without clicking | only opens a hidden side bar, after stopping on an icon; otherwise it highlights nothing and shows no tooltips | the author's preference; every mouse movement would load the SSH connection, so the program asks the terminal for them only when the bar is hidden |
+| Mouse: dragging | selects text and moves files in the Explorer and tabs on the bar; it does not move text, open files dropped on the editor or resize panels | not done yet |
+| Dragging a file | the status bar also says where it will go | the terminal cannot show a name next to the pointer, and with few colors the highlight is hard to see |
+| The question after dropping a file | "Move, Don't Ask Again" as a separate button | a window in the terminal has no checkbox, which VS Code shows next to the buttons |
+| Dragging a tab | the tab takes the place of the one it was dropped on | VS Code looks at which half of the tab; in a terminal a tab is only a few characters wide |
+| Copying and moving files | one item at a time, without undo; a pasted file does not open | selecting many items and undo do not exist yet; without preview tabs every pasted file would leave an open tab |
+| Pasting a cut file when the name is taken | asks whether to replace it or merge the folders, the same as after dragging | VS Code then shows only an error |
+| Copying files by dragging with `Ctrl` | none; `Ctrl+C` and `Ctrl+V` work | in iTerm2 `Ctrl` with a click is the right button |
+| A copy of a file or folder | appears only once it is complete; a folder with a pipe or socket is not copied | after an error VS Code leaves an incomplete copy, and on a pipe it would hang the server |
+| A copy of a program with the `setuid` or `setgid` bit | loses that bit | the copy belongs to you, so others would run it with your permissions |
+| Moving to another disk | copies links as links, and removes the source in place | VS Code copies what they point to, loses broken ones, and moves the source to the shared `/tmp` |
+| Mouse: clicking a file in the Explorer | opens it on a permanent tab | there are no preview tabs yet, which VS Code replaces with the next file |
+| Mouse: clicking a character in the editor | the cursor goes before that character | the terminal reports a cell, not half of it |
+| "Open Recent" and working with several folders at once | none | not done yet |
+| "Open" and "Save As" windows | a path in a field, with a list below it | this is the VS Code window for remote work; the system one needs a graphical environment |
+| The folder where the "Open" window starts | the parent of the open one | other repositories usually are there; VS Code starts from the last file, but `Ctrl+P` opens files from the project faster |
+| Deleting files | permanent, without a trash or undo, always after a question | the server has no trash; VS Code does the same when working remotely |
+| Deleting a folder | right away, in place | VS Code moves it to `/tmp` and deletes it in the background: on a shared server the content would be visible there, and after quitting the program it would stay on the disk |
+| Changing the folder | terminals keep running, and new ones start in the new folder | closing them would stop the programs running in them |
+| Renaming or moving an open file | keeps unsaved changes but clears the undo history | VS Code ties that history to the file's location |
+| Typing a name in the Explorer | going to another place cancels the change | VS Code then confirms the name, and it is easy to leave the field by accident with a keyboard shortcut |
+| `↑` from the first item of the Explorer | selects the whole folder, like clicking an empty area | in VS Code only a click works |
+| The tab of an untitled file | always "Untitled-1" | VS Code shows the start of the content on it; not done yet |
+| Clipboard | `Ctrl+V` pastes text copied in the program; the terminal's own shortcut pastes text from your computer | the program does not read the user's clipboard |
+| Find window | takes a line above the content instead of covering it | in a narrow terminal it would hide the matches |
+| Find field | one line, without history under the arrows | not done yet; `\n` in a regular expression finds a new line |
+| Terminal | the terminal tabs are in the panel header; without splitting, links and shell integration | not done yet |
+| Selecting in the terminal | also includes the cell under the pointer | without this it would be impossible to select the last column |
+| Shell in the terminal | does not see the variables of your terminal, such as `TMUX` | it runs in a different terminal, so programs would get wrong information |
+| Quitting the program | also ends the shells and what runs in them; background jobs (`&`) depend on the shell, as when closing any terminal | the server exits together with the client |
+| Project search | results as a list of files, without a folder tree, a results editor and searching only in open files | not done yet |
+| Arrows in the project search fields | go to the next field and to the results | the fields have one line, and macOS captures `Ctrl` with arrows |
+| Preview of replacing in the project | on the list of results, without comparing files side by side | not done yet |
+| Replacing in files that are not open | cannot be undone; the program warns about it | VS Code undoes it for many files at once, while our undo works within a tab |
+| Replacing after a file changed on disk | skips the places whose content changed and says how many | safety: on a server, other people change files too |
+| Trusting a folder (Workspace Trust) | the program asks only when you open the Git view or run a Git command, and without approval only Git does not work | nothing else currently runs programs from the open folder; removing the entry from `~/.term-code/trusted-folders.json` withdraws the approval |
+| Git: scope | changes, commit, history, branches, `fetch`, `pull` and `push`; without a `stash` list, merging and renaming branches, deleting them on the server, deleting tags, adding servers, creating a repository and several repositories at once | not done yet; you can do these things in the terminal |
+| Git: the list next to the "Commit" button | "Commit & Push", "Commit (Amend)", "Create New Branch & Commit", "Commit & Force Push" and "Amend & Force Push"; without "Commit & Sync" | the author chose the set; VS Code does not have three of these items |
+| Git: the list next to "Sync Changes" and "Publish Branch" | the same as next to "Commit" | right after a commit is when you most easily notice that it needs amending |
+| Git: "Commit (Amend)" without staged changes | the program asks whether to include all of them; if there are none, it asks for a new message | VS Code skips unstaged changes without asking, so the commit would stay the same |
+| Git: force push | always with approval, naming the branch being replaced; without "Don't Ask Again" | VS Code blocks it by default, and it is enabled in settings that the program does not support |
+| Git: the branch on the status bar | without `*` and `+`, which mean changes in files | this would require checking the whole repository every few seconds, also when the list of changes is not visible |
+| Git: the list of branches | the last commit in the same line, and an exactly typed name is selected right away | a list item has one line; in VS Code a branch with a similar name may come first |
+| Git: a switch that would overwrite changes | also asks about files that Git does not track; `Force Checkout` discards only what is in the way | VS Code then shows a Git error, and `Force Checkout` discards all changes in the repository |
+| Git: stashing changes when switching | without asking for a message; if switching fails, the changes come back right away | fewer steps; in VS Code they would stay stashed |
+| Git: commits on both sides | the program asks whether to merge or rebase | VS Code shows a Git error that tells you to change the settings |
+| Git: tags on `pull` | only those that concern the pulled commits, as in Git itself | VS Code pulls all of them and stops if one was moved on the server |
+| Git: the "…" menu in the view | none; the commands are in the palette (`F1`) | not done yet |
+| Git: refreshing the list | every few seconds, and only when it or a comparison is visible; less often in a large repository | VS Code watches all folders, which takes a lot of system resources on a server |
+| Git: approving a connection to a new SSH server | "no" is selected at the start, and the question contains the whole text from SSH | the question appears while you work, so an accidental `Enter` must not mean approval |
+| Git: the password of a GPG key | Git does not ask for it; a commit signed with such a key succeeds when the agent remembers the password | GPG asks with its own program on a screen occupied by the editor |
+| Git: file names with a backslash | actions on such a file are rejected | VS Code turns this character into `/` and would change a different file |
+| Git: unstaging a renamed file | also unstages the deletion of the old one | in VS Code the old name stays on the list as deleted |
+| Git: reverting a commit and reset | "Revert Commit" and "Reset to Commit..." in the commit menu and in the palette | the author's preference; VS Code does not have them |
+| Git: the commit menu | `Space` and `…` in the line also open it; it also has "Undo Last Commit" | the menu must not depend on the right mouse button |
+| Git: the files of a commit | below the commit on the list, and each opens separately | VS Code shows them all at once in one editor, which does not exist here yet |
+| Git: the message of a commit | below the expanded commit, up to 8 lines; "Copy Commit Message" copies all of it | VS Code shows it in a tooltip under the mouse pointer |
+| Git: the result of "Compare with..." | a list of files above the history | as above: VS Code opens an editor for many files |
+| Git: the range of the history | "Auto", "All" or one branch; without the "Incoming Changes" and "Outgoing Changes" lines and "Compare with Merge Base" | not done yet; the status bar shows the number of commits to pull and push |
+| Git: the length of the history | up to 5000 commits | the layout of the graph is computed from the start after every change |
+| Git: labels in the history | all branches and tags: the first with its name, the others as a number | VS Code by default hides those outside the chosen range, so a new tag, for example, would not be visible |
+| Git: cherry-pick of a merge commit | the program asks and takes all the changes it brought in | VS Code shows a Git error |
+| Git: "Undo Last Commit" | the message returns to the field only if it is empty | VS Code replaces what has already been typed |
+| Git: "Open File" on a file from the history | opens the file from disk | a tab with just the old version is not done yet; the comparison shows the old version |
+| File history ("Timeline") | only the commits of the open file; without uncommitted changes, folder history and local copies; visible when you trust the repository | not done yet; "Git: Open Changes" shows uncommitted changes |
+| Git conflicts | the file opens with markers, without a merge editor | not done yet |
+| Comparing files | always side by side | the author's preference; in a narrow window VS Code shows the changes one below the other |
+| Comparison: whitespace-only changes | visible | VS Code ignores them by default and has a button for this, which does not exist here yet |
+| Comparison: very different files | ends after 0.3 s with a less exact result | VS Code computes in a separate thread for up to 5 s; here that would hold up the keyboard |
+| Git changes in the Explorer and next to line numbers | none | not done yet |
+| Files larger than 50 MB | project search skips them | the program does not open them, and a long line would have to fit in memory |
+| Project search time | at most 5 minutes; after that the results are incomplete and the program says so | the folder may even be `/` |
+| Quick open | only files, without symbols (`@`, `#`) and `:` alone | symbols need language extensions, which is the next stage |
+| Very large folders | quick open searches up to 300 thousand files and says when the list is incomplete; a full path always works | the list is in the server's memory, and the folder may even be `/` |
+| Shortcuts editor: actions | the space bar and the right button open the same list instead of a menu | one place for the keyboard and the mouse |
+| Shortcuts editor: `↓`, `↑` and `Enter` in the search field | go to the list and back | macOS captures `Ctrl+↓` |
+| Shortcuts editor: the "when" condition | a separate field, without name suggestions | suggestions wait for the next stage |
+| Shortcuts editor: the recording window | lists the names of commands with the same shortcut, not just their number | a number cannot be clicked to see them |
+| Errors in `keybindings.json` | a notification describes them after saving; valid entries work | underlining errors in JSON does not exist yet |
+| A shortcut made of a modifier alone, such as `shift shift` | unavailable | the terminal does not pass on pressing `Shift` alone |
+| Command history and search options | remembered until you quit the program | not done yet |
+| File encoding | UTF-8 only; other files are not opened | saving would change their content |
+| Settings | only the `settings.json` file, without a screen listing the settings and without name suggestions; `Ctrl+,` opens the file | not done yet; [Settings](settings.md) has the list |
+| Settings: errors | a notification with the name of the setting and the allowed values; an invalid value has no effect | underlining errors in JSON does not exist yet; VS Code silently corrects some invalid values |
+| Project settings | `git.confirmSync` and `explorer.confirmDragAndDrop` work only from the user's file, and file patterns have at most 3 asterisks in one part of the path | security: someone else's repository must not turn off confirmation questions or hang the program |
+| Auto save after a conflict or error | waits until you save the file yourself | a window with a question would interrupt typing |
+| Themes | 10 built-in ones; without themes from extensions, file icons and matching the system | extensions are the next stage |
+| High contrast themes | the selection has a background in the color of the border | VS Code draws a border, for which there is no room in a terminal cell |
+| Selected text in a theme where it would be unreadable | white or black | in the terminal a line has more colors than in VS Code, and the theme does not match them to the selection |
+| Terminal: `terminal.integrated.scrollback` | at most 50000 lines | every terminal keeps them in memory, and VS Code has no limit |

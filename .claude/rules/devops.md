@@ -1,39 +1,42 @@
 # DevOps
 
-Zasady dotyczą plików, które powstają lub są zmieniane. Nie dodawaj CI, kontenerów ani infrastruktury bez prośby użytkownika.
+These rules apply to files being created or changed. Do not add CI, containers or infrastructure unless the user asks.
 
-## Automatyzacja
-- `Makefile` jest jedynym źródłem poleceń. CI wywołuje te same cele `make`, zamiast powielać komendy. Podstawowe cele: `check`, `lint`, `test`, `build`, `audit`, `upstream` (submoduł i łatki).
-- Buildy są powtarzalne: przypięte wersje narzędzi, plik blokady, przypięty submoduł.
-- Wersja aplikacji ma jedno źródło, a wydania mają tagi SemVer (`vX.Y.Z`). `--version` pokazuje też wersję VS Code, na której powstał build.
+## Automation
+- The `Makefile` is the only source of commands. CI calls the same `make` targets instead of duplicating commands. Basic targets: `check`, `lint`, `test`, `build`, `audit`, `upstream` (submodule and patches).
+- Builds are reproducible: pinned tool versions, a lock file, a pinned submodule.
+- The application version has a single source, and releases have SemVer tags: `vX.Y.Z`, release candidates from `vX.Y.Z-rc1` to `vX.Y.Z-rc99`. The `rc` suffix comes from the tag and appears in the names of packages and the image and in `--version`. `--version` also shows the VS Code version the build is based on.
 
-## Paczka samodzielna
-- Jedno archiwum na platformę, z własnym Node i modułami natywnymi. Działa po rozpakowaniu: bez instalacji Node, bez roota i bez internetu.
-- Platformy według `project.md`: Linux x64, Linux arm64 i macOS arm64.
-- Moduły natywne dla Linuksa buduj względem glibc 2.28 i sprawdzaj to w CI, bo build na nowszym systemie nie ruszy na starszym.
-- Zawiera tylko to, czego używa program. Pilnuj rozmiaru i czasu startu.
-- Test końcowy uruchamia gotowe archiwum w czystym systemie, nie kod z repo: najstarszy i najnowszy wspierany Debian, Fedora i macOS. Jeśli CI nie ma runnera macOS, uruchom ten test lokalnie i zapisz wynik w MR.
+## Standalone package
+- One archive per platform, with its own Node and native modules. It works after unpacking: no Node installation, no root and no internet.
+- Platforms as in `project.md`: Linux x64, Linux arm64 and macOS arm64.
+- Build native modules for Linux against glibc 2.28 and verify this in CI, because a build made on a newer system will not start on an older one.
+- It contains only what the program uses. Watch its size and startup time.
+- The final test runs the finished archive on a clean system, not code from the repo: the oldest and newest supported Debian, Fedora and macOS. GitHub offers macOS 15 and newer, so CI does not cover versions 13.5 to 14.
 
-## Kontener
-- Powstaje z tego samego archiwum co paczka samodzielna.
-- Jeden obraz wieloarchitekturowy: `linux/amd64` i `linux/arm64`. Baza z glibc, nie Alpine.
-- Multi-stage, minimalny obraz końcowy, użytkownik inny niż root, `.dockerignore`. Obrazy bazowe z konkretną wersją i digestem, nigdy `latest`.
-- Działa przez `docker run -it` z podmontowanym katalogiem, bez sieci, bez `--privileged` i z systemem plików tylko do odczytu poza katalogiem danych. Pliki zapisane w podmontowanym katalogu zachowują właściciela użytkownika.
-- Poprawnie obsługuje sygnały i zmianę rozmiaru terminala.
+## Container
+- Built from the same archive as the standalone package.
+- One multi-architecture image: `linux/amd64` and `linux/arm64`. A base with glibc, not Alpine.
+- Multi-stage, a minimal final image, a non-root user, `.dockerignore`. Base images with a specific version and digest, never `latest`.
+- Works through `docker run -it` with a mounted folder, without a network, without `--privileged` and with a file system that is read-only outside the data folder. Files saved in the mounted folder keep the user as their owner.
+- Handles signals and terminal resizing correctly.
 
-## CI/CD (GitLab)
-- Minimum dla każdego MR: format, typy, lint, testy, build, `make audit` i skan sekretów. Błąd któregokolwiek blokuje scalenie. Wyjątek: zmiany w samej dokumentacji (`docs/`, `.claude/`, pliki `.md`) uruchamiają tylko skan sekretów. Pipeline musi mieć każdy MR, bo bez niego „Pipelines must succeed” blokuje scalenie.
-- Testy działają na Linuksie x64 i arm64. Testy na macOS uruchamiaj lokalnie, dopóki nie ma runnera.
-- Obrazy zadań przypinaj do digestu, a zewnętrzne `include` do pełnego SHA. Ustaw `timeout` i cache.
-- Submoduł pobieraj płytko (`GIT_SUBMODULE_DEPTH: 1`), bo historia VS Code jest bardzo duża.
-- Artefakty buduj raz i publikuj te same, które przeszły testy; do wydań dołączaj sumy kontrolne.
+## CI/CD (GitHub Actions)
+- The minimum for every PR: formatting, types, lint, tests, build, `make audit` and a secret scan. A failure of any of them blocks the merge. Exception: changes to documentation alone (`docs/`, `.claude/`, `.md` files) run only the secret scan. Protection of `main` should require a single result, `checks-passed`: skipped matrix jobs do not report their names and would block the merge.
+- Packages and the image are built only after a release tag is created, release candidates included. Stages run in order: checks, packages, image, release. The image is built from packages that passed the tests.
+- No Docker-in-Docker: every job has its own virtual machine with Docker, so the image and the tests use the same `make` commands as locally. Jobs do not run in containers.
+- Tests run on Linux x64 and arm64 and on macOS arm64.
+- Pin actions to a full SHA with the version number in a comment, images to a digest, and machines to a specific system version, never `latest`. Every job has `timeout-minutes`.
+- The repo is public, so a PR may come from a stranger. `permissions` defaults to `contents: read`; only release jobs can write. Do not use `pull_request_target` and do not put `${{ github.* }}` directly into scripts.
+- Fetch the submodule shallowly (`make setup`), because the VS Code history is very large.
+- Build artifacts once and publish the same ones that passed the tests; attach checksums to releases.
 
-## Konfiguracja
-- Konfiguracja przez `settings.json`, flagi i zmienne środowiskowe, z bezpiecznymi wartościami domyślnymi.
-- Sekrety nigdy nie trafiają do repo, obrazów ani logów. Dostępy według zasady najmniejszych uprawnień.
+## Configuration
+- Configuration through `settings.json`, flags and environment variables, with safe defaults.
+- Secrets never end up in the repo, images or logs. Access follows the principle of least privilege.
 
 ## Git
-- Zmiany wchodzą na `main` wyłącznie przez merge request. Nie commituj ani nie wypychaj bezpośrednio na `main`.
-- Każda nowa funkcjonalność ma własną gałąź `feature/<nazwa>` i własny MR. Pozostałe zmiany: `fix/<nazwa>`, `ci/<nazwa>`, `docs/<nazwa>`, `upstream/<tag>`. Gałąź zaczynaj od aktualnego `main`.
-- MR scala się z zielonym pipeline.
-- Conventional Commits (`feat:`, `fix:`, `chore:`…), jedna logiczna zmiana na commit.
+- Changes reach `main` only through a pull request (PR). Do not commit or push directly to `main`.
+- Every new feature has its own `feature/<name>` branch and its own PR. Other changes: `fix/<name>`, `ci/<name>`, `docs/<name>`, `upstream/<tag>`. Start a branch from the current `main`.
+- A PR is merged with a green `checks-passed` result.
+- Conventional Commits (`feat:`, `fix:`, `chore:`…), one logical change per commit.

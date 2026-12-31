@@ -1,26 +1,26 @@
-# Kod VS Code i licencje
+# VS Code code and licenses
 
-## Submoduł i łatki
-- Źródła są w `lib/vscode`, przypięte do tagu stabilnego wydania, nigdy do `main`.
-- Nie edytuj plików w `lib/vscode` bezpośrednio. Konieczna zmiana to osobna, mała łatka w `patches/` z opisem: co zmienia, dlaczego i kiedy można ją usunąć.
-- Kolejność wyboru: użycie modułu bez zmian, potem konfiguracja (opis produktu w `build.mjs`), potem własna implementacja interfejsu z VS Code, potem podmiana modułu, a łatka na końcu.
-- Podmiana modułu to wpis w `overrides` w `build.mjs`: cały plik VS Code zastępuje nasz, bez zmiany submodułu. Plik ma opisywać, co zastępuje i dlaczego. Build przerywa się, gdy VS Code usunie podmieniany moduł.
-- Aktualizacja to osobny MR z gałęzi `upstream/<tag>`: nowy tag, nałożenie łatek, pełne testy, przegląd zmian w używanych modułach i licencjach.
+## Submodule and patches
+- The sources are in `lib/vscode`, pinned to the tag of a stable release, never to `main`.
+- Do not edit files in `lib/vscode` directly. A necessary change is a separate, small patch in `patches/` with a description: what it changes, why, and when it can be removed.
+- Order of preference: using a module unchanged, then configuration (the product description in `build.mjs`), then our own implementation of an interface from VS Code, then replacing a module, and a patch last.
+- Replacing a module is an entry in `overrides` in `build.mjs`: our file replaces a whole VS Code file, without changing the submodule. The file must describe what it replaces and why. The build stops when VS Code removes a module that is being replaced.
+- An update is a separate PR from the `upstream/<tag>` branch: the new tag, applying the patches, full tests, a review of changes in the modules used and in the licenses.
 
-## Czego używać
-- Bierz tylko moduły potrzebne działającej funkcji. Zanim napiszesz własną logikę edytora, skrótów, motywów, ustawień, wyszukiwania lub protokołu, poszukaj jej w `lib/vscode/src/vs`.
-- Używaj warstw `common` i `node`. Model widoku edytora (`vs/editor/common/viewModel`) nie zależy od przeglądarki.
-- Warstwy `browser` i `electron-*` oraz `vs/sessions` są domyślnie zakazane. Wyjątek wymaga sprawdzenia, że moduł z całym drzewem importów działa bez DOM. Dziś są to polecenia edytora i reakcja na mysz (`src/upstream/commands.ts`), klucze kontekstu i kolorowanie TextMate.
-- Moduły VS Code nie są stabilnym API. Importuj je przez cienkie adaptery w `src/upstream/`, żeby zmiana w nowym wydaniu dotykała jednego miejsca.
-- Klient i serwer pochodzą z tego samego buildu. Serwer VS Code odrzuca klienta z innym commitem; nie obchodź tego.
-- Nie dołączaj funkcji Copilot, agentów, telemetrii ani eksperymentów Microsoftu.
+## What to use
+- Take only the modules needed by a working feature. Before writing your own logic for the editor, shortcuts, themes, settings, search or protocol, look for it in `lib/vscode/src/vs`.
+- Use the `common` and `node` layers. The editor's view model (`vs/editor/common/viewModel`) does not depend on a browser.
+- The `browser` and `electron-*` layers and `vs/sessions` are forbidden by default. An exception requires checking that the module with its whole import tree works without a DOM. Today these are the editor commands and the reaction to the mouse (`src/upstream/commands.ts`), context keys and TextMate highlighting.
+- VS Code modules are not a stable API. Import them through thin adapters in `src/upstream/`, so that a change in a new release touches one place.
+- The client and the server come from the same build. The VS Code server rejects a client with a different commit; do not work around this.
+- Do not include Copilot features, agents, telemetry or Microsoft experiments.
 
-## Licencja MIT
-- Projekt jest na licencji MIT, © Robert Wasilewski (`LICENSE`). Kod Microsoftu pozostaje pod ich notą: zachowuj nagłówki copyright Microsoftu w plikach skopiowanych lub zmienionych.
-- Każda paczka i każdy obraz zawiera: `LICENSE` projektu, `LICENSE.txt` i `ThirdPartyNotices.txt` z VS Code oraz licencje pozostałych zależności.
-- MIT obejmuje repozytorium VS Code, a nie wszystko wokół niego. Licencję każdego wbudowanego rozszerzenia i binarium sprawdź osobno.
+## MIT license
+- The project is under the MIT license, © Robert Wasilewski (`LICENSE`). Microsoft's code stays under their notice: keep Microsoft's copyright headers in files that are copied or changed.
+- Every package and every image contains: the project's `LICENSE`, `LICENSE.txt` and `ThirdPartyNotices.txt` from VS Code, and the licenses of the other dependencies.
+- MIT covers the VS Code repository, not everything around it. Check the license of every built-in extension and binary separately.
 
-## Znaki towarowe i Marketplace
-- Nazwy „Visual Studio Code” i „VS Code” ani ich logo nie mogą być częścią nazwy, ikony lub domeny produktu. Opis faktu, np. „oparty na Code - OSS”, nie może sugerować poparcia Microsoftu.
-- Nie używaj Visual Studio Marketplace ani rozszerzeń stamtąd: regulamin dopuszcza je tylko w produktach Microsoftu. Dotyczy to też pobranych z niego plików `.vsix`.
-- Nie używaj gotowych binariów VS Code Server od Microsoftu. Serwer budujemy ze źródeł.
+## Trademarks and the Marketplace
+- The names "Visual Studio Code" and "VS Code" and their logos must not be part of the product's name, icon or domain. A statement of fact, such as "based on Code - OSS", must not suggest Microsoft's endorsement.
+- Do not use the Visual Studio Marketplace or extensions from it: its terms allow them only in Microsoft products. This also applies to `.vsix` files downloaded from it.
+- Do not use Microsoft's prebuilt VS Code Server binaries. We build the server from source.

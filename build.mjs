@@ -13,6 +13,7 @@ const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
 const pkg = readJson(path.join(root, 'package.json'));
+const version = execFileSync(path.join(root, 'scripts/version.sh'), { encoding: 'utf8' }).trim();
 const upstreamVersion = readJson(path.join(vscode, 'package.json')).version;
 const product = {
 	nameShort: 'term-code',
@@ -20,7 +21,7 @@ const product = {
 	applicationName: 'term-code',
 	dataFolderName: '.term-code',
 	serverDataFolderName: '.term-code',
-	version: pkg.version,
+	version,
 	// Serwer VS Code odrzuca klienta z innym `commit`, więc obie strony muszą pochodzić z tego samego buildu.
 	commit: process.env.TERM_CODE_COMMIT ?? git('rev-parse', 'HEAD'),
 	quality: 'stable',
@@ -65,7 +66,7 @@ const banner = [
 	'import { createRequire as __createRequire } from "node:module";',
 	'const require = __createRequire(import.meta.url);',
 	`globalThis._VSCODE_PRODUCT_JSON = ${JSON.stringify(product)};`,
-	`globalThis._VSCODE_PACKAGE_JSON = ${JSON.stringify({ version: pkg.version })};`,
+	`globalThis._VSCODE_PACKAGE_JSON = ${JSON.stringify({ version })};`,
 	'globalThis._VSCODE_FILE_ROOT = import.meta.dirname;',
 ].join('\n');
 

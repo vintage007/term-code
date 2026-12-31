@@ -1,33 +1,34 @@
-# Projekt term-code
+# The term-code project
 
-Edytor kodu działający w całości w terminalu, w wyglądzie i obsłudze możliwie najbliższy VS Code. Powstaje na kodzie Code - OSS (`microsoft/vscode`, licencja MIT). Główne zastosowanie: bastion hosty bez GUI i bez przeglądarki. Autor i właściciel praw: Robert Wasilewski.
+A code editor that runs entirely in the terminal and looks and works as much like VS Code as possible. It is built on the code of Code - OSS (`microsoft/vscode`, MIT license). Main use: bastion hosts without a GUI and without a browser. Author and copyright holder: Robert Wasilewski.
 
-## Decyzje
-- **Klient i serwer.** Klient to TUI. Serwer obsługuje pliki, terminal, wyszukiwanie, Git i rozszerzenia; bazuje na serwerze z VS Code (`src/vs/server/node`), bez klienta webowego.
-- **Kod VS Code** jest submodułem przypiętym do tagu wydania, z małymi łatkami. Nie forkujemy całego repo. Szczegóły: `upstream.md`.
-- **Język:** TypeScript na Node, bo tylko tak można użyć modułów VS Code bez przepisywania.
-- **Rysowanie:** własna siatka komórek, bez biblioteki TUI. W prototypach Ink i terminal-kit gubiły klawisze przy długich seriach i psuły układ przy złożonych emoji.
-- **Rozszerzenia (etap 2):** Open VSX i pliki `.vsix`. Galerię da się wyłączyć w konfiguracji. Webview nie są obsługiwane.
-- **Dystrybucja:** samodzielna paczka i kontener Docker (`devops.md`).
-- **Hosting:** GitLab, merge requesty.
+## Decisions
+- **Client and server.** The client is a TUI. The server handles files, the terminal, search, Git and extensions; it is based on the VS Code server (`src/vs/server/node`), without the web client.
+- **The VS Code code** is a submodule pinned to a release tag, with small patches. We do not fork the whole repo. Details: `upstream.md`.
+- **Programming language:** TypeScript on Node, because only this way can VS Code modules be used without rewriting them.
+- **Drawing:** our own cell grid, without a TUI library. In the prototypes, Ink and terminal-kit lost keys in long bursts and broke the layout with composite emoji.
+- **Extensions (stage 2):** Open VSX and `.vsix` files. The gallery can be turned off in the configuration. Webviews are not supported.
+- **Distribution:** a standalone package and a Docker container (`devops.md`).
+- **Hosting:** a public repository on GitHub (`vintage007/term-code`), pull requests (PRs). The repo on GitLab is an archive from before the move.
+- **Language of the repository: English.** Documentation, commits, PRs, branch names, code comments, test names and script messages are in English. Comments written before 2026-12-30 are still in Polish. The exception is `session.md`: it is in Polish and stays outside Git. The author speaks Polish, so answer them in Polish.
 
-## Platformy
-- Linux x64 i arm64: systemy oparte na Debianie i Fedorze, glibc 2.28 lub nowszy. To minimum serwera VS Code i Node 24.
-- macOS arm64 (Apple Silicon, od M1), od wersji 13.5, jak Node 24.
-- Poza zakresem: Windows, macOS na procesorach Intel, Alpine i inne systemy z musl.
+## Platforms
+- Linux x64 and arm64: systems based on Debian and Fedora, glibc 2.28 or newer. This is the minimum for the VS Code server and Node 24.
+- macOS arm64 (Apple Silicon, from the M1), from version 13.5, like Node 24.
+- Out of scope: Windows, macOS on Intel processors, Alpine and other systems with musl.
 
-## Etapy
-Buduj tylko bieżący etap, ale nie zamykaj drogi następnym.
+## Stages
+Build only the current stage, but do not close the way to the next ones.
 
-1. **Pierwsza wersja, tylko lokalnie:** edytor z kartami, drzewo plików, paleta poleceń, wyszukiwanie, terminal i Git. Jedno polecenie uruchamia klienta i serwer na tej samej maszynie, połączone gniazdem Unix.
-2. **Rozszerzenia i debugger.**
-3. **Tryb zdalny:** klient łączy się przez SSH z serwerem na innym hoście. Wejdzie do wersji finalnej, a tryb lokalny zostaje. Dlatego klient od początku rozmawia z serwerem wyłącznie przez protokół.
+1. **First version, local only:** an editor with tabs, a file tree, a command palette, search, a terminal and Git. One command starts the client and the server on the same machine, connected by a Unix socket.
+2. **Extensions and a debugger.**
+3. **Remote mode:** the client connects over SSH to a server on another host. It will be part of the final version, and local mode stays. That is why, from the start, the client talks to the server only through the protocol.
 
-## Pierwsza wersja bez hosta rozszerzeń
-W VS Code część funkcji to wbudowane rozszerzenia, więc w etapie 1:
-- **Git:** użyj warstwy poleceń z `extensions/git/src/git.ts`, z małym zamiennikiem modułu `vscode`. Pozostałe pliki tego rozszerzenia mocno zależą od API rozszerzeń; widok i polecenia piszemy sami.
-- **Kolorowanie i motywy:** gramatyki TextMate i motywy wbudowanych rozszerzeń to dane. Wczytuj je bez uruchamiania kodu rozszerzeń.
-- **Podpowiedzi językowe, diagnostyka i formatowanie** czekają na etap 2. Nie buduj dla nich osobnego mechanizmu.
+## First version without an extension host
+In VS Code some features are built-in extensions, so in stage 1:
+- **Git:** use the command layer from `extensions/git/src/git.ts`, with a small replacement for the `vscode` module. The other files of that extension depend heavily on the extension API; we write the view and the commands ourselves.
+- **Syntax highlighting and themes:** the TextMate grammars and themes of the built-in extensions are data. Load them without running extension code.
+- **Language suggestions, diagnostics and formatting** wait for stage 2. Do not build a separate mechanism for them.
 
-## Nie zgaduj
-Jeśli czegoś nie wiesz, sprawdź to w kodzie lub dokumentacji. Jeśli nie da się sprawdzić albo to decyzja użytkownika, zapytaj. Założenia oznaczaj jako założenia.
+## Do not guess
+If you do not know something, check it in the code or the documentation. If it cannot be checked, or it is the user's decision, ask. Mark assumptions as assumptions.

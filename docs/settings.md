@@ -1,11 +1,11 @@
-# Ustawienia
+# Settings
 
-Nazwy i wartości są takie same jak w VS Code. Program nie czyta ustawień zainstalowanego VS Code, ale możesz skopiować z niego własny plik: nieznane wpisy program pomija.
+Names and values are the same as in VS Code. The program does not read the settings of an installed VS Code, but you can copy your own file from it: the program ignores entries it does not know.
 
-## Jak zmienić ustawienie
+## How to change a setting
 
-1. Naciśnij `F1`, wpisz `user settings` i naciśnij `Enter`. Otworzy się plik `settings.json`. To samo robi `Ctrl+,`, o ile Twój terminal przekazuje ten skrót.
-2. Między nawiasami `{` i `}` wpisz ustawienie, na przykład:
+1. Press `F1`, type `user settings` and press `Enter`. The `settings.json` file opens. `Ctrl+,` does the same, if your terminal passes that shortcut on.
+2. Between the `{` and `}` braces, type a setting, for example:
 
    ```json
    {
@@ -14,25 +14,25 @@ Nazwy i wartości są takie same jak w VS Code. Program nie czyta ustawień zain
    }
    ```
 
-   Kolejne wpisy oddziela przecinek. Komentarze zaczynają się od `//`.
-3. Zapisz plik: `Ctrl+S`. Zmiana działa od razu, także w otwartych plikach.
+   Separate entries with commas. Comments start with `//`.
+3. Save the file: `Ctrl+S`. The change takes effect right away, also in open files.
 
-Żeby wrócić do wartości domyślnej, usuń wpis.
+To go back to the default value, delete the entry.
 
-**Gdy w pliku jest błąd**, program powie, którego ustawienia dotyczy i jakie wartości są dozwolone. Pozostałe ustawienia działają.
+**If there is an error in the file**, the program tells you which setting it concerns and which values are allowed. The other settings keep working.
 
-Bez otwierania pliku zmienisz:
+Without opening the file you can change:
 
-| Co | Jak |
+| What | How |
 |---|---|
-| motyw kolorów | `Ctrl+K Ctrl+T` albo `F1` i „Color Theme”; strzałki pokazują motyw od razu, `Enter` wybiera, `Escape` przywraca poprzedni |
-| automatyczny zapis | menu File, „Auto Save” |
-| klawisz do dodawania kursora myszą, zaznaczanie kolumnami | menu Selection |
-| pytanie przed synchronizacją Gita, pytanie po przeciągnięciu pliku | przycisk „Don't Show Again” lub „Don't Ask Again” w pytaniu |
+| the color theme | `Ctrl+K Ctrl+T` or `F1` and "Color Theme"; the arrows preview a theme right away, `Enter` selects it, `Escape` restores the previous one |
+| auto save | File menu, "Auto Save" |
+| the key for adding a cursor with the mouse, column selection | Selection menu |
+| the question before a Git sync, the question after dragging a file | the "Don't Show Again" or "Don't Ask Again" button in the question |
 
-Program dopisuje wtedy zmianę do pliku, a Twoje komentarze zostawia.
+The program then adds the change to the file and leaves your comments in place.
 
-## Ustawienia dla jednego języka
+## Settings for one language
 
 ```json
 {
@@ -42,65 +42,65 @@ Program dopisuje wtedy zmianę do pliku, a Twoje komentarze zostawia.
 }
 ```
 
-Część języków ma własne wartości od początku, tak jak w VS Code: YAML ma wcięcie 2 spacje, Go i Makefile tabulatory, a w Markdown długie wiersze się zawijają.
+Some languages have their own values from the start, as in VS Code: YAML indents by 2 spaces, Go and Makefile use tabs, and long lines wrap in Markdown.
 
-## Ustawienia projektu
+## Project settings
 
-Plik `.vscode/settings.json` w otwartym katalogu dotyczy tylko tego projektu i ma pierwszeństwo przed Twoim. Otwiera go `F1` i „Open Workspace Settings (JSON)”; jeśli go nie ma, powstanie.
+The `.vscode/settings.json` file in the open folder applies only to that project and takes precedence over yours. `F1` and "Open Workspace Settings (JSON)" opens it, and creates it if it does not exist.
 
-Projekt może pochodzić od kogoś obcego, dlatego jego plik ma ograniczenia:
+A project may come from a stranger, so its file has limits:
 
-- **nie wyłączy pytań o zgodę**: `git.confirmSync` i `explorer.confirmDragAndDrop` działają tylko w Twoim pliku;
-- wzorzec plików może mieć najwyżej 3 gwiazdki w jednej części ścieżki, bo przy większej liczbie program mógłby się zatrzymać na długo.
+- **it cannot turn off confirmation questions**: `git.confirmSync` and `explorer.confirmDragAndDrop` work only in your file;
+- a file pattern can have at most 3 asterisks in one part of the path, because with more the program could hang for a long time.
 
-## Lista ustawień
+## List of settings
 
-### Edycja
+### Editing
 
-Wszystkie można ustawić osobno dla języka.
+All of them can be set separately for a language.
 
-| Ustawienie | Domyślnie | Działanie |
+| Setting | Default | Effect |
 |---|---|---|
-| `editor.tabSize` | `4` | szerokość wcięcia |
-| `editor.insertSpaces` | `true` | `Tab` wstawia spacje, a przy `false` tabulator |
-| `editor.detectIndentation` | `true` | wcięcia już użyte w pliku mają pierwszeństwo przed dwoma ustawieniami wyżej |
-| `editor.wordWrap` | `"off"` | zawijanie długich wierszy: `"on"` do szerokości okna, `"wordWrapColumn"` do podanej liczby znaków |
-| `editor.wordWrapColumn` | `80` | liczba znaków dla `"wordWrapColumn"` |
-| `editor.lineNumbers` | `"on"` | numery wierszy: `"off"`, `"relative"` (odległość od kursora) albo `"interval"` (co dziesiąty) |
-| `editor.autoClosingBrackets`, `editor.autoClosingQuotes` | `"languageDefined"` | samo dopisywanie zamykającego nawiasu i cudzysłowu; `"never"` wyłącza |
-| `editor.autoSurround` | `"languageDefined"` | nawias wpisany na zaznaczonym tekście go otacza; `"never"` wyłącza |
-| `editor.bracketPairColorization.enabled` | `true` | różne kolory par nawiasów |
-| `editor.comments.insertSpace` | `true` | spacja po znaku komentarza |
-| `editor.cursorSurroundingLines` | `0` | tyle wierszy zostaje widocznych nad i pod kursorem |
-| `editor.scrollBeyondLastLine` | `true` | przewijanie poza ostatni wiersz |
-| `editor.multiCursorModifier` | `"alt"` | klawisz, z którym kliknięcie dodaje kursor; `"ctrlCmd"` to `Ctrl` |
-| `editor.columnSelection` | `false` | zaznaczanie kolumnami |
+| `editor.tabSize` | `4` | indentation width |
+| `editor.insertSpaces` | `true` | `Tab` inserts spaces, or a tab character with `false` |
+| `editor.detectIndentation` | `true` | indentation already used in the file takes precedence over the two settings above |
+| `editor.wordWrap` | `"off"` | wrapping of long lines: `"on"` at the window width, `"wordWrapColumn"` at the given number of characters |
+| `editor.wordWrapColumn` | `80` | the number of characters for `"wordWrapColumn"` |
+| `editor.lineNumbers` | `"on"` | line numbers: `"off"`, `"relative"` (distance from the cursor) or `"interval"` (every tenth) |
+| `editor.autoClosingBrackets`, `editor.autoClosingQuotes` | `"languageDefined"` | closing brackets and quotes are added automatically; `"never"` turns it off |
+| `editor.autoSurround` | `"languageDefined"` | a bracket typed over selected text surrounds it; `"never"` turns it off |
+| `editor.bracketPairColorization.enabled` | `true` | different colors for bracket pairs |
+| `editor.comments.insertSpace` | `true` | a space after the comment marker |
+| `editor.cursorSurroundingLines` | `0` | this many lines stay visible above and below the cursor |
+| `editor.scrollBeyondLastLine` | `true` | scrolling past the last line |
+| `editor.multiCursorModifier` | `"alt"` | the key that makes a click add a cursor; `"ctrlCmd"` is `Ctrl` |
+| `editor.columnSelection` | `false` | column selection |
 
-Inne ustawienia `editor.*` zwykle działają, jeśli dotyczą samej edycji, ale nie sprawdzaliśmy każdego. Te, które opisują wygląd okna graficznego, np. czcionkę lub minimapę, nic nie zmieniają: czcionkę wybierasz w swoim terminalu.
+Other `editor.*` settings usually work if they concern editing itself, but we have not checked each one. Those that describe the look of a graphical window, such as the font or the minimap, change nothing: you choose the font in your terminal.
 
-### Pliki
+### Files
 
-| Ustawienie | Domyślnie | Działanie |
+| Setting | Default | Effect |
 |---|---|---|
-| `files.autoSave` | `"off"` | automatyczny zapis: `"afterDelay"` po chwili bez pisania, `"onFocusChange"` po wyjściu z pliku, `"onWindowChange"` po przejściu do innego okna |
-| `files.autoSaveDelay` | `1000` | ta chwila, w milisekundach |
-| `files.trimTrailingWhitespace` | `false` | zapis usuwa spacje z końca wierszy |
-| `files.insertFinalNewline` | `false` | zapis dodaje brakujący koniec ostatniego wiersza |
-| `files.trimFinalNewlines` | `false` | zapis usuwa puste wiersze z końca pliku |
-| `files.eol` | `"auto"` | koniec wiersza w nowych plikach: `"\n"` albo `"\r\n"` |
-| `files.exclude` | `.git` i podobne | pliki, których nie pokazują eksplorator ani wyszukiwanie |
-| `files.associations` | brak | język dla nazwy pliku, np. `{ "*.conf": "ini" }` |
+| `files.autoSave` | `"off"` | auto save: `"afterDelay"` after a moment without typing, `"onFocusChange"` after leaving the file, `"onWindowChange"` after switching to another window |
+| `files.autoSaveDelay` | `1000` | that moment, in milliseconds |
+| `files.trimTrailingWhitespace` | `false` | saving removes spaces from the ends of lines |
+| `files.insertFinalNewline` | `false` | saving adds a missing newline at the end of the last line |
+| `files.trimFinalNewlines` | `false` | saving removes empty lines from the end of the file |
+| `files.eol` | `"auto"` | line ending in new files: `"\n"` or `"\r\n"` |
+| `files.exclude` | `.git` and similar | files that neither the Explorer nor search shows |
+| `files.associations` | none | the language for a file name, for example `{ "*.conf": "ini" }` |
 
-O automatycznym zapisie:
+About auto save:
 
-- **Plik bez nazwy** nie zapisuje się sam, bo program nie wie gdzie.
-- **Gdy ktoś zmienił plik na dysku**, program niczego nie nadpisze i powie o tym. Zapisz plik przez `Ctrl+S`, żeby wybrać wersję.
-- **Przy wyjściu z programu** takie pliki zapisują się bez pytania.
-- `"onFocusChange"` i `"onWindowChange"` rozpoznają przejście do innego okna tylko w terminalach, które o tym mówią, np. w iTerm2. W tmux dopisz do `~/.tmux.conf`: `set -g focus-events on`.
+- **An untitled file** is not saved automatically, because the program does not know where to put it.
+- **If someone changed the file on disk**, the program overwrites nothing and tells you. Save the file with `Ctrl+S` to choose a version.
+- **When you quit the program**, such files are saved without asking.
+- `"onFocusChange"` and `"onWindowChange"` detect switching to another window only in terminals that report it, such as iTerm2. In tmux, add to `~/.tmux.conf`: `set -g focus-events on`.
 
-### Wzorce plików
+### File patterns
 
-`files.exclude` i `search.exclude` uzupełniają listę domyślną:
+`files.exclude` and `search.exclude` add to the default list:
 
 ```json
 {
@@ -108,40 +108,40 @@ O automatycznym zapisie:
     "**/*.log": true,
     "**/build": true,
     "**/*.js": { "when": "$(basename).ts" },
-    "!build/raport.txt": true,
+    "!build/report.txt": true,
     "**/.git": false
   }
 }
 ```
 
-`**/` oznacza „w dowolnym katalogu”. Kolejno: ukryj pliki `.log`, ukryj katalogi `build`, ukryj plik `.js`, gdy obok leży `.ts` o tej samej nazwie, ale pokaż `build/raport.txt`, i nie ukrywaj `.git`.
+`**/` means "in any folder". In order: hide `.log` files, hide `build` folders, hide a `.js` file when there is a `.ts` with the same name next to it, but show `build/report.txt`, and do not hide `.git`.
 
-### Szukanie
+### Search
 
-| Ustawienie | Domyślnie | Działanie |
+| Setting | Default | Effect |
 |---|---|---|
-| `search.exclude` | `node_modules` i podobne | co jeszcze pomijają szukanie w projekcie i lista plików (`Ctrl+P`) |
-| `search.useIgnoreFiles` | `true` | pomijaj pliki z `.gitignore` |
-| `search.useGlobalIgnoreFiles`, `search.useParentIgnoreFiles` | `false` | uwzględniaj też `.gitignore` całego konta i katalogów nadrzędnych |
-| `search.followSymlinks` | `true` | szukaj także za dowiązaniami |
-| `search.smartCase` | `false` | wielka litera w szukanym tekście włącza rozróżnianie wielkości liter |
+| `search.exclude` | `node_modules` and similar | what else is skipped by project search and the file list (`Ctrl+P`) |
+| `search.useIgnoreFiles` | `true` | skip files listed in `.gitignore` |
+| `search.useGlobalIgnoreFiles`, `search.useParentIgnoreFiles` | `false` | also respect the `.gitignore` of the whole account and of parent folders |
+| `search.followSymlinks` | `true` | also search behind symbolic links |
+| `search.smartCase` | `false` | a capital letter in the search text turns on case matching |
 
-### Wygląd, terminal i pytania
+### Appearance, terminal and questions
 
-| Ustawienie | Domyślnie | Działanie |
+| Setting | Default | Effect |
 |---|---|---|
-| `workbench.colorTheme` | `"Dark 2026"` | motyw kolorów; najłatwiej wybrać go z listy (`Ctrl+K Ctrl+T`) |
-| `terminal.integrated.scrollback` | `1000` | tyle przewiniętych wierszy pamięta terminal, najwyżej 50000 |
-| `git.confirmSync` | `true` | pytanie przed pobraniem i wysłaniem commitów naraz; tylko w Twoim pliku |
-| `explorer.confirmDragAndDrop` | `true` | pytanie po przeciągnięciu pliku; tylko w Twoim pliku |
+| `workbench.colorTheme` | `"Dark 2026"` | color theme; the easiest way is to pick it from the list (`Ctrl+K Ctrl+T`) |
+| `terminal.integrated.scrollback` | `1000` | how many scrolled-off lines the terminal remembers, at most 50000 |
+| `git.confirmSync` | `true` | a question before pulling and pushing commits in one step; only in your file |
+| `explorer.confirmDragAndDrop` | `true` | a question after dragging a file; only in your file |
 
-Motywy: `Dark 2026`, `Dark Modern`, `Dark+`, `Visual Studio Dark`, `Light 2026`, `Light Modern`, `Light+`, `Visual Studio Light`, `Default High Contrast`, `Default High Contrast Light`.
+Themes: `Dark 2026`, `Dark Modern`, `Dark+`, `Visual Studio Dark`, `Light 2026`, `Light Modern`, `Light+`, `Visual Studio Light`, `Default High Contrast`, `Default High Contrast Light`.
 
-## Gdzie są pliki
+## Where the files are
 
-| Plik | Dotyczy |
+| File | Applies to |
 |---|---|
-| `~/.term-code/User/settings.json` | wszystkich projektów; czytasz go tylko Ty |
-| `.vscode/settings.json` w katalogu projektu | tego projektu |
+| `~/.term-code/User/settings.json` | all projects; only you can read it |
+| `.vscode/settings.json` in the project folder | that project |
 
-Skróty klawiszowe są w osobnym pliku: [Własne skróty](keymap.md#własne-skróty).
+Keyboard shortcuts are in a separate file: [Custom shortcuts](keymap.md#custom-shortcuts).
