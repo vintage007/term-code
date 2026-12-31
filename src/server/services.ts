@@ -122,7 +122,7 @@ export async function setupServerServices(
 
 function createLog(args: ServerParsedArgs, dataDirectory: string, disposables: DisposableStore): ILogService {
 	const level = args.log?.[0],
-		log = new FileLogService(args.logsPath ?? logDirectory(dataDirectory), 'server', level ? parseLogLevel(level) : LogLevel.Info);
+		log = new FileLogService(args.logsPath ?? logDirectory(dataDirectory), 'server', level ? parseLogLevel(level) : LogLevel.Off);
 	disposables.add(log);
 	log.info(logEntry('server started', { version: product.version, commit: product.commit, pid: process.pid }));
 	process.on('exit', code => log.info(logEntry('server stopped', { code })));

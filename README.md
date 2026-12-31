@@ -151,7 +151,7 @@ Git is the `git` program installed on the server. It is run by the command layer
 - If saving is interrupted or the SSH connection drops, unsaved content goes to `~/.term-code/recovery`. The next start tells you where it is.
 - Project settings (`.vscode/settings.json`) may come from a stranger, so they cannot turn off confirmation questions, and file patterns in them are limited. Details: [docs/settings.md](docs/settings.md#project-settings).
 - Your own settings and shortcuts (`User/settings.json`, `User/keybindings.json`), logs and copies are in `~/.term-code`, readable only by you. The program does not read the settings of an installed VS Code. `TERM_CODE_DATA_DIR` sets a different folder.
-- The logs say what you did and with which files, without file content or typed text. They are deleted after 7 days. Only `--log trace`, meant for tests, also saves everything you type. Details: [docs/logs.md](docs/logs.md).
+- The program keeps no log unless you start it with `--log info`. The log says what you did and with which files, without file content or typed text, and is deleted after 7 days. Only `--log trace`, meant for tests, also saves everything you type. Details: [docs/logs.md](docs/logs.md).
 
 ## Development
 

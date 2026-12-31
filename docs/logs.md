@@ -1,10 +1,16 @@
 # Logs
 
-The program always keeps a log, so that after a problem you can check what happened. You do not have to turn anything on.
+By default the program keeps no log and creates no files for it. Turn it on when you want to check what happens, for example after a problem:
+
+```sh
+term-code --log info ~/project
+```
+
+It works until you quit; the next start without `--log` is again without a log. To have it always on, add an alias to the settings of your shell: `alias term-code='term-code --log info'`.
 
 ## Where the logs are
 
-In `~/.term-code/logs`. Every start of the program creates two files, named after the local date and time of the start:
+In `~/.term-code/logs`. Every start with `--log` creates two files, named after the local date and time of the start:
 
 | File | What it contains |
 |---|---|
@@ -13,15 +19,15 @@ In `~/.term-code/logs`. Every start of the program creates two files, named afte
 
 A program that runs past midnight, or whose log reaches 10 MB, continues in a new file.
 
-The program deletes logs older than 7 days by itself when it creates a new file. If all of them together take more than 500 MB, it deletes the oldest ones sooner. It deletes only files with names like those above.
+The program deletes logs older than 7 days by itself, also when it starts without a log. If all of them together take more than 500 MB, it deletes the oldest ones sooner. It deletes only files with names like those above.
 
 To keep the logs in another folder, set `TERM_CODE_LOG_DIR`:
 
 ```sh
-TERM_CODE_LOG_DIR=/var/tmp/term-code-logs term-code ~/project
+TERM_CODE_LOG_DIR=/var/tmp/term-code-logs term-code --log info ~/project
 ```
 
-In the Docker image the logs are in the `/data` volume, in `/data/.term-code/logs`.
+In Docker, add `--log info` after the name of the image. The logs are then in the `/data` volume, in `/data/.term-code/logs`.
 
 ## What an entry looks like
 
@@ -40,14 +46,14 @@ grep -hE '\[(warn|error)\]' ~/.term-code/logs/*.log
 
 ## How much is written
 
-Choose the level when you start the program, for example `term-code --log debug ~/project`:
+The level is the word after `--log`:
 
 | Level | What is added |
 |---|---|
-| `off` | nothing is written |
+| `off` | nothing is written; this is the default |
 | `error` | only errors |
 | `warn` | also operations that failed |
-| `info` | also what you did; this is the default |
+| `info` | also what you did; the best choice for everyday use |
 | `debug` | also cursor movement, deleting characters, reading files and Git history |
 | `trace` | also **everything you type**, mouse clicks, and every request to the server |
 

@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { connect, type ServerConnection } from '../client/connection.js';
 import { Terminal } from '../client/terminal/terminal.js';
 import { Workbench } from '../client/workbench/workbench.js';
-import { logEntry } from '../shared/log.js';
+import { cleanLogs, logEntry } from '../shared/log.js';
 import { keybindingsFile, logDirectory, settingsFile } from '../shared/userData.js';
 import { FileLogService, LogLevel, LogLevelToString, parseLogLevel } from '../upstream/log.js';
 import { product } from '../upstream/remote.js';
@@ -17,7 +17,7 @@ Opens a folder or a file in the terminal. Without a path, opens the current fold
 Options:
   -v, --version       Print version
   -h, --help          Print usage
-      --log <level>   What to write to the log: error, warn, info, debug, trace or off (default: info).
+      --log <level>   Write a log: error, warn, info, debug or trace (default: off).
                       With trace the log also contains everything you type, including passwords typed in the terminal.
 
 Environment:
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 		process.stdout.write(`${product.version}\n${product.commit}\nBased on Code - OSS ${product.vscodeVersion}\n`);
 		return;
 	}
-	const logLevel = parseLogLevel(values.log ?? LogLevelToString(LogLevel.Info));
+	const logLevel = values.log === undefined ? LogLevel.Off : parseLogLevel(values.log);
 	if (positionals.length > 1) {
 		throw new Error('Only one path can be opened');
 	}
@@ -53,6 +53,9 @@ async function main(): Promise<void> {
 	const logs = path.resolve(process.env['TERM_CODE_LOG_DIR'] ?? logDirectory(dataDirectory)),
 		log = new FileLogService(logs, 'client', logLevel),
 		target = path.resolve(positionals[0] ?? '.');
+	if (logLevel === LogLevel.Off) {
+		cleanLogs(logs);
+	}
 	const { stdout } = process,
 		{ version, commit, vscodeVersion } = product;
 	log.info(

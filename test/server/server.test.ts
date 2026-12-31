@@ -34,7 +34,7 @@ describe('server', () => {
 		data = path.join(root, 'data');
 		work = path.join(root, 'work');
 		fs.mkdirSync(work);
-		server = await startLocalServer(SERVER, data);
+		server = await startLocalServer(SERVER, data, { directory: path.join(data, 'logs'), level: 'info' });
 		connection = await connect({ ...server, pathCaseSensitive: true });
 	});
 	after(async () => {
