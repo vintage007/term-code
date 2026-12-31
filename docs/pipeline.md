@@ -17,8 +17,9 @@ This page describes how it works. The steps for making a release are in the [REA
 | Event | Workflow | What it does |
 |---|---|---|
 | pull request, merge to `main` | `checks.yml` | formatting, lint, types, vulnerabilities, secret scan, and `make test` on Ubuntu 24.04 (x64 and arm64) and macOS 15 and 26 |
+| green checks on `main`, while the version in `package.json` is not released yet | `candidate.yml` | tags the commit as the next candidate, `vX.Y.Z-rcN`, and starts its release |
 | tag `vX.Y.Z-rcN` or `vX.Y.Z` | `release.yml`, which calls `package.yml` and `image.yml` | builds, tests and publishes the packages and the image |
-| the end of either of them | `rerun.yml` | starts again the jobs for which GitHub had no machine |
+| the end of `checks.yml` or `release.yml` | `rerun.yml` | starts again the jobs for which GitHub had no machine |
 
 `make test` in `checks.yml` tests the program built from source, directly on the machine. **The packages and the other Linux systems are tested only after a tag is created.** A problem that occurs only on Fedora therefore shows up at the release candidate, not in the pull request.
 
@@ -26,6 +27,7 @@ This page describes how it works. The steps for making a release are in the [REA
 
 ```mermaid
 flowchart TD
+    candidate["candidate<br>after green checks on main, tags vX.Y.Z-rcN"] --> tag
     tag["tag vX.Y.Z-rcN or vX.Y.Z"] --> verify["verify<br>checks passed on main, make audit"]
     verify --> build["package<br>make package: three packages"]
     build --> x64["package-test, ubuntu-24.04<br>Debian 10 and 13, AlmaLinux 8, Fedora 45 on x64"]
@@ -103,6 +105,8 @@ The jobs are named after the machine, so the list on the left shows only Ubuntu 
 `release-image` then joins both into one image, and Docker chooses the right architecture by itself.
 
 ## Candidate and final version
+
+The version in `package.json` decides when candidates are made. Raising it starts them: from then on every merge to `main` with green checks gives the next one, also a merge of documentation alone. The tag of the final version stops them. `candidate.yml` skips a commit that is no longer the newest on `main` or already is a candidate, and says so on the page of its run.
 
 A final version is the same commit as its candidate, but it goes through all the stages again, because the version number is inside the package. `verify` refuses a final version whose commit has not been released as a candidate.
 

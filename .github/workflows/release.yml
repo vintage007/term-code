@@ -8,7 +8,7 @@ on:
       - v[0-9]+.[0-9]+.[0-9]+
       - v[0-9]+.[0-9]+.[0-9]+-rc[1-9]
       - v[0-9]+.[0-9]+.[0-9]+-rc[1-9][0-9]
-  # For the `final-release` job: a tag created by a workflow does not start other workflows by itself.
+  # For candidate.yml and the `final-release` job: a tag created by a workflow does not start other workflows by itself.
   workflow_dispatch:
 
 permissions:
@@ -52,7 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event push \
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml \
             --commit "$GITHUB_SHA" --json headBranch,databaseId \
             --jq '.[] | select(.headBranch | startswith(env.GITHUB_REF_NAME + "-rc")) | .databaseId')
           candidate=$(for run in $runs; do
