@@ -111,6 +111,19 @@ describe('window', { concurrency: 4 }, () => {
 			await app.until(() => !app.screen.join('').includes('nowy.txt'), 'a deleted file disappears');
 		}));
 
+	it('notices a change made right after the file was opened', () => {
+		// Every file is in a folder of its own, because in a folder that is already expanded the program would notice the change anyway.
+		const names = Array.from({ length: 5 }, (_, i) => `kat-${i}/plik-${i}.txt`);
+		return withApp(Object.fromEntries(names.map(name => [name, `przed ${name}`])), async (app, { file }) => {
+			await app.until('› kat-4');
+			for (const name of names) {
+				await app.press(KEY.ctrl('p') + name + KEY.enter, `przed ${name}`);
+				touchLater(file(name), `po ${name}`);
+				await app.until(`po ${name}`);
+			}
+		});
+	});
+
 	it('switches and closes tabs', () =>
 		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {
 			await app.until('b.txt');

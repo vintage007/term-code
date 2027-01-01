@@ -100,6 +100,8 @@ const NOTIFICATION_MS = 10_000;
 const NAVIGATION_WAIT_MS = 1_000;
 /** How many recently opened files quick open remembers, as in VS Code. */
 const MAX_RECENT_FILES = 200;
+/** After this time the server certainly watches a file that was just opened. */
+const WATCH_START_MS = 1_000;
 const MAX_NOTIFICATION_WIDTH = 60,
 	MAX_DIALOG_WIDTH = 64;
 
@@ -1208,7 +1210,14 @@ export class Workbench extends Disposable {
 			documents: () => this.documents,
 			save: document => this.save(document),
 			openFile: (uri, moveFocus) => this.openListedFile(uri, undefined, moveFocus),
-			openDocument: uri => this.getDocument(uri),
+			openDocument: async uri => {
+				const opened = this.findDocument(uri);
+				if (opened) {
+					// Git may already list a change that the editor has not loaded yet, and the comparison would not show it.
+					await this.refreshDocument(opened);
+				}
+				return this.getDocument(uri);
+			},
 			showDiff: (key, moveFocus) => {
 				const tab = this.tabs.find(candidate => candidate instanceof DiffEditor && candidate.key === key);
 				if (tab) {
@@ -1675,7 +1684,16 @@ export class Workbench extends Disposable {
 			this.requestRender();
 		});
 		if (!document.isUntitled) {
-			this.fileWatchers.set(document, this.connection.files.watch(document.uri, { recursive: false, excludes: [] }));
+			const watcher = this.connection.files.watch(document.uri, { recursive: false, excludes: [] });
+			// The server starts watching a moment after the content was read, and it does not report what changed in between.
+			const check = setTimeout(() => void this.refreshDocument(document), WATCH_START_MS);
+			this.fileWatchers.set(
+				document,
+				toDisposable(() => {
+					clearTimeout(check);
+					watcher.dispose();
+				}),
+			);
 		}
 		this.didOpenDocument.fire(document);
 	}
@@ -1872,9 +1890,12 @@ export class Workbench extends Disposable {
 	private refreshDocuments(event: FileChangesEvent): void {
 		for (const document of this.documents) {
 			if (event.affects(document.uri)) {
-				void document.refresh().catch(error => this.fail(error.message));
+				void this.refreshDocument(document);
 			}
 		}
+	}
+	private async refreshDocument(document: TextDocument): Promise<void> {
+		await document.refresh().catch(error => this.reportError(error));
 	}
 
 	//#region Keyboard
