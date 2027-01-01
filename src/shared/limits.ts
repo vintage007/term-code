@@ -15,7 +15,17 @@ export const PRESERVE_TIMEOUT_MS = 2_000;
 /** We do not send larger text to the terminal's clipboard; it can still be pasted in the program. */
 export const MAX_TERMINAL_CLIPBOARD_BYTES = 1024 * 1024;
 
-export const MAX_LOG_FILES = 10;
+/** Logs older than a week are deleted when a new file is created. */
+export const LOG_RETENTION_MS = 7 * 24 * 60 * 60_000;
+
+/** A larger log continues in the next file. */
+export const MAX_LOG_FILE_BYTES = 10 * 1024 * 1024;
+
+/** Above this size the oldest logs are deleted sooner than after a week. An ordinary day takes well under a megabyte. */
+export const MAX_LOG_FOLDER_BYTES = 500 * 1024 * 1024;
+
+/** The rest of a longer entry, e.g. of pasted text, is only counted. */
+export const MAX_LOG_ENTRY_LENGTH = 10_000;
 
 /** How many files quick open searches. The list is in the server's memory, and the folder may even be `/`. */
 export const MAX_LISTED_FILES = 300_000;

@@ -1,4 +1,5 @@
 import type { ReadStream, WriteStream } from 'node:tty';
+import { format } from 'node:util';
 import { detectColorMode } from './color.js';
 import { InputDecoder, type InputEvent } from './input.js';
 import { ClickCounter } from './mouse.js';
@@ -32,10 +33,10 @@ const CONSOLE_METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as co
  * picture, and control sequences from the file would bypass the filter and reach the terminal. Returns a function that undoes the
  * silencing.
  */
-function muteConsole(): () => void {
+function redirectConsole(report: (message: string) => void): () => void {
 	const original = { ...console };
 	for (const method of CONSOLE_METHODS) {
-		console[method] = () => undefined;
+		console[method] = (...values: unknown[]) => report(`console.${method} ${format(...values)}`);
 	}
 	return () => Object.assign(console, original);
 }
@@ -47,6 +48,8 @@ export class Terminal {
 	onResize: () => void = () => undefined;
 	/** The terminal disappeared, e.g. after the SSH connection dropped. */
 	onLost: () => void = () => undefined;
+	/** A message from a library. It may contain the content of a file. */
+	onConsole: (message: string) => void = () => undefined;
 
 	private readonly decoder = new InputDecoder();
 	private readonly clickCounter = new ClickCounter();
@@ -55,7 +58,7 @@ export class Terminal {
 	private leaveKeys = '';
 	private reportsHover = false;
 	private reportsFocus = false;
-	private unmuteConsole: () => void = () => undefined;
+	private restoreConsole: () => void = () => undefined;
 	private active = false;
 
 	constructor(
@@ -75,7 +78,7 @@ export class Terminal {
 
 	start(): void {
 		this.active = true;
-		this.unmuteConsole = muteConsole();
+		this.restoreConsole = redirectConsole(message => this.onConsole(message));
 		this.input.setRawMode(true);
 		this.input.setEncoding('utf8');
 		this.input.on('data', (data: string) => this.receive(data));
@@ -123,7 +126,7 @@ export class Terminal {
 		}
 		this.write(this.leaveKeys + LEAVE);
 		this.active = false;
-		this.unmuteConsole();
+		this.restoreConsole();
 		clearTimeout(this.escapeTimer);
 		clearImmediate(this.escapeFlush);
 		this.input.setRawMode(false);

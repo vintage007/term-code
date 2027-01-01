@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { MAX_FILE_PATTERN_LENGTH, MAX_PREVIEW_CHARS, MAX_SEARCH_GLOBS, MAX_TEXT_PATTERN_LENGTH } from '../shared/limits.js';
 import type { ExcludeGlobs, FileSearchQuery, SearchScope, TextSearchEvent, TextSearchFolder, TextSearchQuery } from '../shared/protocol.js';
+import type { ILogService } from '../upstream/log.js';
 import { CancellationToken, type Event, type IServerChannel } from '../upstream/search.js';
 import { FileSearch } from './fileSearch.js';
 import { searchText } from './textSearch.js';
@@ -11,6 +12,8 @@ const CACHE_KEY = /^[\w#-]{1,64}$/;
 /** Checks the client's queries and passes them on to search. */
 export class SearchChannel implements IServerChannel<unknown> {
 	private readonly files = new FileSearch();
+
+	constructor(private readonly log: ILogService) {}
 
 	async call<T>(_context: unknown, command: string, argument?: unknown, token = CancellationToken.None): Promise<T> {
 		switch (command) {
@@ -29,7 +32,7 @@ export class SearchChannel implements IServerChannel<unknown> {
 			if (event !== 'text') {
 				throw new Error(`Unknown event ${event}`);
 			}
-			return searchText(parseTextQuery(argument)) as Event<T>;
+			return searchText(parseTextQuery(argument), this.log) as Event<T>;
 		} catch (error) {
 			return rejected(error.message);
 		}

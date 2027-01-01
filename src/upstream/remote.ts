@@ -19,7 +19,6 @@ export {
 	FileSystemProviderCapabilities,
 } from 'vs/platform/files/common/files.js';
 export { FileService } from 'vs/platform/files/common/fileService.js';
-export { NullLogService, type ILogService } from 'vs/platform/log/common/log.js';
 export { product } from './product.js';
 export { makeRawSocketHeaders } from 'vs/platform/remote/common/managedSocket.js';
 export { connectRemoteAgentManagement, type ManagementPersistentConnection } from 'vs/platform/remote/common/remoteAgentConnection.js';

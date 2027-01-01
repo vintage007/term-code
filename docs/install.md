@@ -106,7 +106,7 @@ docker run -it --rm \
 | `--user …` | saved files belong to you |
 | `-e TERM -e COLORTERM` | full colors |
 | `-v "$PWD":/work` | the folder you open; the program can access nothing else |
-| `-v term-code:/data` | settings and copies of unsaved files are kept for next time |
+| `-v term-code:/data` | settings, copies of unsaved files and [logs](logs.md), if you turn them on, are kept for next time |
 
 To open a file right away, add its name at the end, for example `term-code:0.1.0 README.md`.
 

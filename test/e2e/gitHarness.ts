@@ -59,6 +59,7 @@ interface GitOptions {
 	readonly isTrusted?: boolean;
 	readonly cols?: number;
 	readonly rows?: number;
+	readonly command?: readonly string[];
 
 	/** Changes files after the first commit. */
 	readonly change?: (repository: TestRepository) => void;
