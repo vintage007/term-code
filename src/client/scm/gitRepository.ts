@@ -13,7 +13,8 @@ import type {
 	GitUnavailable,
 	GitVersion,
 } from '../../shared/protocol.js';
-import { Disposable, Emitter, toDisposable, URI } from '../../upstream/editor.js';
+import { Disposable, Emitter, MutableDisposable, toDisposable, URI } from '../../upstream/editor.js';
+import type { FileChangesEvent } from '../../upstream/remote.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 
 /** How often we check for changes that the program does not see itself, e.g. from the terminal. */
@@ -53,6 +54,8 @@ export class GitRepository extends Disposable {
 	private loading: Promise<void> = Promise.resolve();
 	private queued: Promise<void> | undefined;
 	private runningChanges = 0;
+	private gitFolder: URI | undefined;
+	private readonly gitFolderWatcher = this._register(new MutableDisposable());
 
 	constructor(private readonly connection: ServerConnection) {
 		super();
@@ -80,6 +83,7 @@ export class GitRepository extends Disposable {
 	setFolder(folder: URI | undefined): void {
 		this.folder = folder;
 		this.currentHead = undefined;
+		this.watchGitFolder(undefined);
 		this.update({ kind: folder ? 'loading' : 'noFolder' });
 		this.refreshWatched();
 	}
@@ -116,10 +120,22 @@ export class GitRepository extends Disposable {
 		return this.currentHead;
 	}
 
-	/** Something changed on disk. */
-	refreshSoon(): void {
-		if (this.watched === 'changes') {
+	/** The status bar needs only the branch, so there only the changes made by Git itself count. */
+	filesChanged(event: FileChangesEvent): void {
+		if (this.watched === 'changes' || (this.watched === 'head' && this.gitFolder && event.affects(this.gitFolder))) {
 			this.schedule(REFRESH_DELAY_MS);
+		}
+	}
+
+	/**
+	 * A commit or another branch from the terminal changes the files in this folder, so the program notices it without waiting for the next
+	 * check. In a worktree and a submodule `.git` is a file, and there only the regular checks remain.
+	 */
+	private watchGitFolder(root: string | undefined): void {
+		const folder = root === undefined ? undefined : URI.joinPath(serverUri(root), '.git');
+		if (folder?.path !== this.gitFolder?.path) {
+			this.gitFolder = folder;
+			this.gitFolderWatcher.value = folder && this.connection.files.watch(folder, { recursive: false, excludes: [] });
 		}
 	}
 
@@ -312,6 +328,7 @@ export class GitRepository extends Disposable {
 			return;
 		}
 		const head = state.kind === 'ready' ? toHead(state) : undefined;
+		this.watchGitFolder(head?.root);
 		if (JSON.stringify(head) !== JSON.stringify(this.currentHead)) {
 			this.currentHead = head;
 			this.didChange.fire();

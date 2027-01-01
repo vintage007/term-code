@@ -326,7 +326,7 @@ export class Workbench extends Disposable {
 			connection.files.onDidFilesChange(event => {
 				this.refreshDocuments(event);
 				this.forgetDeletedFiles(event);
-				this.git.refreshSoon();
+				this.git.filesChanged(event);
 			}),
 		);
 		this._register(
