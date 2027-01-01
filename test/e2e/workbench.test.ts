@@ -40,6 +40,30 @@ describe('window', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
+	it('closes a file whose saving is in progress without asking', () =>
+		withApp(
+			{ 'a.txt': 'raz' },
+			async (app, { file }) => {
+				await app.until('Ln 1, Col 1');
+				await app.press('X' + KEY.ctrl('s') + KEY.ctrl('w'), 'Show All Commands');
+				assert.equal(read(file('a.txt')), 'Xraz');
+				assert.doesNotMatch(app.output, /Do you want to save/);
+			},
+			{ target: 'a.txt' },
+		));
+
+	it('asks when something was typed after the saving started', () =>
+		withApp(
+			{ 'a.txt': 'raz' },
+			async (app, { file }) => {
+				await app.until('Ln 1, Col 1');
+				await app.press('X' + KEY.ctrl('s') + 'Y' + KEY.ctrl('w'), 'Do you want to save the changes you made to a.txt?');
+				await app.press(KEY.enter, 'Show All Commands');
+				assert.equal(read(file('a.txt')), 'XYraz');
+			},
+			{ target: 'a.txt' },
+		));
+
 	it('saves on exit and leaves the terminal and the system in order', () =>
 		withApp(
 			{ 'a.txt': 'raz' },
@@ -86,6 +110,38 @@ describe('window', { concurrency: 4 }, () => {
 			await app.until('zmienione', 'new content in the editor');
 			fs.rmSync(file('nowy.txt'));
 			await app.until(() => !app.screen.join('').includes('nowy.txt'), 'a deleted file disappears');
+		}));
+
+	it('notices a change made right after the file was opened', () => {
+		// Every file is in a folder of its own, because in a folder that is already expanded the program would notice the change anyway.
+		const names = Array.from({ length: 5 }, (_, i) => `kat-${i}/plik-${i}.txt`);
+		return withApp(Object.fromEntries(names.map(name => [name, `przed ${name}`])), async (app, { file }) => {
+			await app.until('› kat-4');
+			for (const name of names) {
+				await app.press(KEY.ctrl('p') + name + KEY.enter, `przed ${name}`);
+				touchLater(file(name), `po ${name}`);
+				await app.until(`po ${name}`);
+			}
+		});
+	});
+
+	it('a folder deleted together with what was expanded in it disappears without an error', () =>
+		withApp({ 'src/lib/a.txt': 'raz', 'src/b.txt': 'dwa', 'c.txt': 'trzy' }, async (app, { file }) => {
+			const isShown = (name: string): boolean => app.screen.some(line => new RegExp(`^.{6} *${name} *│`).test(line));
+			await app.press(KEY.ctrl('p') + 'src/lib/a.txt' + KEY.enter, /1 {2}raz/);
+			await app.until(() => isShown('⌄ lib'), 'expanded folder');
+			await app.press(KEY.ctrl('w'), 'Show All Commands');
+			// Watching files on macOS starts with a delay.
+			await new Promise(resolve => setTimeout(resolve, 300));
+			fs.rmSync(file('src'), { recursive: true });
+			await app.until(() => !isShown('src') && isShown('c.txt'), 'the folder disappears');
+			await stopsDrawing(app);
+			assert.doesNotMatch(app.output, /nonexistent/);
+			fs.mkdirSync(file('src/lib'), { recursive: true });
+			fs.writeFileSync(file('src/lib/nowy.txt'), 'nowy');
+			await app.until(() => isShown('› src'), 'the folder is back');
+			await app.press(KEY.ctrl('p') + 'src/lib/nowy.txt' + KEY.enter, /1 {2}nowy/);
+			await app.until(() => isShown('⌄ lib'), 'expanded again');
 		}));
 
 	it('switches and closes tabs', () =>
@@ -181,6 +237,20 @@ describe('window', { concurrency: 4 }, () => {
 			await app.until(() => app.screen[44]!.includes('Ln 1, Col 1'));
 		}));
 
+	it('draws everything again after a size that lasted only a moment', () =>
+		withApp({ 'a.txt': 'raz' }, async app => {
+			await app.press(KEY.enter, 'Ln 1, Col 1');
+			await stopsDrawing(app);
+			const before = app.screen;
+			// The program learns about both changes at once, when the size is the same as before. The terminal has already cut the lines.
+			for (let i = 0; i < 20; i++) {
+				app.resize(40, 12);
+				app.resize(100, 30);
+				assert.notDeepEqual(app.screen, before);
+				await app.until(() => JSON.stringify(app.screen) === JSON.stringify(before), 'the same screen as before');
+			}
+		}));
+
 	it('says why it did not save the file', { skip: process.getuid?.() === 0 }, () =>
 		withApp(
 			{ 'a.txt': 'raz' },
@@ -190,6 +260,10 @@ describe('window', { concurrency: 4 }, () => {
 				await app.press('X' + KEY.ctrl('s'), "Failed to save 'a.txt'");
 				await app.press(KEY.escape, () => !app.screen.join('').includes('Failed to save'));
 				assert.match(app.tabs, /●/, 'the changes stay in the editor');
+				await app.press(KEY.ctrl('s') + KEY.ctrl('w'), "Failed to save 'a.txt'", 'closing does not hide the reason');
+				await app.press(KEY.escape, () => !app.screen.join('').includes('Failed to save'));
+				assert.match(app.tabs, /●/, 'the file stays open');
+				assert.doesNotMatch(app.output, /Do you want to save/);
 			},
 			{ target: 'a.txt' },
 		),

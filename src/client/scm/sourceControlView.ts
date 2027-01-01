@@ -155,7 +155,9 @@ export class SourceControlView extends Disposable implements ListView {
 		this.host.focus();
 		this.didChange.fire();
 	}
+	/** As in VS Code, a command that leads to a section also expands it. */
 	focusHistory(): void {
+		this.history.open();
 		this.focusStop(this.stops.includes('history') ? 'history' : this.stops[0]!);
 	}
 	/** Without wrapping, so that an arrow at the end of the view does not jump to its start. */

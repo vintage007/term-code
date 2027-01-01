@@ -10,6 +10,7 @@ import {
 	QueryType,
 	quickPickItemScorerAccessor,
 	QuickPickItemScorerAccessor,
+	raceTimeout,
 	ResourceSet,
 	scoreItemFuzzy,
 	type CancellationToken,
@@ -25,6 +26,11 @@ import {
 
 /** How long we wait for results from the server before showing only the history. This keeps the list from flickering. */
 const MERGE_DELAY_MS = 200;
+/**
+ * How long we wait for the new list of files before searching the previous one, which does not know what was created, moved or deleted
+ * since then. Usually the new one takes a few milliseconds, and only in a large folder longer.
+ */
+const NEW_LIST_WAIT_MS = 200;
 const INCOMPLETE = 'This folder has too many files to search them all. Type a full path to open a file that is missing here.';
 
 export interface QuickOpenHost {
@@ -52,6 +58,8 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 	private picker: Picker | undefined;
 	private fileList: FileQueryCacheState | undefined;
 	private listedFolder: string | undefined;
+	/** Finishes when the newest list is ready. */
+	private loading: Promise<void> = Promise.resolve();
 	private scores: FuzzyScorerCache = {};
 	/** The filter whose complete results are already on the list. */
 	private shownFilter: string | undefined;
@@ -74,7 +82,7 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		text: string,
 		_disposables: DisposableStore,
 		token: CancellationToken,
-	): Picks<FilePick> | FastAndSlowPicks<FilePick> | null {
+	): Picks<FilePick> | Promise<FastAndSlowPicks<FilePick>> | null {
 		// The addition `:12` or `:12:5` points to a place in the file.
 		const withRange = extractRangeFromFilter(text),
 			filter = withRange?.filter ?? text;
@@ -86,16 +94,17 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 
 		const query = prepareQuery(filter),
 			recent = this.recentPicks(query);
-		return {
+		const files = this.filePicks(query, new ResourceSet(recent.map(pick => pick.resource)), token).then(picks => {
+			if (!token.isCancellationRequested) {
+				this.shownFilter = filter;
+			}
+			return picks;
+		});
+		// Not `mergeDelay`, because with it VS Code always waits for the whole time, also after the results arrive, and `Enter` waits too.
+		return raceTimeout(files, MERGE_DELAY_MS).then(() => ({
 			picks: recent.length ? [{ type: 'separator', label: 'recently opened' }, ...recent] : [],
-			additionalPicks: this.filePicks(query, new ResourceSet(recent.map(pick => pick.resource)), token).then(picks => {
-				if (!token.isCancellationRequested) {
-					this.shownFilter = filter;
-				}
-				return picks;
-			}),
-			mergeDelay: MERGE_DELAY_MS,
-		};
+			additionalPicks: files,
+		}));
 	}
 
 	/** The list of files is loaded once per opening. Until the new one is ready, the previous one is used. */
@@ -105,7 +114,14 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		this.listedFolder = folder.path;
 		return new FileQueryCacheState(
 			cacheKey => ({ type: QueryType.File, folderQueries: [{ folder }], cacheKey }),
-			({ cacheKey }) => this.host.search(folder, '', cacheKey!).catch(error => this.host.reportError(error.message)),
+			({ cacheKey }) => {
+				const loading = this.host.search(folder, '', cacheKey!).then(
+					() => undefined,
+					error => this.host.reportError(error.message),
+				);
+				this.loading = loading;
+				return loading;
+			},
 			cacheKey => this.host.forget(cacheKey),
 			previous,
 		).load();
@@ -148,12 +164,21 @@ export class QuickOpen extends PickerQuickAccessProvider<FilePick> {
 		if (!folder || !this.fileList || query.original.length > MAX_FILE_PATTERN_LENGTH) {
 			return [];
 		}
-		const { cacheKey } = this.fileList;
+		const { fileList, loading } = this;
+		await raceTimeout(loading, NEW_LIST_WAIT_MS);
+		const { cacheKey } = fileList;
 		const search = async (pattern: string): Promise<FileSearchResult> => this.host.search(folder, pattern, cacheKey, token);
 		try {
 			// With several words the server looks for the first one, and `matching` checks the rest.
 			const { paths, isIncomplete } = await search(query.values?.[0]?.original ?? query.original);
 			const more = query.values && query.values.length > 1 && paths.length >= MAX_FILE_RESULTS ? (await search(query.original)).paths : [];
+			if (!paths.length && !token.isCancellationRequested) {
+				await loading;
+				if (fileList.cacheKey !== cacheKey) {
+					// That was the previous list, and the file may be only on the new one.
+					return await this.searchFiles(query, token);
+				}
+			}
 			if (this.picker && !token.isCancellationRequested) {
 				this.picker.validationMessage = isIncomplete ? INCOMPLETE : undefined;
 			}

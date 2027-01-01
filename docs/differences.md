@@ -109,7 +109,7 @@ A classic terminal sends `Ctrl+[` and `Ctrl+Shift+[` the same way as `Escape`, a
 | Git: commits on both sides | the program asks whether to merge or rebase | VS Code shows a Git error that tells you to change the settings |
 | Git: tags on `pull` | only those that concern the pulled commits, as in Git itself | VS Code pulls all of them and stops if one was moved on the server |
 | Git: the "…" menu in the view | none; the commands are in the palette (`F1`) | not done yet |
-| Git: refreshing the list | every few seconds, and only when it or a comparison is visible; less often in a large repository | VS Code watches all folders, which takes a lot of system resources on a server |
+| Git: refreshing the list | right after a change in an expanded folder, an open file or the `.git` folder, and the rest every few seconds, less often in a large repository; only when the list or a comparison is visible | VS Code watches all folders, which takes a lot of system resources on a server |
 | Git: approving a connection to a new SSH server | "no" is selected at the start, and the question contains the whole text from SSH | the question appears while you work, so an accidental `Enter` must not mean approval |
 | Git: the password of a GPG key | Git does not ask for it; a commit signed with such a key succeeds when the agent remembers the password | GPG asks with its own program on a screen occupied by the editor |
 | Git: file names with a backslash | actions on such a file are rejected | VS Code turns this character into `/` and would change a different file |

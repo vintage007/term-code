@@ -31,6 +31,20 @@ describe('branches in the program', { concurrency: 4 }, () => {
 			await app.until(statusShows(app, '⎇ z-terminala'), 'branch changed outside the program');
 		}));
 
+	it('notices a branch changed in the terminal right away, also when Git is slow', async () => {
+		// Without watching the repository the program would ask Git again only after a time many times longer than the answer took.
+		const slowGit = createScript('git', `sleep 0.4\nPATH='${process.env['PATH']}' exec git "$@"`);
+		await withRepository(
+			async (app, repository) => {
+				await app.until(statusShows(app, '⎇ main'), 'branch on the status bar');
+				await stopsDrawing(app);
+				repository.git('checkout', '-q', '-b', 'z-terminala');
+				await app.until(statusShows(app, '⎇ z-terminala'), 'branch changed outside the program');
+			},
+			{ command: ['env', `PATH=${slowGit.folder}:${process.env['PATH']}`, ...PROGRAM] },
+		).finally(slowGit.remove);
+	});
+
 	it('in an untrusted repository shows no branch, and the command leads to the trust question', async () => {
 		const trap = createScript('pulapka', 'touch "$0.uruchomiono"');
 		await withRepository(

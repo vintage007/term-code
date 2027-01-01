@@ -15,9 +15,9 @@ import {
 	type IDialogService,
 	type IDisposable,
 } from '../../upstream/editor.js';
-import { QuickInputHideReason, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
+import { QuickInputHideReason, raceTimeout, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
-import { FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
+import { FileChangeType, FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
 import type { ILogService } from '../../upstream/log.js';
 import { parseExcludeExpression } from '../../upstream/settings.js';
 import { ActionLog } from '../actionLog.js';
@@ -100,6 +100,8 @@ const NOTIFICATION_MS = 10_000;
 const NAVIGATION_WAIT_MS = 1_000;
 /** How many recently opened files quick open remembers, as in VS Code. */
 const MAX_RECENT_FILES = 200;
+/** After this time the server certainly watches a file that was just opened. */
+const WATCH_START_MS = 1_000;
 const MAX_NOTIFICATION_WIDTH = 60,
 	MAX_DIALOG_WIDTH = 64;
 
@@ -325,7 +327,8 @@ export class Workbench extends Disposable {
 		this._register(
 			connection.files.onDidFilesChange(event => {
 				this.refreshDocuments(event);
-				this.git.refreshSoon();
+				this.forgetDeletedFiles(event);
+				this.git.filesChanged(event);
 			}),
 		);
 		this._register(
@@ -633,6 +636,19 @@ export class Workbench extends Disposable {
 			return true;
 		}
 		const document = documentOf(tab);
+		// As in VS Code, there is nothing to ask about when the changes are just being saved.
+		if (document?.isSaving) {
+			// Without an answer, e.g. after the server is killed, the question below lets the user close the file anyway.
+			const saved = document.whenSaved().then(() => true),
+				isFinished = await this.navigate(raceTimeout(saved, NAVIGATION_WAIT_MS));
+			if (isFinished && document.hasSaveFailed) {
+				// The user already sees the reason, or a question about the newer content on disk.
+				return false;
+			}
+			if (!this.tabs.includes(tab)) {
+				return true;
+			}
+		}
 		// A file that is also open on another tab stays in the program together with its changes, so there is nothing to ask about.
 		if (document?.isDirty && this.tabsOf(document).length === 1) {
 			// The question itself would take the focus from the file, so it would be saved anyway.
@@ -990,8 +1006,7 @@ export class Workbench extends Disposable {
 		this.recentFiles = [];
 		// Before the tree is loaded, because the project may hide some files.
 		await this.settings.setFolder(folder);
-		const explorer =
-			folder && new Explorer(folder, this.connection.files, this.explorerExcludes, error => this.notify('error', error.message));
+		const explorer = folder && new Explorer(folder, this.connection.files, this.explorerExcludes, error => this.reportError(error));
 		this.openedFolder.value = explorer;
 		this.git.setFolder(folder);
 		this.timeline.setFile(undefined);
@@ -1194,7 +1209,14 @@ export class Workbench extends Disposable {
 			documents: () => this.documents,
 			save: document => this.save(document),
 			openFile: (uri, moveFocus) => this.openListedFile(uri, undefined, moveFocus),
-			openDocument: uri => this.getDocument(uri),
+			openDocument: async uri => {
+				const opened = this.findDocument(uri);
+				if (opened) {
+					// Git may already list a change that the editor has not loaded yet, and the comparison would not show it.
+					await this.refreshDocument(opened);
+				}
+				return this.getDocument(uri);
+			},
 			showDiff: (key, moveFocus) => {
 				const tab = this.tabs.find(candidate => candidate instanceof DiffEditor && candidate.key === key);
 				if (tab) {
@@ -1661,7 +1683,16 @@ export class Workbench extends Disposable {
 			this.requestRender();
 		});
 		if (!document.isUntitled) {
-			this.fileWatchers.set(document, this.connection.files.watch(document.uri, { recursive: false, excludes: [] }));
+			const watcher = this.connection.files.watch(document.uri, { recursive: false, excludes: [] });
+			// The server starts watching a moment after the content was read, and it does not report what changed in between.
+			const check = setTimeout(() => void this.refreshDocument(document), WATCH_START_MS);
+			this.fileWatchers.set(
+				document,
+				toDisposable(() => {
+					clearTimeout(check);
+					watcher.dispose();
+				}),
+			);
 		}
 		this.didOpenDocument.fire(document);
 	}
@@ -1850,12 +1881,20 @@ export class Workbench extends Disposable {
 		this.recentFiles = [uri, ...this.recentFiles.filter(file => file.path !== uri.path)].slice(0, MAX_RECENT_FILES);
 	}
 
+	/** As in VS Code, files that are gone disappear from the recently opened ones. A file that was moved is found under its new address. */
+	private forgetDeletedFiles(event: FileChangesEvent): void {
+		this.recentFiles = this.recentFiles.filter(file => !event.contains(file, FileChangeType.DELETED));
+	}
+
 	private refreshDocuments(event: FileChangesEvent): void {
 		for (const document of this.documents) {
 			if (event.affects(document.uri)) {
-				void document.refresh().catch(error => this.fail(error.message));
+				void this.refreshDocument(document);
 			}
 		}
+	}
+	private async refreshDocument(document: TextDocument): Promise<void> {
+		await document.refresh().catch(error => this.reportError(error));
 	}
 
 	//#region Keyboard
@@ -2171,7 +2210,7 @@ export class Workbench extends Disposable {
 	private run(action: Promise<unknown>): void {
 		void action.catch(error => this.reportError(error));
 	}
-	/** The user canceling, e.g. at a password question, is not an error. */
+	/** The user canceling, e.g. at a password question, is not an error, and neither is quitting before everything is loaded. */
 	private reportError(error: Error): void {
 		if (!isCancellationError(error)) {
 			this.fail(error.message);

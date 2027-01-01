@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { ALL, editAll, hasNot, OPEN_GIT, shows, text, withRepository } from './gitHarness.js';
+import { ALL, editAll, hasNot, OPEN_GIT, shows, stopsDrawing, text, withRepository } from './gitHarness.js';
 import { KEY, MOUSE, type App } from './harness.js';
 
 describe('side-by-side comparison', { concurrency: 4 }, () => {
@@ -102,6 +102,18 @@ describe('side-by-side comparison', { concurrency: 4 }, () => {
 					);
 				},
 			},
+		));
+
+	it('compares the newest content of an open file that another program has just changed', () =>
+		withRepository(
+			async (app, repository) => {
+				await app.press(KEY.ctrl('p') + 'a.txt' + KEY.enter, /2 {2}zmiana/);
+				await app.press(OPEN_GIT, 'Changes');
+				await stopsDrawing(app);
+				repository.write('a.txt', 'nowa\ndwa\nczwarta\n');
+				await app.press(KEY.enter + KEY.f7, 'Change 2 of 2');
+			},
+			{ change: editAll },
 		));
 
 	it('the same file on a tab and in a comparison shares its content', () =>

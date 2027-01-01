@@ -1,3 +1,4 @@
+export { raceTimeout } from 'vs/base/common/async.js';
 export { CancellationToken } from 'vs/base/common/cancellation.js';
 export { matchesFuzzy, type IMatch } from 'vs/base/common/filters.js';
 export {

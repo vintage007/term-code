@@ -59,6 +59,18 @@ describe('commit history in the program', { concurrency: 4 }, () => {
 			},
 		));
 
+	it('Ctrl+K H expands a collapsed history', () =>
+		withRepository(
+			async app => {
+				await openHistory(app);
+				await app.press(KEY.home + KEY.left, '› GRAPH', 'collapsed');
+				await app.press(KEY.showExplorer, 'EXPLORER');
+				await openHistory(app);
+				await app.press(KEY.down + KEY.enter, 'Tester •', 'the keys already concern the history');
+			},
+			{ change: branches },
+		));
+
 	it('expands a commit and shows what it changed in a file', () =>
 		withRepository(
 			async app => {

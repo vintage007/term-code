@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, it } from 'node:test';
+import { stopsDrawing } from './gitHarness.js';
 import { KEY, withApp, type App } from './harness.js';
 
 const FILES = 'Search files by name';
@@ -104,23 +106,61 @@ describe('quick open', { concurrency: 4 }, () => {
 		}));
 
 	it('remembers recently opened files, also closed ones, and pressing Ctrl+P again goes to the next', () =>
-		withApp(project, async app => {
+		withApp(project, async (app, { file }) => {
 			await app.press(KEY.ctrl('p') + 'panel' + KEY.enter, /1 {2}const panel/);
 			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
+			await app.press('X' + KEY.ctrl('s'), () => fs.readFileSync(file('src/lista.ts'), 'utf8').startsWith('X'), 'saved file');
+			// The disk also reports the program's own saving.
+			await stopsDrawing(app);
 			await app.press(KEY.ctrl('w'), /1 {2}const panel/);
 			await app.press(KEY.ctrl('p'), 'recently opened');
 			assert.deepEqual(
 				list(app).map(line => line.split(' ')[0]),
 				['panel.ts', 'lista.ts'],
 			);
-			await app.press(KEY.ctrl('p') + KEY.enter, /1 {2}lista/);
+			await app.press(KEY.ctrl('p') + KEY.enter, /1 {2}Xlista/);
+		}));
+
+	it('finds a file that another program created a moment ago', () =>
+		withApp(project, async (app, { file }) => {
+			await app.press(KEY.ctrl('p') + 'nowy', 'No matching results');
+			await app.press(KEY.escape, closed(app));
+			for (const name of ['nowy-1.ts', 'nowy-2.ts', 'nowy-3.ts']) {
+				fs.writeFileSync(file(name), name);
+				await app.press(KEY.ctrl('p') + name + KEY.enter, `1  ${name}`);
+			}
+		}));
+
+	it('forgets recently opened files that another program moved or deleted', () =>
+		withApp(project, async (app, { file }) => {
+			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
+			await app.press(KEY.ctrl('p') + 'panel' + KEY.enter, /1 {2}const panel/);
+			await app.press(KEY.ctrl('w'), /1 {2}lista/);
+			await app.press(KEY.ctrl('w'), 'Show All Commands');
+			// Watching files on macOS starts with a delay.
+			await new Promise(resolve => setTimeout(resolve, 300));
+			fs.renameSync(file('src/lista.ts'), file('lista.ts'));
+			fs.rmSync(file('src/panel.ts'));
+			await app.until(
+				() => !app.screen.some(line => line.includes('panel.ts')) && app.screen.some(line => /^.{8}lista\.ts/.test(line)),
+				'changes in the Explorer',
+			);
+			await app.press(KEY.ctrl('p'), FILES);
+			assert.ok(!app.screen.join('').includes('recently opened'));
+			// Until then the new list of files is ready. The previous one still has the file in its old place.
+			await stopsDrawing(app);
+			await app.press('lista' + KEY.enter, /1 {2}lista/);
+			assert.doesNotMatch(app.output, /File not found/);
 		}));
 
 	it('says that a file from the history no longer exists', () =>
-		withApp(project, async (app, { file }) => {
-			await app.press(KEY.ctrl('p') + 'lista' + KEY.enter, /1 {2}lista/);
+		withApp(project, async (app, { root }) => {
+			// The program does not watch the folders outside the project, so it learns about the deletion only when opening.
+			const other = path.join(root, 'lista.ts');
+			fs.writeFileSync(other, 'lista');
+			await app.press(KEY.ctrl('p') + other + KEY.enter, /1 {2}lista/);
 			await app.press(KEY.ctrl('w'), () => !app.tabs.includes('lista.ts'));
-			fs.rmSync(file('src/lista.ts'));
+			fs.rmSync(other);
 			await app.press(KEY.ctrl('p') + KEY.enter, "Unable to open 'lista.ts': File not found");
 			await app.press(KEY.escape, () => !app.screen.join('').includes('File not found'));
 			await app.press(KEY.ctrl('p'), FILES);
