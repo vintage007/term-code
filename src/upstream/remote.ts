@@ -1,6 +1,7 @@
 export { compareFileNamesDefault as compareFileNames } from 'vs/base/common/comparers.js';
 export { VSBuffer } from 'vs/base/common/buffer.js';
 export type { CancellationToken } from 'vs/base/common/cancellation.js';
+export { setUnexpectedErrorHandler } from 'vs/base/common/errors.js';
 export type { Event } from 'vs/base/common/event.js';
 export { Schemas } from 'vs/base/common/network.js';
 export { URI } from 'vs/base/common/uri.js';

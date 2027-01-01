@@ -7,7 +7,7 @@ import { Workbench } from '../client/workbench/workbench.js';
 import { cleanLogs, logEntry } from '../shared/log.js';
 import { keybindingsFile, logDirectory, settingsFile } from '../shared/userData.js';
 import { FileLogService, LogLevel, LogLevelToString, parseLogLevel } from '../upstream/log.js';
-import { product } from '../upstream/remote.js';
+import { product, setUnexpectedErrorHandler } from '../upstream/remote.js';
 import { startLocalServer } from './serverProcess.js';
 
 const HELP = `Usage: term-code [options] [path]
@@ -26,6 +26,7 @@ Environment:
   NO_COLOR             Disable colors
 `;
 
+const CONNECTION_RESET = 'ECONNRESET';
 const EXIT_CODES = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 } as const;
 
 async function main(): Promise<void> {
@@ -101,6 +102,15 @@ async function main(): Promise<void> {
 	process.on('uncaughtException', error => void stop(1, error));
 	process.on('unhandledRejection', reason => void stop(1, reason instanceof Error ? reason : new Error(String(reason))));
 	process.on('exit', () => terminal.restore());
+	setUnexpectedErrorHandler((error: unknown) => {
+		if (error instanceof Error && 'code' in error && error.code === CONNECTION_RESET) {
+			// The server was killed before it read everything. The window will say so in a moment, and the user can still copy the unsaved
+			// changes, so this must not end the program. VS Code ignores only `EPIPE`, which also comes before the end of a connection.
+			log.warn(logEntry('connection reset'));
+			return;
+		}
+		void stop(1, error instanceof Error ? error : new Error(String(error)));
+	});
 	terminal.onLost = () => {
 		log.warn('terminal lost');
 		void stop(EXIT_CODES.SIGHUP);
