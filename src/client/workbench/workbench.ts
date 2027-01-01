@@ -17,7 +17,7 @@ import {
 } from '../../upstream/editor.js';
 import { QuickInputHideReason, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
-import { FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
+import { FileChangeType, FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
 import type { ILogService } from '../../upstream/log.js';
 import { parseExcludeExpression } from '../../upstream/settings.js';
 import { ActionLog } from '../actionLog.js';
@@ -325,6 +325,7 @@ export class Workbench extends Disposable {
 		this._register(
 			connection.files.onDidFilesChange(event => {
 				this.refreshDocuments(event);
+				this.forgetDeletedFiles(event);
 				this.git.refreshSoon();
 			}),
 		);
@@ -1848,6 +1849,11 @@ export class Workbench extends Disposable {
 			return;
 		}
 		this.recentFiles = [uri, ...this.recentFiles.filter(file => file.path !== uri.path)].slice(0, MAX_RECENT_FILES);
+	}
+
+	/** As in VS Code, files that are gone disappear from the recently opened ones. A file that was moved is found under its new address. */
+	private forgetDeletedFiles(event: FileChangesEvent): void {
+		this.recentFiles = this.recentFiles.filter(file => !event.contains(file, FileChangeType.DELETED));
 	}
 
 	private refreshDocuments(event: FileChangesEvent): void {
