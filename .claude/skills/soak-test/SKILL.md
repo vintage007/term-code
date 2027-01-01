@@ -1,6 +1,6 @@
 ---
 name: soak-test
-description: Leads a long test of a finished term-code image from the start to a written report - starts the tester in Docker, stops it, finds the cause of every failure in the logs, fixes the program or the tester, confirms the fixes with fast testers and adds the run to the history in docs/soak-tests. Use it whenever the user wants a long or complex test, asks how one is going, wants it stopped or its logs analysed, or wants the results written down ("uruchom testera", "zrób długi test", "test przez dobę", "zatrzymaj test", "przeanalizuj logi", "jak idzie test?", "podsumuj testy", "soak test"), and after a release candidate that changes much.
+description: Leads a long test of a finished term-code image from the start to a written report - starts the tester in Docker, stops it, finds the cause of every failure in the logs, fixes the program or the tester, confirms the fixes with fast testers and adds the run to the history in docs/soak-tests. Use it whenever the user wants a long or complex test, asks how one is going, wants it stopped or its logs analysed, or wants the results written down ("uruchom testera", "zrób długi test", "test przez dobę", "zatrzymaj test", "przeanalizuj logi", "jak idzie test?", "podsumuj testy", "soak test"). The `release` skill uses it for every release candidate.
 ---
 
 # Run a soak test and learn from it
@@ -13,21 +13,31 @@ The tester runs only on the user's computer: never in CI, a package or the publi
 
 ```sh
 docker ps --filter name=term-code
-make soak SOAK_IMAGE=ghcr.io/vintage007/term-code:0.2.0-rc1
+SOAK_HOURS=12 make soak SOAK_IMAGE=ghcr.io/vintage007/term-code:0.2.0-rc1
 ```
+
+If the user has not said how long the test should run, ask before the start, and recommend one of these:
+
+| `SOAK_HOURS` | When |
+|---|---|
+| `2` | a few small fixes: one to four sessions, enough for races, but not for what grows with time |
+| `12` | the usual choice before a final version: a night. The first run, which found 12 problems, took 13 hours |
+| `24` | big changes in the protocol, files, memory or the server |
+| not set | the user wants to stop it themselves |
 
 - If a tester is already running, ask before you replace it.
 - Test a release candidate, or an image built from a commit (`make package image`). With uncommitted code nobody can later say what was tested.
-- Without a length from the user, it runs until it is stopped. Remind them that the computer must not sleep (`caffeinate -is`, connected to power).
+- Remind the user that the computer must not sleep (`caffeinate -is`, connected to power).
 - After a few minutes look at `report.md`. A failure this early is usually a mistake of the tester, and it would repeat for hours.
-- The run outlives the session, so save a memory with its start, image and folder, and what to do after it. Delete it after the analysis.
+- With a length, wait for the end in the background: `docker wait term-code-soak-soak-1`. It prints `1` when the tester gave up after 10 failures in a row.
+- The run outlives the session, so save a memory with its start, length, image and folder, and what to do after it, also the step of `release`. Delete it after the analysis.
 - While it runs, do not run the project's tests on the same computer. If you must, write down the times, because the measurements from those minutes are worthless.
 
 If the program ends by itself during the run, do not wait: find the cause, fix it and start again.
 
 ## 2. Stop and look
 
-Stop it when the user says so, or when the agreed time is over:
+Stop it when the user says so. After the agreed time it ends by itself, and the first command only removes the container:
 
 ```sh
 make soak-stop
@@ -75,6 +85,6 @@ If a conclusion changes how the next test should be done, change this skill or `
 
 ## 6. Hand it over
 
-Tell the user, in plain words: how long it ran, how many actions failed and why, what was wrong in the program, and whether a release is needed. Open the PRs with the `open-pr` skill once the user agrees; the report may go together with the last of them or alone as `docs:`.
+Tell the user, in plain words: how long it ran, how many actions failed and why, what was wrong in the program, and whether a release is needed. Open the PRs with the `open-pr` skill once the user agrees; the report may go together with the last of them or alone as `docs:`. During a release go back to step 5 of the `release` skill: it says what the result means for the candidate and when these PRs may be merged.
 
 Images and folders in `logs/` take up space. Offer to remove the ones you created; the newest run stays, because the next one is compared with it.
