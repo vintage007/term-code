@@ -1,5 +1,5 @@
 # GitHub cancels a job that has waited 15 minutes for a machine and does not try again. That happens often on macOS.
-# This starts such jobs again, at most twice for one run. A job that got a machine and failed stays red, because someone
+# This starts such jobs again, at most ten times for one run. A job that got a machine and failed stays red, because someone
 # has to look at it.
 name: rerun
 # Without this, all the runs are called `rerun` in the list. A pull request from a fork has no number here, only its branch.
@@ -20,8 +20,8 @@ permissions:
 
 jobs:
   without-machine:
-    # A run cancelled by a person or by a newer commit ends as `cancelled`, not `failure`. The third attempt is the last one.
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    # A run cancelled by a person or by a newer commit ends as `cancelled`, not `failure`. The tenth rerun is attempt 11, the last one.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt <= 10
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -138,7 +138,7 @@ After the approval a new run starts for the tag `v0.2.0`: `gh run list --workflo
 
 | What happened | What to do |
 |---|---|
-| a job had no machine ("The job was not acquired by Runner" under `ANNOTATIONS`) | in `checks` nothing; `rerun` repeats it, so look at `attempt` again after two minutes. After the third attempt, or in `release`: `gh run rerun <id> --failed`. `rerun` did not react to the release of `v0.2.0-rc1`, most likely because a workflow had started it: GitHub starts nothing after events caused by `GITHUB_TOKEN` |
+| a job had no machine ("The job was not acquired by Runner" under `ANNOTATIONS`) | in `checks` nothing; `rerun` repeats it, so look at `attempt` again after two minutes. After attempt 11, the last automatic one, or in `release`: `gh run rerun <id> --failed`. `rerun` did not react to the release of `v0.2.0-rc1`, most likely because a workflow had started it: GitHub starts nothing after events caused by `GITHUB_TOKEN` |
 | `verify` stops at `make audit` | a vulnerability published after the checks; update the dependency in a PR, and its merge makes the next candidate |
 | a test of the packages or the image | read `gh run view <id> --log-failed`, and the table on the page of the run for the system. Fix it in a PR. Do not rerun it in the hope that it passes |
 | the tag exists, but its release has not started | with consent, `gh workflow run release.yml --ref <tag>` |
