@@ -1,6 +1,8 @@
 /** What the tester did and what it noticed. One JSON object per line, so that the files can be searched during and after the run. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { Limits, Load } from './load.js';
+import { LOAD_PAGE, writeLoadPage, type LoadSample } from './loadPage.js';
 
 export interface ActionEntry {
 	readonly action: string;
@@ -21,11 +23,22 @@ export interface MetricsEntry {
 	readonly session: number;
 	/** Since the start of the program. */
 	readonly uptimeMinutes: number;
+	readonly pace: string;
 	readonly clientMB: number;
 	readonly serverMB: number;
 	readonly processes: number;
 	readonly openFiles: number;
 	readonly logsMB: number;
+	/** Only in a container. */
+	readonly load?: Load;
+}
+
+/** A measurement together with what the "person" did since the previous one. */
+export interface Sample extends MetricsEntry {
+	readonly time: string;
+	readonly actions: number;
+	/** The longest wait for the program in these actions. */
+	readonly slowestMs: number;
 }
 
 interface Totals {
@@ -43,6 +56,7 @@ interface Suspicion {
 
 /** How many different messages the report lists. */
 const MAX_SUSPICIONS = 200;
+const HOUR_MS = 3_600_000;
 const time = (): string => new Date().toISOString();
 
 export class Journal {
@@ -50,12 +64,14 @@ export class Journal {
 	private readonly totals = new Map<string, Totals>();
 	private readonly failures: (ActionEntry & { readonly time: string })[] = [];
 	private readonly suspicions = new Map<string, Suspicion>();
-	private readonly metrics: MetricsEntry[] = [];
+	private readonly samples: Sample[] = [];
+	private sinceSample = { actions: 0, slowestMs: 0 };
 	private readonly events: string[] = [];
 
 	constructor(
 		private readonly folder: string,
 		private readonly description: Readonly<Record<string, string | number>>,
+		private readonly limits: Limits | undefined,
 	) {
 		fs.mkdirSync(path.join(folder, 'failures'), { recursive: true });
 		this.event('tester started', description);
@@ -67,6 +83,8 @@ export class Journal {
 		this.totals.set(entry.action, totals);
 		totals.count++;
 		totals.slowest.push(entry.slowestMs);
+		this.sinceSample.actions++;
+		this.sinceSample.slowestMs = Math.max(this.sinceSample.slowestMs, entry.slowestMs);
 		if (entry.result === 'failed') {
 			totals.failed++;
 			this.failures.push({ time: time(), ...entry });
@@ -99,15 +117,17 @@ export class Journal {
 	}
 
 	measure(entry: MetricsEntry): void {
-		this.append('metrics.jsonl', entry);
-		this.metrics.push(entry);
+		const sample: Sample = { time: time(), ...entry, ...this.sinceSample };
+		this.sinceSample = { actions: 0, slowestMs: 0 };
+		this.append('metrics.jsonl', sample);
+		this.samples.push(sample);
 	}
 
 	/** Written many times during the run, so that a sudden end does not take it away. */
 	report(isFinished: boolean): void {
 		const all = [...this.totals.values()],
 			count = all.reduce((sum, totals) => sum + totals.count, 0),
-			hours = (Date.now() - this.started.getTime()) / 3_600_000;
+			hours = (Date.now() - this.started.getTime()) / HOUR_MS;
 		const lines = [
 			'# Soak test of term-code',
 			'',
@@ -136,7 +156,17 @@ export class Journal {
 			'',
 			'Hourly averages. Growth from hour to hour within one session points to a leak.',
 			'',
-			...table(['Hour', 'Client MB', 'Server MB', 'Processes', 'Open files', 'Logs MB'], this.hourly()),
+			...table(
+				['Hour', 'Client MB', 'Server MB', 'Processes', 'Open files', 'Logs MB'],
+				byHour(this.samples, this.started).map(([hour, samples]) => [
+					hour,
+					...(['clientMB', 'serverMB', 'processes', 'openFiles', 'logsMB'] as const).map(key => average(samples, sample => sample[key])),
+				]),
+			),
+			'',
+			'## Load of the container',
+			'',
+			...this.load(),
 			'',
 			'## Actions',
 			'',
@@ -163,28 +193,47 @@ export class Journal {
 		fs.renameSync(`${file}.new`, file);
 	}
 
-	private hourly(): (string | number)[][] {
-		const size = 60,
-			rows: (string | number)[][] = [];
-		for (let first = 0; first < this.metrics.length; first += size) {
-			const part = this.metrics.slice(first, first + size),
-				average = (key: keyof MetricsEntry): number => Math.round(part.reduce((sum, entry) => sum + entry[key], 0) / part.length);
-			rows.push([
-				first / size + 1,
-				average('clientMB'),
-				average('serverMB'),
-				average('processes'),
-				average('openFiles'),
-				average('logsMB'),
-			]);
+	/** Also draws the charts, because they show the same. */
+	private load(): string[] {
+		const samples = this.samples.filter((sample): sample is LoadSample => sample.load !== undefined);
+		if (!this.limits || !samples.length) {
+			return ['Measured only in a container with cgroup v2.'];
 		}
-		return rows;
+		writeLoadPage(this.folder, { description: this.description, started: this.started.toISOString(), limits: this.limits, samples });
+		const CPU = ['cpuPercent', 'clientCpuPercent', 'serverCpuPercent', 'testerCpuPercent'] as const,
+			TRANSFER = ['diskWriteMB', 'diskReadMB', 'networkInMB', 'networkOutMB'] as const;
+		return [
+			`The same as charts: [${LOAD_PAGE}](${LOAD_PAGE}). Processor: hourly averages, 100% is one whole core. "Highest" is the highest of the ` +
+				'single measurements. Disk and network: the sum of the hour.',
+			'',
+			...table(
+				[
+					...['Hour', 'CPU %', 'Client CPU %', 'Server CPU %', 'Tester CPU %', 'Highest CPU %', 'Memory MB', 'Highest memory MB'],
+					...['Disk written MB', 'Disk read MB', 'Network received MB', 'Network sent MB'],
+				],
+				byHour(samples, this.started).map(([hour, part]) => [
+					hour,
+					...CPU.map(key => average(part, ({ load }) => load[key])),
+					Math.round(Math.max(...part.map(({ load }) => load.cpuPercent))),
+					average(part, ({ load }) => load.memoryMB),
+					Math.max(...part.map(({ load }) => load.memoryMB)),
+					...TRANSFER.map(key => Math.round(part.reduce((total, { load }) => total + load[key], 0))),
+				]),
+			),
+		];
 	}
 
 	private append(file: string, entry: object): void {
 		fs.appendFileSync(path.join(this.folder, file), `${JSON.stringify({ time: time(), ...entry })}\n`);
 	}
 }
+
+function byHour<T extends Sample>(samples: readonly T[], started: Date): [hour: number, samples: T[]][] {
+	return [...Map.groupBy(samples, sample => Math.floor((Date.parse(sample.time) - started.getTime()) / HOUR_MS) + 1)];
+}
+
+const average = <T>(items: readonly T[], value: (item: T) => number): number =>
+	Math.round(items.reduce((total, item) => total + value(item), 0) / items.length);
 
 function table(header: readonly string[], rows: readonly (readonly (string | number)[])[]): string[] {
 	const line = (cells: readonly (string | number)[]): string => `| ${cells.map(cell => String(cell).replaceAll('|', '\\|')).join(' | ')} |`;

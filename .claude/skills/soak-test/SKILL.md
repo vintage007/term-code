@@ -50,8 +50,9 @@ Then, in this order:
 2. **Who is wrong.** Write down the order of events that gives exactly this screen. If a person doing the same would be surprised, it is the program. If the tester did not wait for the right thing, it is the tester. Of the first 17 failures 13 were mistakes of the tester.
 3. **Errors and warnings that no action explains** (`report.md`).
 4. **Times.** The same median for many different actions is a timer. Waits of seconds are a pause between checks. Compare with the previous report.
-5. **Memory** within one session, not between sessions. To prove a leak, repeat one action several hundred times and read `heapUsed` after `global.gc()`.
-6. **What was not tested.** Which sequence of ordinary actions does the tester never do? The worst problem of the first run, a crash after `Ctrl+Z` in a reopened file, was in such a sequence.
+5. **Load** (`load.html`, the same by hour in `report.md`). Look for a processor that does not calm down at the pace of a person, and for waits that grow together with it. Compare the client and the server, not the whole container: the tester, Git and the shell are in it too.
+6. **Memory** within one session, not between sessions; the lines in `load.html` break between them. To prove a leak, repeat one action several hundred times and read `heapUsed` after `global.gc()`.
+7. **What was not tested.** Which sequence of ordinary actions does the tester never do? The worst problem of the first run, a crash after `Ctrl+Z` in a reopened file, was in such a sequence.
 
 Keep notes in `logs/notes.md`, in English, one point for each cause. The logs contain every key, so they never leave the computer.
 

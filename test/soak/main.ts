@@ -5,6 +5,7 @@
  * It is meant for a release candidate and runs with `docker compose`; `docs/soak-test.md` describes how. It is not a part of `make test`.
  */
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createNumberedFolder, PROGRAM, type Fixture } from '../e2e/harness.js';
@@ -16,6 +17,7 @@ import { SETTINGS_ACTIONS } from './actions/settings.js';
 import { TERMINAL_ACTIONS } from './actions/terminal.js';
 import { ENDINGS, WINDOW_ACTIONS } from './actions/window.js';
 import { Journal } from './journal.js';
+import { LoadMeter } from './load.js';
 import { measure } from './processes.js';
 import { ProgramLog } from './programLog.js';
 import { Project } from './project.js';
@@ -35,7 +37,8 @@ const SESSION_MINUTES = [30, 120] as const,
 	/** In a burst actions take a fraction of a second, so a session is also limited by their number. */
 	SESSION_ACTIONS = [60, 400] as const;
 const SESSIONS_PER_PROJECT = 4;
-const METRICS_MS = MINUTE,
+/** Short enough to see a burst, which lasts 2 minutes or more. */
+const METRICS_MS = 10_000,
 	REPORT_MS = 5 * MINUTE;
 /** This many failures in a row mean that the program or the tester does not work at all. */
 const MAX_FAILURES_IN_ROW = 10;
@@ -106,6 +109,7 @@ class Soak {
 	private readonly journal: Journal;
 	private readonly log: ProgramLog;
 	private readonly fixture: Fixture;
+	private readonly loadMeter = LoadMeter.open();
 	private readonly end: number;
 	private session: Session | undefined;
 	private project: Project | undefined;
@@ -120,11 +124,14 @@ class Soak {
 		this.random = new Random(seed);
 		this.end = hours === undefined ? Infinity : Date.now() + hours * 60 * MINUTE;
 		this.folder = createRunFolder(logs);
+		const limits = this.loadMeter?.limits;
 		const [version = '', commit = ''] = execFileSync(PROGRAM[0]!, [...PROGRAM.slice(1), '--version'], { encoding: 'utf8' }).split('\n');
-		this.journal = new Journal(this.folder, {
+		const description = {
 			...{ image: options.image, version, commit, platform: `${process.platform}-${process.arch}` },
 			...{ hours: hours ?? 'until stopped', pace: options.pace, seed },
-		});
+			cpus: limits?.cpus ?? `no limit, ${os.cpus().length} cores`,
+		};
+		this.journal = new Journal(this.folder, description, limits);
 		this.log = new ProgramLog(path.join(this.folder, 'term-code'));
 		fs.mkdirSync(work, { recursive: true });
 		// The harness of the end-to-end tests expects such folders. The home folder of the program is `root`.
@@ -279,10 +286,12 @@ class Soak {
 	private measure(): void {
 		const { session } = this;
 		if (session?.isRunning) {
-			const { clientMB, serverMB, processes, openFiles } = measure(session.pid);
+			const { server, clientMB, serverMB, processes, openFiles } = measure(session.pid),
+				load = this.loadMeter?.take(session.pid, server);
 			this.journal.measure({
-				...{ session: this.sessions, uptimeMinutes: Math.round((Date.now() - session.startedAt) / MINUTE) },
+				...{ session: this.sessions, uptimeMinutes: Math.round((Date.now() - session.startedAt) / MINUTE), pace: session.user.pace },
 				...{ clientMB, serverMB, processes, openFiles, logsMB: this.log.sizeMB },
+				...(load && { load }),
 			});
 		}
 	}
