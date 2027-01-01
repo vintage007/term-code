@@ -10,7 +10,7 @@ import type {
 	GitHistoryScope,
 	GitRefName,
 } from '../shared/protocol.js';
-import { GitError, Status, URI, type Commit, type Repository } from '../upstream/git.js';
+import { GitError, GitErrorCodes, Status, URI, type Commit, type Repository } from '../upstream/git.js';
 import { fullName, readOperation } from './gitBranches.js';
 
 /**
@@ -171,6 +171,9 @@ async function runCopying(repository: Repository, command: 'revert' | 'cherry-pi
 		// An editor that does nothing keeps the message prepared by Git.
 		await repository.exec([command, ...args], { env: { GIT_EDITOR: 'true' } });
 	} catch (error) {
+			if (isConflict(error) && (await readOperation(repository))) {
+				error.gitErrorCode = GitErrorCodes.Conflict;
+			}
 		if (!isEmptyResult(error)) {
 			throw error;
 		}
@@ -180,6 +183,8 @@ async function runCopying(repository: Repository, command: 'revert' | 'cherry-pi
 		}
 		throw new Error(EMPTY_RESULTS[command], { cause: error });
 	}
+/** Git 2.20 does not list the files in conflict. It says the same when it did not even start, but then there is nothing to finish. */
+const isConflict = (error: unknown): error is GitError => error instanceof GitError && /could not (apply|revert) /.test(error.stderr ?? '');
 }
 const isEmptyResult = (error: unknown): boolean =>
 	error instanceof GitError &&

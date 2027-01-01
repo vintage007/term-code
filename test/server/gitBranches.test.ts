@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import type { GitChannelCommands } from '../../src/shared/protocol.js';
+import { createScript } from '../gitRepository.js';
 import { branch, GitServer, remoteBranch, tag, type Workspace } from './gitHarness.js';
 
 describe('branches and other servers', () => {
@@ -361,6 +363,23 @@ describe('branches and other servers', () => {
 				assert.deepEqual(onRemote(), ['zdalny z.txt', 'z błędem', 'Początek']);
 			});
 
+			it('deletes commits of others that this branch already contained', async () => {
+				work.pushFromElsewhere(remote, 'z.txt', 'z\n');
+				await work.pull();
+				work.repository.git('reset', '-q', '--hard', 'HEAD~2');
+				work.commit('m.txt', 'm\n', 'od nowa');
+				await work.run('push', { overwriteBranch: 'main' });
+				assert.deepEqual(onRemote(), ['od nowa', 'Początek']);
+			});
+
+			it('without a record of what the branch contained, protects the commits on the server', async () => {
+				fs.rmSync(path.join(work.folder, '.git/logs'), { recursive: true });
+				work.repository.git('config', 'core.logAllRefUpdates', 'false');
+				amend();
+				await assert.rejects(work.run('push', { overwriteBranch: 'main' }), /Can't force push refs to remote/);
+				assert.deepEqual(onRemote(), ['z błędem', 'Początek']);
+			});
+
 			it('the approval concerns only the branch that the program asked about', async () => {
 				amend();
 				await assert.rejects(work.run('push', { overwriteBranch: 'inna' }), /current branch has changed/);
@@ -380,6 +399,54 @@ describe('branches and other servers', () => {
 			await assert.rejects(work.run('push', {}), /check out a branch/);
 			await assert.rejects(work.pull(), /check out a branch/);
 		});
+	});
+
+	/** Git 2.33 and newer refuses by itself to choose between a merge and a rebase. An older one merges without asking. */
+	describe('Git older than 2.33', () => {
+		const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+		/** The Git of this computer that gives an older version and, like it, does not ask. */
+		const oldGit = createScript(
+			'git',
+			`[ "$1" = --version ] && echo 'git version 2.20.1' && exit\n[ "$1 $2" = 'pull origin' ] && set -- -c pull.rebase=false "$@"\nexec '${realGit}' "$@"`,
+		);
+		let oldServer: GitServer, remote: string;
+		before(async () => {
+			const { PATH: previousPath } = process.env;
+			process.env['PATH'] = `${oldGit.folder}${path.delimiter}${previousPath}`;
+			oldServer = await GitServer.start();
+			process.env['PATH'] = previousPath;
+		});
+		after(async () => {
+			await oldServer.stop();
+			oldGit.remove();
+		});
+		beforeEach(async () => {
+			work = await oldServer.create();
+			remote = work.addRemote();
+			work.pushFromElsewhere(remote, 'z.txt', 'z\n');
+		});
+
+		it('`pull` adds commits from the server', async () => {
+			assert.equal(await work.pull(), 'done');
+			assert.deepEqual(work.subjects(), ['zdalny z.txt', 'Początek']);
+		});
+
+		it('when there are commits on both sides, asks how to join them', async () => {
+			work.commit('n.txt', 'n\n');
+			assert.equal(await work.pull(), 'diverged');
+			assert.deepEqual(work.subjects(), ['n.txt', 'Początek']);
+			assert.equal(await work.pull('rebase'), 'done');
+			assert.deepEqual(work.subjects(), ['n.txt', 'zdalny z.txt', 'Początek']);
+		});
+
+		for (const setting of ['pull.rebase', 'pull.ff', 'branch.main.rebase']) {
+			it(`the setting ${setting} replaces this question`, async () => {
+				work.repository.git('config', setting, 'false');
+				work.commit('n.txt', 'n\n');
+				assert.equal(await work.pull(), 'done');
+				assert.equal(work.repository.git('log', '-1', '--format=%P').trim().split(' ').length, 2);
+			});
+		}
 	});
 
 	it('does not touch an untrusted repository', async () => {

@@ -83,6 +83,7 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
 	'remote',
 	'rev-parse',
 	'show',
+	'rev-list',
 	'status',
 	'symbolic-ref',
 ]);
