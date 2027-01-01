@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
+import { stopsDrawing } from './gitHarness.js';
 import { App, createFixture, KEY, withApp } from './harness.js';
 
 const read = (file: string): string => fs.readFileSync(file, 'utf8');
@@ -193,6 +194,34 @@ describe('window', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		),
 	);
+
+	it('keeps working after the server is killed before it reads what it was sent', () =>
+		withApp(
+			{ 'a.txt': 'raz' },
+			async (app, { file }) => {
+				await app.until('Ln 1, Col 1');
+				const server = app.serverPid;
+				// A stopped process reads nothing, so the system reports the loss of data and not an ordinary end of the connection.
+				process.kill(server, 'SIGSTOP');
+				await app.press('ważne ' + KEY.ctrl('s'), /1 {2}ważne raz/);
+				await stopsDrawing(app);
+				process.kill(server, 'SIGKILL');
+				await app.until('The term-code server has stopped');
+				assert.match(app.screen.join('\n'), /1 {2}ważne raz/, 'the changes can still be copied');
+				assert.equal(read(file('a.txt')), 'raz');
+				await app.press('X', /1 {2}ważne Xraz/, 'typing still works');
+				await app.press(
+					KEY.ctrl('q'),
+					'Do you want to save the changes you made to a.txt?',
+					'saving that never ends does not block the exit',
+				);
+				await app.press(KEY.right, "[Don't Save]");
+				app.send(KEY.enter);
+				await app.exited();
+				assert.equal(app.exitCode, 0);
+			},
+			{ target: 'a.txt' },
+		));
 
 	for (const [name, signal, code, isServerSignalled] of [
 		['after the connection drops', 'SIGHUP', 129, true],
