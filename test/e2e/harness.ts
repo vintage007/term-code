@@ -2,6 +2,7 @@
 import unicode11 from '@xterm/addon-unicode11';
 import xterm from '@xterm/headless';
 import { execFileSync } from 'node:child_process';
+import { randomInt } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -16,6 +17,12 @@ const POLL_MS = 5;
  */
 const MEMORY_DISK = '/dev/shm';
 const FIXTURES = fs.existsSync(MEMORY_DISK) ? MEMORY_DISK : os.tmpdir();
+/**
+ * Only digits tell the folders of tests apart. The program shows the path on the screen, where tests look for words such as `raz`.
+ * With the random letters of `mkdtemp` a folder was once called `tc-e2e-GrazoR`, and the test clicked the path instead of the text.
+ */
+const FOLDER_DIGITS = 9;
+const folderName = (): string => `tc-e2e-${randomInt(10 ** (FOLDER_DIGITS - 1), 10 ** FOLDER_DIGITS)}`;
 /** Usually the program from `out/`. The package test gives its launcher, and the image test the `docker run` command. */
 const PACKAGED_PROGRAM = process.env['TERM_CODE_PROGRAM'];
 export const PROGRAM: readonly string[] = PACKAGED_PROGRAM ? [PACKAGED_PROGRAM] : [process.execPath, path.resolve('out/cli.mjs')];
@@ -112,9 +119,11 @@ export interface Fixture {
 }
 
 export function createFixture(files: Record<string, string | Buffer>): Fixture {
-	const root = fs.realpathSync(fs.mkdtempSync(path.join(FIXTURES, 'tc-e2e-'))),
+	const root = path.join(fs.realpathSync(FIXTURES), folderName()),
 		work = path.join(root, 'projekt'),
 		data = path.join(root, 'dane');
+	// Without `recursive` it fails if the folder already exists, so two tests never share one.
+	fs.mkdirSync(root, { mode: 0o700 });
 	fs.mkdirSync(work);
 	const file = (name: string): string => path.join(work, name);
 	for (const [name, content] of Object.entries(files)) {
