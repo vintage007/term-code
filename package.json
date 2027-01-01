@@ -1,6 +1,6 @@
 {
 	"name": "term-code",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"description": "A code editor in the terminal, based on Code - OSS",
 	"license": "MIT",
