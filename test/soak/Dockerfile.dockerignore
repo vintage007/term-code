@@ -1,0 +1,8 @@
+# Only what the build of the tester needs.
+*
+!package.json
+!package-lock.json
+!scripts/build-soak.mjs
+!test/gitRepository.ts
+!test/e2e/harness.ts
+!test/soak/**

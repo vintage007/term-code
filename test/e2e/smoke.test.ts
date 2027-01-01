@@ -31,6 +31,16 @@ describe('key features', { concurrency: 4 }, () => {
 		}
 	});
 
+	it('contains no tests or testers', { skip: !process.env['TERM_CODE_PROGRAM'] }, () => {
+		const folder = path.join(fs.realpathSync(PROGRAM[0]!), '../..'),
+			names = fs.readdirSync(folder, { recursive: true, encoding: 'utf8' });
+		assert.ok(names.includes('lib/cli.mjs'));
+		assert.deepEqual(
+			names.filter(name => /(^|\/)(test|soak)/.test(name)),
+			[],
+		);
+	});
+
 	it('highlights, saves and leaves everything in order', () =>
 		withApp(
 			files,

@@ -6,11 +6,12 @@ SHELL := /usr/bin/env sh
 ARGS ?= .
 VERSION := $(or $(shell ./scripts/version.sh),$(error Could not determine the program version))
 IMAGE := term-code:$(VERSION)
+SOAK_IMAGE ?= $(IMAGE)
 PROTO := prototypes/tui
 V ?= own
 GITLEAKS := docker.io/zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 
-.PHONY: setup build run check format-check lint types test audit secrets format package test-package image test-image audit-image version prototypes prototype prototypes-bench
+.PHONY: setup build run check format-check lint types test audit secrets format package test-package image test-image audit-image soak soak-stop version prototypes prototype prototypes-bench
 
 setup: ## Downloads the VS Code submodule, Node and dependencies
 	git submodule update --init --depth 1
@@ -58,6 +59,13 @@ test-image: ## Tests the image: basic features, user files, stopping
 
 audit-image: ## Known vulnerabilities in the image that have a fix
 	./scripts/audit-image.sh $(IMAGE)
+
+soak: ## Soak test of an image, in the background until soak-stop: make soak SOAK_IMAGE=ghcr.io/vintage007/term-code:0.2.0-rc1
+	mkdir -p logs
+	TERM_CODE_IMAGE=$(SOAK_IMAGE) TZ=$${TZ:-$$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')} docker compose --file test/soak/compose.yaml up --build --detach
+
+soak-stop: ## Stops the soak test; the results stay in logs/
+	TERM_CODE_IMAGE=$(SOAK_IMAGE) docker compose --file test/soak/compose.yaml down --volumes
 
 format:
 	prettier --write --log-level warn 'src/**/*.ts' 'test/**/*.ts' '*.mjs' 'scripts/*.mjs'

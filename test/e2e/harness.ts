@@ -252,6 +252,9 @@ export class App {
 	kill(signal: string): void {
 		this.child.kill(signal);
 	}
+	get size(): { readonly cols: number; readonly rows: number } {
+		return { cols: this.term.cols, rows: this.term.rows };
+	}
 	resize(cols: number, rows: number): void {
 		this.term.resize(cols, rows);
 		this.child.resize(cols, rows);
