@@ -146,8 +146,12 @@ describe('log', () => {
 				await app.until('a.txt');
 				process.kill(app.serverPid, 'SIGKILL');
 				await app.until('server has stopped');
-				// VS Code tries to connect again. The level depends on whether the folder with the socket is already gone.
-				await app.until(() => /\[(trace|error)\] Error: connect/.test(readLogs(logs(fixture), 'client')), 'attempt to connect');
+				// VS Code tries to connect again. The level depends on whether the folder with the socket is already gone. On Linux the killed
+				// server may still accept the connection and drop it a moment later, and then the error comes from reading or writing.
+				await app.until(
+					() => /\[(trace|error)\] Error: (connect|read|write) E/.test(readLogs(logs(fixture), 'client')),
+					'attempt to connect',
+				);
 				assert.match(readLogs(logs(fixture), 'client'), /\[error\] server exited \{"code":null,"signal":"SIGKILL"/);
 				await quit(app);
 				assert.equal(app.exitCode, 0);
