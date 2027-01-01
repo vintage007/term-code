@@ -30,7 +30,10 @@ import {
 	NullLogService,
 	NullTelemetryService,
 	ServiceCollection,
+	TextModel,
 	UndoRedoService,
+	type ILanguageSelection,
+	type ITextModelCreationOptions,
 	type URI,
 } from '../../upstream/editor.js';
 import type { Theme } from '../theme.js';
@@ -63,6 +66,23 @@ export interface EditorServices {
 	readonly settings: Settings;
 	readonly modelOptions: ModelOptions;
 	readonly theme: Theme;
+}
+
+/**
+ * A model that takes its undo history with it. The history belongs to the address of the file and outlives the model, so without this
+ * `Ctrl+Z` in a file that was closed and opened again would reach for the previous model, and that ends the program. In VS Code
+ * `ModelService` looks after it.
+ */
+export function createModel(
+	{ instantiation }: EditorServices,
+	text: string,
+	language: string | ILanguageSelection,
+	options: ITextModelCreationOptions,
+	uri: URI | null,
+): TextModel {
+	const model = instantiation.createInstance(TextModel, text, language, options, uri);
+	model.onWillDispose(() => instantiation.invokeFunction(accessor => accessor.get(IUndoRedoService).removeElements(model.uri)));
+	return model;
 }
 
 export function createEditorServices(theme: Theme, settings: Settings, host: EditorHost): EditorServices {
