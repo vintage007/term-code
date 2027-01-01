@@ -324,6 +324,29 @@ describe('branches in the program', { concurrency: 4 }, () => {
 				}
 			}));
 
+		it('waits for a touch of a hardware key, and Enter does not close the question', () =>
+			withRepository(async (app, repository, fixture) => {
+				const remote = addRemote(repository, fixture);
+				// SSH stops the asking program when the key has been touched.
+				const ssh = createScript(
+					'ssh',
+					`"$SSH_ASKPASS" "Confirm user presence for key X" &\nuntil [ -e "$0.touched" ]; do sleep 0.05; done\nkill $!\nwait\nexec git-upload-pack '${remote}'`,
+				);
+				try {
+					repository.git('config', 'core.sshCommand', ssh.file);
+					repository.git('config', 'ssh.variant', 'ssh');
+					repository.git('remote', 'set-url', 'origin', 'git@serwer.example:x.git');
+					await app.until(statusShows(app, '↻'), 'branch connected');
+					await app.press(run('git fetch'), 'Touch your security key');
+					await app.press('a' + KEY.enter + 'b', /│ •• /);
+					fs.writeFileSync(`${ssh.file}.touched`, '');
+					await app.until('Fetched the latest commits');
+					assert.doesNotMatch(text(app), /Confirm user presence/);
+				} finally {
+					ssh.remove();
+				}
+			}));
+
 		it('Escape stops without an error message, and a click outside does not close the question', () =>
 			withPassword(async app => {
 				await app.press(run('git fetch'), 'Username for');

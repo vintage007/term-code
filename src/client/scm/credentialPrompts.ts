@@ -14,7 +14,8 @@ interface PromptInput<T> {
 }
 
 export interface PromptDescription {
-	readonly kind: 'text' | 'password' | 'confirm';
+	/** `touch` waits for a hardware key, not for an answer: SSH closes the question itself. */
+	readonly kind: 'text' | 'password' | 'confirm' | 'touch';
 	readonly title: string;
 	readonly placeholder: string;
 }
@@ -35,7 +36,11 @@ export function describePrompt(text: string): PromptDescription {
 	if (/^Username\b/.test(title)) {
 		return { kind: 'text', title, placeholder: 'Username' };
 	}
-	return { kind: 'password', title, placeholder: /passphrase/i.test(title) ? 'Passphrase' : /password/i.test(title) ? 'Password' : '' };
+	if (/^Confirm user presence\b/.test(title)) {
+		return { kind: 'touch', title, placeholder: 'Touch your security key, or press Escape to cancel' };
+	}
+	const placeholder = /passphrase/i.test(title) ? 'Passphrase' : /password/i.test(title) ? 'Password' : /\bPIN\b/.test(title) ? 'PIN' : '';
+	return { kind: 'password', title, placeholder };
 }
 
 /**
@@ -100,14 +105,16 @@ export class CredentialPrompts extends Disposable {
 	}
 
 	private show(prompt: PromptDescription): { readonly answer: Promise<string | undefined>; readonly close: () => void } {
-		const { input, read } = prompt.kind === 'confirm' ? this.createConfirmation() : this.createField(prompt.kind === 'password');
+		const { input, read } = prompt.kind === 'confirm' ? this.createConfirmation() : this.createField(prompt.kind !== 'text');
 		input.title = prompt.title;
 		input.placeholder = prompt.placeholder;
 		input.ignoreFocusOut = true;
 		const answer = new Promise<string | undefined>(resolve => {
 			input.onDidAccept(() => {
-				resolve(read());
-				input.hide();
+				if (prompt.kind !== 'touch') {
+					resolve(read());
+					input.hide();
+				}
 			});
 			input.onDidHide(() => {
 				resolve(undefined);

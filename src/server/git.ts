@@ -49,6 +49,8 @@ const ENVIRONMENT: NodeJS.ProcessEnv = {
 	// Git and `gpg` would ask for a password directly on the screen that the program occupies. Git and SSH ask through `Askpass`.
 	GIT_TERMINAL_PROMPT: '0',
 	GPG_TTY: undefined,
+	// Nobody could use an editor without a terminal, and Git would wait for it. This one keeps the text prepared by Git.
+	GIT_EDITOR: 'true',
 };
 /** A file name is just a name. Without this, discarding changes in `a*.txt` would also cover `ab.txt`. */
 const LITERAL_PATHS: NodeJS.ProcessEnv = { GIT_LITERAL_PATHSPECS: '1' };
@@ -81,15 +83,25 @@ const READING_COMMANDS: ReadonlySet<string> = new Set([
 	'ls-files',
 	'ls-tree',
 	'remote',
+	'rev-list',
 	'rev-parse',
 	'show',
-	'rev-list',
 	'status',
 	'symbolic-ref',
 ]);
 
 /** The name of the command. VS Code puts a setting before some of them, e.g. `-c user.useConfigOnly=true commit`. */
 const commandOf = ([first = '', , ...rest]: readonly string[]): string => (first === '-c' ? commandOf(rest) : first);
+
+/** Also stops what Git has started, e.g. SSH, which would go on waiting for a touch of a hardware key. */
+function stopGroup({ pid }: ChildProcess): void {
+	try {
+		// The number of a separate session is also the number of its group.
+		process.kill(-pid!);
+	} catch {
+		// Everything has already finished, or Git did not start at all.
+	}
+}
 
 /** Git from VS Code that cannot reach the user's terminal and does not run forever. */
 class TerminalSafeGit extends Git {
@@ -106,6 +118,7 @@ class TerminalSafeGit extends Git {
 		const stop = (error: Error): void => {
 			child.emit('error', error);
 			child.kill();
+			stopGroup(child);
 		};
 		const questions = isReading ? undefined : this.askpass.open(() => stop(new CancellationError()));
 		// A separate session has no terminal, so neither Git nor a program run by it can ask for anything on the screen.
