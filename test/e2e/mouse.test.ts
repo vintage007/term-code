@@ -178,7 +178,8 @@ describe('mouse', { concurrency: 4 }, () => {
 			await app.press(MOUSE.select(at, { x: at.x + 4, y: at.y }) + MOUSE.rightClick(at), 'Kill Terminal');
 			await app.press(MOUSE.click(app.find(' Copy', 1)), () => copied(app).at(-1) === 'jeden');
 			await app.press('sleep 100' + KEY.enter, '1: sleep');
-			await app.press(KEY.ctrl('c') + KEY.ctrl('c'), /│\$ +$/, 'without a selection Ctrl+C interrupts the program');
+			// Only one press: after two in a row bash sometimes shows `^C^C$ `, without moving the prompt to a new line.
+			await app.press(KEY.ctrl('c'), PROMPT, 'typing has cleared the selection, so Ctrl+C interrupts the program');
 			await app.press(KEY.ctrlShiftJ, /▎ 2: /);
 			await app.press(MOUSE.click(app.find(' 1: ', 1)), /▎ 1: /);
 			await app.press(
