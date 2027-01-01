@@ -184,7 +184,8 @@ export const FILE_ACTIONS = defineActions([
 				before = project.read(file);
 			await session.open(file);
 			await user.press([KEY.ctrlHome, 'moje'], /●/);
-			project.write(file, 'cudze\n');
+			// Always longer than before, because VS Code does not notice a change that leaves the length of the file the same.
+			project.write(file, `${before}cudze\n`);
 			await user.press(KEY.ctrl('s'), '[Overwrite]');
 			await user.send(KEY.enter);
 			await session.untilContent(file, session.saved(`moje${before}`));
