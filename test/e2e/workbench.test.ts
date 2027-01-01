@@ -237,6 +237,20 @@ describe('window', { concurrency: 4 }, () => {
 			await app.until(() => app.screen[44]!.includes('Ln 1, Col 1'));
 		}));
 
+	it('draws everything again after a size that lasted only a moment', () =>
+		withApp({ 'a.txt': 'raz' }, async app => {
+			await app.press(KEY.enter, 'Ln 1, Col 1');
+			await stopsDrawing(app);
+			const before = app.screen;
+			// The program learns about both changes at once, when the size is the same as before. The terminal has already cut the lines.
+			for (let i = 0; i < 20; i++) {
+				app.resize(40, 12);
+				app.resize(100, 30);
+				assert.notDeepEqual(app.screen, before);
+				await app.until(() => JSON.stringify(app.screen) === JSON.stringify(before), 'the same screen as before');
+			}
+		}));
+
 	it('says why it did not save the file', { skip: process.getuid?.() === 0 }, () =>
 		withApp(
 			{ 'a.txt': 'raz' },

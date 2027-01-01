@@ -84,11 +84,7 @@ export class Terminal {
 		this.input.on('data', (data: string) => this.receive(data));
 		this.input.on('end', () => this.onLost()).on('error', () => this.onLost());
 		this.output.on('error', () => this.onLost());
-		this.output.on('resize', () => {
-			this.screen.resize(this.columns, this.rows);
-			this.write('\x1b[0m\x1b[2J');
-			this.onResize();
-		});
+		process.on('SIGWINCH', this.redraw);
 		this.write(ENTER + ASK_FOR_EXTENDED_KEYS);
 	}
 
@@ -126,12 +122,24 @@ export class Terminal {
 		}
 		this.write(this.leaveKeys + LEAVE);
 		this.active = false;
+		process.off('SIGWINCH', this.redraw);
 		this.restoreConsole();
 		clearTimeout(this.escapeTimer);
 		clearImmediate(this.escapeFlush);
 		this.input.setRawMode(false);
 		this.input.pause();
 	}
+
+	/**
+	 * The `resize` event of Node would not be enough. Two changes within a moment arrive as one signal, and when the second one brings back
+	 * the previous size, Node sees no difference, although the terminal has already cut what was on the screen. Node reads the new size
+	 * before this listener, because it started listening for the signal when `process.stdout` was created.
+	 */
+	private readonly redraw = (): void => {
+		this.screen.resize(this.columns, this.rows);
+		this.write('\x1b[0m\x1b[2J');
+		this.onResize();
+	};
 
 	private write(data: string): void {
 		if (this.active) {
