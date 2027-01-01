@@ -60,6 +60,8 @@ Start with these parts of `report.md`:
 
 An action also fails when the program writes nothing about it in its log.
 
+What the earlier runs found, and what we learned from them: [docs/soak-tests](soak-tests/README.md). Add every long run there.
+
 ## Options
 
 Set them as environment variables before the command, for example `SOAK_HOURS=24 make soak`:
