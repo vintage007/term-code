@@ -52,6 +52,37 @@ describe('window', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
+	it('closing a file that is being loaded from disk again shows no error', () =>
+		withApp(
+			{ 'a.txt': 'raz' },
+			async app => {
+				await app.until('Ln 1, Col 1');
+				await app.press(KEY.f1 + 'File: Revert File' + KEY.enter + KEY.ctrl('w'), 'Show All Commands');
+				await stopsDrawing(app);
+				assert.doesNotMatch(app.output, /disposed/);
+			},
+			{ target: 'a.txt' },
+		));
+
+	it('closing files that another program has just changed shows no error', () => {
+		const names = Array.from({ length: 8 }, (_, i) => `plik-${i}.txt`);
+		return withApp(Object.fromEntries(names.map(name => [name, `przed ${name}`])), async (app, { file }) => {
+			await app.until(names.at(-1)!);
+			for (const name of names) {
+				await app.press(KEY.ctrl('p') + name + KEY.enter, `przed ${name}`);
+			}
+			names.forEach(name => touchLater(file(name), `po ${name}`));
+			// The news about the changes comes after a moment that differs between systems, so one of the files is closed right after it.
+			for (let closed = 0; closed < names.length; closed++) {
+				await new Promise(resolve => setTimeout(resolve, 20));
+				app.send(KEY.ctrl('w'));
+			}
+			await app.until('Show All Commands');
+			await stopsDrawing(app);
+			assert.doesNotMatch(app.output, /disposed/);
+		});
+	});
+
 	it('asks when something was typed after the saving started', () =>
 		withApp(
 			{ 'a.txt': 'raz' },

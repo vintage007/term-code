@@ -201,10 +201,10 @@ export class TextDocument extends Disposable {
 		return current;
 	}
 
-	/** We check `isAllowed` after reading, because the user may have started typing in the meantime. */
+	/** We check `isAllowed` after reading, because the user may have started typing or closed the file in the meantime. */
 	private async reload(isAllowed: () => boolean): Promise<void> {
 		const { text, version } = await readTextFile(this.uri, this.files);
-		if (!isAllowed()) {
+		if (this._store.isDisposed || !isAllowed()) {
 			return;
 		}
 		this.version = version;
