@@ -1,6 +1,6 @@
 ---
 name: release
-description: Leads a term-code release from the version number to the published final version - proposes the number, opens the version PR, follows the checks, the release candidate and its tests, hands the approval to the user and checks what was published. Use it whenever the user wants a new version or a candidate, or asks where a release stands ("zrób wydanie", "wydaj nową wersję", "podnieś wersję", "zrób rc", "co z wydaniem?", "czy rc jest gotowe?", "zatwierdziłem", "release 0.2.0"), also when the release was started in another session or by hand.
+description: Leads a term-code release from the version number to the published final version - proposes the number, opens the version PR, follows the checks and the release candidate, runs the soak test on it, repeats this with the next candidate until no problem is left, hands the approval to the user and checks what was published. Use it whenever the user wants a new version or a candidate, or asks where a release stands ("zrób wydanie", "wydaj nową wersję", "podnieś wersję", "zrób rc", "co z wydaniem?", "czy rc jest gotowe?", "zatwierdziłem", "release 0.2.0"), also when the release was started in another session or by hand.
 ---
 
 # Release a version
@@ -9,11 +9,13 @@ How it works is in `docs/pipeline.md`, and the steps for a person are in `README
 
 ## Who decides
 
-A request for a release covers the version PR and following the runs. These stay with the user:
+A request for a release covers the version PR, following the runs and the soak test of every candidate. These stay with the user:
 
 - **the number** of the version;
 - **merging** every PR;
-- **the approval** of `final-release`. `gh` is signed in as the user, so the API would accept an approval from you. Never send one: this approval is the only moment when a person decides what gets published.
+- **the length** of the soak test, or skipping it;
+- **leaving a problem** of the program for a later version;
+- **the approval** of `final-release`. `gh` is signed in as the user, so the API would accept an approval from you. Never send one: this approval is the only moment when a person decides what gets published. A soak test without problems does not replace it.
 
 Ask before you push a tag, start `release.yml` by hand, or change a published release. Never move or delete a tag or a published version, because someone may already have downloaded it.
 
@@ -28,15 +30,19 @@ gh release list --limit 5
 gh run list --workflow checks.yml --branch main --event push --limit 1
 gh run list --workflow release.yml --limit 5
 gh pr list
+docker ps --all --filter name=term-code-soak --format '{{.Names}} {{.Status}}'
+grep -lF "term-code:${version#v}-rc" logs/*/report.md    # soak tests of the candidates
 ```
 
 | State | Continue with |
 |---|---|
-| `$version` has a tag without `-rc`, and its release is published | step 2, a new version; or step 6, if the documentation still has the old number |
+| `$version` has a tag without `-rc`, and its release is published | step 2, a new version; or step 7, if the documentation still has the old number |
 | a PR with a new version is open | the user merges it |
 | the version is new and has no tag | step 3 |
-| the newest tag is `-rcN` | step 4 |
-| `$version` has a tag, but no published release | step 5 |
+| the newest tag is `-rcN`, without a soak test | step 4 |
+| a soak test of `-rcN` is running, or nobody has looked at its results yet | step 5 |
+| `-rcN` has passed the soak test, or the user has skipped it | step 6 |
+| `$version` has a tag without `-rc`, but no published release | step 6, after the approval |
 
 ## 2. The version PR
 
@@ -58,7 +64,7 @@ COMMITS=$(git rev-list "$previous..origin/main") gh pr list --base main --state 
   ```
 
   It changes `package.json` and `package-lock.json`. Without the option it would also make a commit and the tag `v0.2.0`, which must not exist yet. Enter no `rc` suffix; it comes from the tag.
-- Open the PR with the `open-pr` skill, titled `chore: set the version to 0.2.0`. Leave the numbers in the documentation alone until step 6, because the commands there would point to files that do not exist yet.
+- Open the PR with the `open-pr` skill, titled `chore: set the version to 0.2.0`. Leave the numbers in the documentation alone until step 7, because the commands there would point to files that do not exist yet.
 
 ## 3. From the merge to the candidate
 
@@ -90,12 +96,32 @@ Give the user:
 
 1. the link to the candidate's page and the changes worth trying;
 2. the commands that download and run it: the block for their system from `README.md`, with `VERSION=0.2.0-rc1`;
-3. the link to the run, where they choose **Review deployments**, `final-release`, **Approve and deploy**, or, if something is wrong, tell you what to fix;
-4. a request not to merge anything else before the approval, unless it should be in this version.
+3. a request not to merge anything else before the approval, unless it should be in this version.
 
-The approval waits up to 30 days. If there are several candidates, name the one to approve; the others stay as they are. End your turn here instead of waiting.
+Do not give the link for the approval yet. Go on to step 5 in the same turn.
 
-## 5. The final version
+## 5. The soak test of the candidate
+
+Invoke the `soak-test` skill for the image of this candidate, `ghcr.io/vintage007/term-code:0.2.0-rc1`. It asks the user for the length, leads the test and looks for the causes. The next candidates of the same version get the same length without a question, unless the user says otherwise. If the user skips the test, go to step 6 and say there that it was not done.
+
+| Result | What to do |
+|---|---|
+| no problem of term-code | the candidate has passed: step 6 |
+| only mistakes of the tester | passed too, because the tester is not in the packages. If they ended the test early or kept a part of the program from being tested, fix the tester and repeat the test on the same candidate |
+| a problem of term-code | not passed. Fix it and confirm the fix as in `soak-test`, open the PR with `open-pr`, and after the merge go back to step 3 with the next candidate, which gets the whole test again |
+| a problem that the user decides to leave for later, or one already under "Left open" in the newest report | does not stop the release; it stays under "Left open" |
+
+- Several fixes: ask the user to merge them one after another, and test only the candidate made from the last one.
+- Until the final version is out, every merge to `main` makes another candidate that nobody has tested. So the report of a passed test and the fixes of the tester wait: open their PRs, and ask the user to merge them after the final version, or together with a fix of the program.
+
+## 6. The approval and the final version
+
+Give the user:
+
+1. the result of the soak test: the candidate, how long it ran, how many actions there were, what failed and why;
+2. the link to the run of this candidate, where they choose **Review deployments**, `final-release`, **Approve and deploy**, or, if something is wrong, tell you what to fix.
+
+The approval waits up to 30 days from the moment when the candidate was ready, and the soak test takes a part of that time. If there are several candidates, name the one that has passed; the others stay as they are. End your turn here instead of waiting.
 
 After the approval a new run starts for the tag `v0.2.0`: `gh run list --workflow release.yml --branch v0.2.0`. This one ends by itself. Call the version released only after you have checked:
 
@@ -104,15 +130,15 @@ After the approval a new run starts for the tag `v0.2.0`: `gh run list --workflo
 - the package for this computer, as in step 4;
 - `docker buildx imagetools inspect ghcr.io/vintage007/term-code:0.2.0`: `linux/amd64` and `linux/arm64`. Without Docker, say that this was skipped.
 
-## 6. The number in the documentation
+## 7. The number in the documentation
 
-`git grep -nF 0.1.0 -- README.md docs` finds the old number. Change it in the commands that install or run the program. Leave the examples of tags in "New release" and the sentence about the `rc` suffix. Run the changed download commands from `README.md` in a temporary folder, then propose a PR through `open-pr`, titled `docs: …`. It makes no new candidate, because the version is already released.
+`git grep -nF 0.1.0 -- README.md docs` finds the old number. Change it in the commands that install or run the program. Leave the examples of tags in "New release" and the sentence about the `rc` suffix. Run the changed download commands from `README.md` in a temporary folder, then propose a PR through `open-pr`, titled `docs: …`. It makes no new candidate, because the version is already released. Now the user can also merge the PRs that waited in step 5.
 
 ## When something fails
 
 | What happened | What to do |
 |---|---|
-| a job had no machine ("The job was not acquired by Runner" under `ANNOTATIONS`) | nothing; `rerun` repeats it, so look at `attempt` again after two minutes. After the third attempt: `gh run rerun <id> --failed` |
+| a job had no machine ("The job was not acquired by Runner" under `ANNOTATIONS`) | in `checks` nothing; `rerun` repeats it, so look at `attempt` again after two minutes. After the third attempt, or in `release`: `gh run rerun <id> --failed`. `rerun` did not react to the release of `v0.2.0-rc1`, most likely because a workflow had started it: GitHub starts nothing after events caused by `GITHUB_TOKEN` |
 | `verify` stops at `make audit` | a vulnerability published after the checks; update the dependency in a PR, and its merge makes the next candidate |
 | a test of the packages or the image | read `gh run view <id> --log-failed`, and the table on the page of the run for the system. Fix it in a PR. Do not rerun it in the hope that it passes |
 | the tag exists, but its release has not started | with consent, `gh workflow run release.yml --ref <tag>` |
