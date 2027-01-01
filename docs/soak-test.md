@@ -48,7 +48,8 @@ Every run has its own folder in `logs/`, named after its start. Git ignores `log
 |---|---|
 | `report.md` | the summary; updated every 5 minutes, so you can read it during the test |
 | `actions.jsonl` | every action: its result, duration and the number of log entries that it caused |
-| `metrics.jsonl` | memory, processes and open files of the program, every minute |
+| `load.html` | charts of the processor, memory, disk and network; open it in a browser |
+| `metrics.jsonl` | the numbers from the charts, processes and open files of the program, every 10 seconds |
 | `failures/` | for every failed action: the screen, the state of the repository, the settings and the last log entries |
 | `term-code/` | the [logs of the program](logs.md) at the `trace` level, together with every key |
 
@@ -62,6 +63,20 @@ An action also fails when the program writes nothing about it in its log.
 
 What the earlier runs found, and what we learned from them: [docs/soak-tests](soak-tests/README.md). Add every long run there.
 
+### Load
+
+`load.html` shows how the program behaves under load. It is updated together with `report.md`, so reload it during the test. It is a single file and connects to nothing.
+
+- **The numbers are those from `docker stats` and Docker Desktop**: processor, memory, disk and network of the whole container. 100% of the processor is one whole core, so a container without a limit can use more than 100%.
+- **The client and the server are also shown separately**, because the tester works in the same container. Move the mouse over a chart to see the tester and the rest: Git, ripgrep and the shell.
+- **The memory of the client and the server together can be higher than that of the container.** Each of them includes about 50 MB of the program file of Node, which they share and which Docker does not count.
+- **The gray background is the fast pace.** Compare it with the pace of a person, and the longest wait with the use of the processor at the same moment.
+- **Time range** shows a single hour, with a point for every 10 seconds. With the whole of a long test one point is the average of a longer time, so short peaks look lower.
+- **The network is always 0**, because the container has none.
+- **On a Mac the disk does not include `logs/`**, because that folder is outside the virtual machine with Docker.
+
+To see how the program works on a weak computer, limit the processor, for example `SOAK_CPUS=0.5 make soak`. This limits the time, not the number of cores: two processes can still work at the same moment, and then both wait. The chart shows the limit as a dashed line.
+
 ## Options
 
 Set them as environment variables before the command, for example `SOAK_HOURS=24 make soak`:
@@ -72,6 +87,7 @@ Set them as environment variables before the command, for example `SOAK_HOURS=24
 | `SOAK_PACE` | `mixed` | `person`: only at the pace of a person; `burst`: only as fast as possible |
 | `SOAK_SEED` | random | the number from an earlier report repeats the same choices; the course may still differ, because it also depends on time |
 | `SOAK_ONLY` | all | only actions whose name matches this regular expression, for example `^git` |
+| `SOAK_CPUS` | no limit | how much of the processor the container may use: `1` is one core, `0.5` half of it |
 | `SOAK_TOUR` | off | `1`: every action once, then the end; with `SOAK_PACE=burst` it takes less than a minute |
 
 ## Adding an action

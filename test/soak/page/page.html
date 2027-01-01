@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<!-- The results are private, so the page cannot connect to anything. -->
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" />
+		<title>Load during the soak test of term-code</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--page: light-dark(#f9f9f9, #0b0b0b);
+				--surface: light-dark(#ffffff, #191919);
+				--border: light-dark(rgb(11 11 11 / 10%), rgb(255 255 255 / 10%));
+				--text: light-dark(#191919, #efefef);
+				--text-secondary: light-dark(#666666, #9c9c9c);
+				--grid: light-dark(#e7e7e7, #303030);
+				--axis: light-dark(#c2c2c2, #474747);
+				--burst: light-dark(rgb(11 11 11 / 8%), rgb(255 255 255 / 10%));
+				--series-1: light-dark(#257de0, #338ced);
+				--series-2: light-dark(#f47230, #e76624);
+				--series-3: light-dark(#00b894, #00a888);
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0 auto;
+				padding: 24px;
+				max-width: 1280px;
+				background: var(--page);
+				color: var(--text);
+				font:
+					14px/1.45 system-ui,
+					-apple-system,
+					'Segoe UI',
+					sans-serif;
+			}
+			h1 {
+				margin: 0 0 4px;
+				font-size: 22px;
+			}
+			h2 {
+				margin: 0;
+				font-size: 15px;
+			}
+			p {
+				margin: 0;
+				color: var(--text-secondary);
+				overflow-wrap: anywhere;
+			}
+			.controls {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px 24px;
+				margin: 20px 0 12px;
+				color: var(--text-secondary);
+			}
+			select {
+				margin-left: 6px;
+				padding: 4px 8px;
+				border: 1px solid var(--axis);
+				border-radius: 6px;
+				background: var(--surface);
+				color: var(--text);
+				font: inherit;
+			}
+			.key {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+			}
+			.key i {
+				width: 16px;
+				height: 2px;
+				border-radius: 1px;
+			}
+			.key i.band {
+				height: 14px;
+				border: 1px solid var(--grid);
+				background: var(--burst);
+			}
+			.tiles,
+			.charts {
+				display: grid;
+				gap: 12px;
+			}
+			.tiles {
+				grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+				margin-bottom: 12px;
+			}
+			.charts {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+			.tile,
+			.chart,
+			details {
+				padding: 14px 16px;
+				border: 1px solid var(--border);
+				border-radius: 10px;
+				background: var(--surface);
+			}
+			.tile strong {
+				display: block;
+				font-size: 26px;
+				font-weight: 600;
+				line-height: 1.3;
+			}
+			.chart {
+				grid-column: 1 / -1;
+			}
+			.chart.half {
+				grid-column: auto;
+			}
+			@media (max-width: 760px) {
+				.chart.half {
+					grid-column: 1 / -1;
+				}
+			}
+			.legend {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px 16px;
+				margin-top: 6px;
+				color: var(--text-secondary);
+			}
+			.plot {
+				position: relative;
+				margin-top: 6px;
+			}
+			svg {
+				display: block;
+				width: 100%;
+				/* The last label on the time axis may be wider than the margin. */
+				overflow: visible;
+				outline-offset: 4px;
+			}
+			svg text {
+				fill: var(--text-secondary);
+				font-size: 12px;
+				font-variant-numeric: tabular-nums;
+			}
+			.line {
+				fill: none;
+				stroke-width: 2;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+			.limit {
+				stroke: var(--text-secondary);
+				stroke-width: 1.5;
+				stroke-dasharray: 6 4;
+			}
+			.tooltip {
+				position: absolute;
+				top: 0;
+				z-index: 1;
+				padding: 8px 10px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: var(--surface);
+				box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+				font-size: 13px;
+				white-space: nowrap;
+				pointer-events: none;
+			}
+			.tooltip .key {
+				display: flex;
+				color: var(--text-secondary);
+			}
+			.tooltip b {
+				color: var(--text);
+			}
+			details {
+				margin-top: 12px;
+				overflow-x: auto;
+			}
+			summary {
+				cursor: pointer;
+			}
+			table {
+				margin-top: 10px;
+				border-collapse: collapse;
+				font-size: 13px;
+				font-variant-numeric: tabular-nums;
+			}
+			th,
+			td {
+				padding: 4px 12px 4px 0;
+				border-bottom: 1px solid var(--grid);
+				text-align: right;
+				white-space: nowrap;
+			}
+			th {
+				color: var(--text-secondary);
+				font-weight: 500;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Load during the soak test of term-code</h1>
+		<p id="description"></p>
+		<div class="controls">
+			<label>Time range<select id="range"></select></label>
+			<span class="key"><i class="band"></i>Fast pace; the rest is the pace of a person</span>
+			<span id="resolution"></span>
+		</div>
+		<div class="tiles" id="tiles"></div>
+		<div class="charts" id="charts"></div>
+		<details>
+			<summary>The same numbers in a table</summary>
+			<table id="table"></table>
+		</details>
+		<script>
+			// `loadPage.ts` puts the data here, and `scripts/build-soak.mjs` the script below.
+			const DATA = 'DATA';
+			/* SCRIPT */
+		</script>
+	</body>
+</html>
