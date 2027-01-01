@@ -211,10 +211,16 @@ export class HistoryView extends Disposable implements ListView {
 		}
 	}
 
-	private async expand(row: HistoryRow): Promise<void> {
-		if (row.kind === 'header') {
+	/** Expands the whole section. */
+	open(): void {
+		if (!this.isExpanded) {
 			this.changeList(() => this.list.setOpen(true));
 			this.sync();
+		}
+	}
+	private async expand(row: HistoryRow): Promise<void> {
+		if (row.kind === 'header') {
+			this.open();
 		} else if (row.kind === 'commit' || row.kind === 'comparison') {
 			this.changeList(() => this.list.expand(row));
 			const changes = await this.load(row.range);
