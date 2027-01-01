@@ -1006,8 +1006,7 @@ export class Workbench extends Disposable {
 		this.recentFiles = [];
 		// Before the tree is loaded, because the project may hide some files.
 		await this.settings.setFolder(folder);
-		const explorer =
-			folder && new Explorer(folder, this.connection.files, this.explorerExcludes, error => this.notify('error', error.message));
+		const explorer = folder && new Explorer(folder, this.connection.files, this.explorerExcludes, error => this.reportError(error));
 		this.openedFolder.value = explorer;
 		this.git.setFolder(folder);
 		this.timeline.setFile(undefined);
@@ -2211,7 +2210,7 @@ export class Workbench extends Disposable {
 	private run(action: Promise<unknown>): void {
 		void action.catch(error => this.reportError(error));
 	}
-	/** The user canceling, e.g. at a password question, is not an error. */
+	/** The user canceling, e.g. at a password question, is not an error, and neither is quitting before everything is loaded. */
 	private reportError(error: Error): void {
 		if (!isCancellationError(error)) {
 			this.fail(error.message);

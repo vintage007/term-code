@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
+import { stopsDrawing } from './gitHarness.js';
 import { App, createFixture, KEY, withApp } from './harness.js';
 
 const read = (file: string): string => fs.readFileSync(file, 'utf8');
@@ -123,6 +124,25 @@ describe('window', { concurrency: 4 }, () => {
 			}
 		});
 	});
+
+	it('a folder deleted together with what was expanded in it disappears without an error', () =>
+		withApp({ 'src/lib/a.txt': 'raz', 'src/b.txt': 'dwa', 'c.txt': 'trzy' }, async (app, { file }) => {
+			const isShown = (name: string): boolean => app.screen.some(line => new RegExp(`^.{6} *${name} *│`).test(line));
+			await app.press(KEY.ctrl('p') + 'src/lib/a.txt' + KEY.enter, /1 {2}raz/);
+			await app.until(() => isShown('⌄ lib'), 'expanded folder');
+			await app.press(KEY.ctrl('w'), 'Show All Commands');
+			// Watching files on macOS starts with a delay.
+			await new Promise(resolve => setTimeout(resolve, 300));
+			fs.rmSync(file('src'), { recursive: true });
+			await app.until(() => !isShown('src') && isShown('c.txt'), 'the folder disappears');
+			await stopsDrawing(app);
+			assert.doesNotMatch(app.output, /nonexistent/);
+			fs.mkdirSync(file('src/lib'), { recursive: true });
+			fs.writeFileSync(file('src/lib/nowy.txt'), 'nowy');
+			await app.until(() => isShown('› src'), 'the folder is back');
+			await app.press(KEY.ctrl('p') + 'src/lib/nowy.txt' + KEY.enter, /1 {2}nowy/);
+			await app.until(() => isShown('⌄ lib'), 'expanded again');
+		}));
 
 	it('switches and closes tabs', () =>
 		withApp({ 'a.txt': 'AAA', 'b.txt': 'BBB' }, async app => {

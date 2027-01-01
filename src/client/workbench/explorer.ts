@@ -2,7 +2,14 @@ import { Disposable, DisposableStore, Emitter, type IDisposable, type URI } from
 import type { NameEdit } from '../files/nameEdit.js';
 import { ListViewport, type ListView } from './list.js';
 import { evaluateExcludeTreeEntry, type parseExcludeExpression } from '../../upstream/settings.js';
-import { compareFileNames, FileChangeType, type FileChangesEvent, type IFileService } from '../../upstream/remote.js';
+import {
+	compareFileNames,
+	FileChangeType,
+	FileOperationError,
+	FileOperationResult,
+	type FileChangesEvent,
+	type IFileService,
+} from '../../upstream/remote.js';
 
 /** Rules that say what the tree does not show. */
 export type ExplorerExcludes = ReturnType<typeof parseExcludeExpression>;
@@ -243,8 +250,12 @@ export class Explorer extends Disposable implements ListView {
 				this.forget(removed, item);
 			}
 		} catch (error) {
-			item.isExpanded = false;
-			this.reportError(error);
+			this.collapse(item);
+			const isGone = error instanceof FileOperationError && error.fileOperationResult === FileOperationResult.FILE_NOT_FOUND;
+			// A deleted folder disappears from the tree by itself, when its parent is loaded.
+			if (!isGone || item === this.root) {
+				this.reportError(error);
+			}
 		}
 		this.didChange.fire();
 	}
