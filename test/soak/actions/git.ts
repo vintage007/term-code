@@ -374,8 +374,14 @@ export const GIT_ACTIONS = defineActions([
 		name: 'git: browse the history',
 		weight: 5,
 		run: async session => {
-			const { user } = session;
+			const { user } = session,
+				showsCommitChange = (): boolean => /\([0-9a-f]{7}\)/.test(user.activeTab ?? '');
 			await ensureClean(session);
+			// A change left open by this action would pass for the one opened below, and a menu that opened later would take the next keys.
+			while (showsCommitChange()) {
+				const shown = user.activeTab;
+				await user.press(KEY.ctrl('w'), () => user.activeTab !== shown, 'closed change');
+			}
 			// The header is not visible when the list is scrolled.
 			await user.press(OPEN_HISTORY, /[◉●]|› GRAPH/, 'history');
 			if (user.has('› GRAPH')) {
@@ -386,11 +392,7 @@ export const GIT_ACTIONS = defineActions([
 			await user.press([KEY.home, KEY.down, KEY.enter], () => true);
 			// On a file `Space` shows what the commit changed in it, and on a commit it opens a menu, in which other keys would do something.
 			const hasMenu = (): boolean => user.has('│ Copy Commit ID');
-			await user.press(
-				[KEY.down, ' '],
-				() => hasMenu() || /\([0-9a-f]{7}\)/.test(user.activeTab ?? ''),
-				'a change or the menu of a commit',
-			);
+			await user.press([KEY.down, ' '], () => hasMenu() || showsCommitChange(), 'a change or the menu of a commit');
 			if (hasMenu()) {
 				await user.press('\x1b[27u', () => !hasMenu(), 'closed menu');
 			}

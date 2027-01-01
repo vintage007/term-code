@@ -62,6 +62,17 @@ export class Project {
 	read(file: string): string {
 		return fs.readFileSync(this.path(file), 'utf8');
 	}
+	/** Git removes a file for a moment before it writes the new content, so a file that is missing now is not a mistake. */
+	contains(file: string, content: string): boolean {
+		try {
+			return this.read(file) === content;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+				return false;
+			}
+			throw error;
+		}
+	}
 	write(file: string, content: string): void {
 		fs.mkdirSync(path.dirname(this.path(file)), { recursive: true });
 		fs.writeFileSync(this.path(file), content);

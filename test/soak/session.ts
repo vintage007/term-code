@@ -211,7 +211,7 @@ export class Session {
 	async replaceContent(file: string, content: string): Promise<void> {
 		// Before the save, because the content may be the settings themselves.
 		const expected = this.saved(content);
-		if (this.project.exists(file) && this.project.read(file) === expected) {
+		if (this.project.contains(file, expected)) {
 			// There would be nothing to wait for.
 			return;
 		}
@@ -222,10 +222,7 @@ export class Session {
 	/** Waits until a file has the content, because the program saves it in the background. */
 	async untilContent(file: string, content: string): Promise<void> {
 		const { project, user } = this;
-		await user.until(
-			() => project.exists(file) && project.read(file) === content,
-			`content of ${file}: ${JSON.stringify(content.slice(0, 500))}`,
-		);
+		await user.until(() => project.contains(file, content), `content of ${file}: ${JSON.stringify(content.slice(0, 500))}`);
 	}
 
 	/** What saving makes of the content with the current settings. */

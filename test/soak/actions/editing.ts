@@ -6,6 +6,8 @@ const COMMENT = '\x1f',
 	MOVE_LINE_DOWN = '\x1b[1;3B',
 	SELECT_NEXT_OCCURRENCE = KEY.ctrl('k') + 'd';
 const LARGE_LINES = 5_000;
+/** Clicks at the same place less than 400 ms apart count as one series. */
+const MULTI_CLICK_MS = 450;
 
 interface Edit {
 	readonly name: string;
@@ -93,6 +95,8 @@ const EDITS: readonly Edit[] = [
 		before: 'raz srodek dwa\n',
 		after: 'raz inny dwa\n',
 		run: async ({ user }) => {
+			// The same click as a moment ago would be the third one in a row, and that selects the whole line.
+			await new Promise(resolve => setTimeout(resolve, MULTI_CLICK_MS));
 			await user.press(MOUSE.doubleClick(user.app.find('srodek', 1)), '(6 selected)');
 			await user.send('inny');
 		},
@@ -121,6 +125,27 @@ export const EDITING_ACTIONS = defineActions([
 			// `Escape` closes suggestions of the indentation: the new line starts at the beginning.
 			await user.send(KEY.ctrlHome, line, KEY.enter);
 			await session.save(file, session.saved(`${line}\n${before}`));
+		},
+	},
+	{
+		name: 'editing: undo in a file that was closed and opened again',
+		weight: 3,
+		run: async session => {
+			const { project, random, user } = session,
+				file = random.pick(project.editable),
+				before = project.read(file),
+				line = project.line();
+			await session.open(file);
+			await user.send(KEY.ctrlHome, line, KEY.enter);
+			await session.save(file, session.saved(`${line}\n${before}`));
+			const shown = user.activeTab;
+			await user.press(KEY.ctrl('w'), () => user.activeTab !== shown, 'closed file');
+			await session.open(file);
+			// There is nothing to undo, so only the letter typed after that and deleted again shows that the program still works.
+			await user.send(KEY.ctrl('z'), KEY.ctrlHome);
+			await user.press('X', () => !user.isSaved, 'changed file');
+			await user.press(KEY.backspace + KEY.ctrl('s'), () => user.isSaved, 'saved file');
+			checkEqual(project.read(file), session.saved(`${line}\n${before}`), 'the content of the file');
 		},
 	},
 	...EDITS.map(({ name, extension = 'txt', before, after, run }): Action => ({
