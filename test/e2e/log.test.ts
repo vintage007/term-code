@@ -62,7 +62,9 @@ describe('log', () => {
 				await app.press(KEY.shiftTab + KEY.shiftTab + 'sekretny opis', 'sekretny opis');
 				await app.press(run('git commit all'), 'Committed: sekretny opis');
 				await app.press(run('git checkout to') + 'nowa', 'Create new branch...');
-				await app.press(KEY.enter, () => current(repository) === 'nowa', 'new branch');
+				// Git itself is ready earlier, and then the server might not write the entry before the exit.
+				await app.press(KEY.enter, () => app.status.includes('⎇ nowa'), 'new branch');
+				assert.equal(current(repository), 'nowa');
 				await quit(app);
 				const server = readLogs(logs(fixture), 'server');
 				assert.match(server, /\[info\] git\.commit \{"folder":"[^"]+","all":true,"amend":false,"ms":\d+\}/);
