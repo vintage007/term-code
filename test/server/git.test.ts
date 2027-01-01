@@ -7,7 +7,7 @@ import { startLocalServer, type LocalServer } from '../../src/cli/serverProcess.
 import { connect, type ServerConnection } from '../../src/client/connection.js';
 import { toChanges } from '../../src/server/git.js';
 import type { GitChange, GitChannelCommands, GitRepositoryStatus, GitState } from '../../src/shared/protocol.js';
-import { createRepository, type TestRepository } from '../gitRepository.js';
+import { createRepository, createScript, type TestRepository } from '../gitRepository.js';
 
 const summary = ({ group, type, path: file, originalPath }: GitChange): string =>
 	`${group} ${type} ${originalPath ? `${originalPath} -> ` : ''}${file}`;
@@ -229,6 +229,22 @@ describe('Git on the server', () => {
 			repository.git('config', '--unset', 'user.email');
 			repository.write('a.txt', 'zmiana\n');
 			await assert.rejects(git('commit', { message: 'x', all: true }), /Make sure you configure your "user.name" and "user.email" in git/);
+		});
+
+		it('says what to do when GPG has nowhere to ask for a passphrase', async () => {
+			const gpg = createScript(
+				'gpg',
+				'cat > /dev/null\necho "[GNUPG:] PINENTRY_LAUNCHED 1 curses" >&2\necho "gpg: signing failed: Inappropriate ioctl for device" >&2\nexit 2',
+			);
+			try {
+				repository.git('config', 'gpg.program', gpg.file);
+				repository.git('config', 'commit.gpgSign', 'true');
+				repository.write('a.txt', 'zmiana\n');
+				await assert.rejects(git('commit', { message: 'x', all: true }), /sign anything in a terminal first/);
+				assert.equal(repository.git('rev-list', '--count', 'HEAD').trim(), '1');
+			} finally {
+				gpg.remove();
+			}
 		});
 
 		it('a commit stopped from outside does not pass for a successful one', async () => {

@@ -32,6 +32,18 @@ describe('recognizing questions from Git and SSH', () => {
 			"Enter passphrase for key '/home/ja/.ssh/id_ed25519': ",
 			{ kind: 'password', title: "Enter passphrase for key '/home/ja/.ssh/id_ed25519'", placeholder: 'Passphrase' },
 		],
+		[
+			'Enter PIN for ECDSA-SK key /home/ja/.ssh/id_ecdsa_sk: ',
+			{ kind: 'password', title: 'Enter PIN for ECDSA-SK key /home/ja/.ssh/id_ecdsa_sk', placeholder: 'PIN' },
+		],
+		[
+			'Confirm user presence for key ECDSA-SK SHA256:abc',
+			{
+				kind: 'touch',
+				title: 'Confirm user presence for key ECDSA-SK SHA256:abc',
+				placeholder: 'Touch your security key, or press Escape to cancel',
+			},
+		],
 		// An unknown question may concern a password, so the answer is not visible.
 		['Verification code: ', { kind: 'password', title: 'Verification code', placeholder: '' }],
 		['Username or password? ', { kind: 'text', title: 'Username or password?', placeholder: 'Username' }],

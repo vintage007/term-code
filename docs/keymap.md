@@ -475,6 +475,16 @@ When the server asks for something, a field appears at the top of the window. Ty
 - **GitLab and GitHub** usually do not accept the account password. Paste an access token into the password field.
 - **The program remembers nothing.** To avoid typing the password every time, use `ssh-agent` or the Git setting `credential.helper`. On a Mac, Git usually saves the password in the keychain by itself.
 - **The first connection over SSH** requires approval: compare the fingerprint with the one given by the server's administrator, choose "yes" with the arrow and press `Enter`. `Enter` alone means "no".
+- **A hardware key (FIDO):** when the program says "Touch your security key", touch it. `Enter` does nothing there, and `Escape` stops the pull or push. If the key has a PIN, a field for it appears first.
+
+### Signed commits and tags
+
+The program signs commits and tags when your Git settings say so (`commit.gpgSign`, `tag.gpgSign`).
+
+- **An SSH key:** if it has a passphrase, a field appears at the top of the window.
+- **A hardware key (FIDO):** the button shows "Committing..." until you touch the key. SSH does not pass on any other sign, so look at the key: it usually blinks.
+- **A GPG key:** the program cannot ask for its passphrase. If you see "Git can't sign", open the terminal (`Ctrl+J`), type `export GPG_TTY=$(tty); echo | gpg --clearsign`, enter the passphrase and make the commit again. GPG remembers the passphrase for some time, usually 10 minutes from the last use.
+- **A signed tag needs a message**, so do not leave that field empty.
 
 ### When there is a conflict
 

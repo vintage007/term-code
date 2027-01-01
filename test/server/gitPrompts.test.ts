@@ -6,6 +6,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import type { GitPromptEvent } from '../../src/shared/protocol.js';
 import { createScript } from '../gitRepository.js';
 import { serveRepository, type HttpRepository } from '../httpRepository.js';
+import { isRunning } from '../isRunning.js';
 import { GitServer, type Workspace } from './gitHarness.js';
 
 describe('questions from Git and SSH', () => {
@@ -156,6 +157,18 @@ describe('questions from Git and SSH', () => {
 			useSsh('ask pierwsze & wait $!; "$SSH_ASKPASS" drugie; exit 255');
 			await assert.rejects(fetch(), isRefusal);
 			assert.deepEqual(questions(), ['pierwsze']);
+		});
+
+		it('a refusal also stops SSH, which may be waiting for a hardware key', async () => {
+			useSsh('echo $$ > "$0.pid"\n"$SSH_ASKPASS" "Confirm user presence"\nexec sleep 60');
+			const command = work.repository.git('config', 'core.sshCommand').trim();
+			await assert.rejects(fetch(), isRefusal);
+			const pid = Number(fs.readFileSync(`${command}.pid`, 'utf8')),
+				deadline = Date.now() + 5_000;
+			while (isRunning(pid)) {
+				assert.ok(Date.now() < deadline, 'SSH is still running');
+				await new Promise(resolve => setTimeout(resolve, 5));
+			}
 		});
 
 		it('closes a question when the answer is no longer needed', async () => {

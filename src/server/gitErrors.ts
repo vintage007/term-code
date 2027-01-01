@@ -17,6 +17,15 @@ const MESSAGES: Readonly<Record<string, string>> = {
 	[GitErrorCodes.ForcePushWithLeaseRejected]: FORCE_PUSH_REJECTED,
 	[GitErrorCodes.ForcePushWithLeaseIfIncludesRejected]: FORCE_PUSH_REJECTED,
 };
+/** Errors that Git describes in words that do not say what to do. */
+const EXPLANATIONS: readonly (readonly [pattern: RegExp, message: string])[] = [
+	[
+		// GPG asks with its own program, which has no screen here. An older Git does not pass the reason on.
+		/^gpg: signing failed: (Inappropriate ioctl for device|No pinentry)|^error: gpg failed to sign the data$/m,
+		"Git can't sign. If your key has a passphrase, sign anything in a terminal first, so that GPG remembers it.",
+	],
+	[/^fatal: no tag message\?/m, 'Your Git settings sign every tag, and a signed tag needs a message.'],
+];
 const PUSH_REJECTED = 'Can\'t push refs to remote. Try running "Pull" first to integrate your changes.';
 
 /** The protocol passes only the message on to the client, and the reason is in what Git printed. */
@@ -27,7 +36,7 @@ export function readableError(error: unknown): unknown {
 	const { stdout = '', stderr = '' } = error;
 	// The next conflict during a rebase has no code of its own in VS Code.
 	const code = error.gitErrorCode ?? (/^CONFLICT \(/m.test(stdout) ? GitErrorCodes.Conflict : ''),
-		message = MESSAGES[code];
+		message = MESSAGES[code] ?? EXPLANATIONS.find(([pattern]) => pattern.test(stderr))?.[1];
 	if (message) {
 		return new Error(message, { cause: error });
 	}
@@ -39,6 +48,6 @@ export function readableError(error: unknown): unknown {
 	const lines = `${stderr}\n${stdout}`
 		.split(/[\r\n]+/)
 		.map(line => line.trim().replace(/^(error|fatal): /, ''))
-		.filter(line => line && !line.startsWith('hint:'));
+		.filter(line => line && !/^(hint:|\[GNUPG:\])/.test(line));
 	return new Error(`Git: ${withoutPassword(lines.join(' ')).slice(0, MAX_ERROR_LENGTH) || error.message}`, { cause: error });
 }

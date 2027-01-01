@@ -200,7 +200,7 @@ export async function pull(
 	repository: Repository,
 	{ mode, evenIfRebased }: Omit<GitPull, 'folder'>,
 ): Promise<GitChannelCommands['pull']['result']> {
-	const { upstream } = await connectedBranch(repository);
+	const { name, upstream } = await connectedBranch(repository);
 	if (!evenIfRebased && (await isMaybeRebased(repository))) {
 		return 'maybeRebased';
 	}
@@ -209,15 +209,35 @@ export async function pull(
 		await repository.merge('@{upstream}');
 		return 'done';
 	}
+	// An older Git merges without a word when the settings do not say how to join the commits.
+	const mustAsk =
+		mode === 'default' && repository.git.compareGitVersionTo(GIT_THAT_ASKS_HOW_TO_JOIN) < 0 && !(await saysHowToJoin(repository, name));
 	try {
-		await repository.pull(mode === 'rebase', upstream.remote, upstream.name);
+		await (mustAsk
+			? repository.exec(['pull', '--ff-only', upstream.remote, upstream.name])
+			: repository.pull(mode === 'rebase', upstream.remote, upstream.name));
 		return 'done';
 	} catch (error) {
-		if (error instanceof GitError && /Need to specify how to reconcile divergent branches/.test(error.stderr ?? '')) {
+		const refusal = mustAsk ? /Not possible to fast-forward/ : /Need to specify how to reconcile divergent branches/;
+		if (error instanceof GitError && refusal.test(error.stderr ?? '')) {
 			return 'diverged';
 		}
 		throw error;
 	}
+}
+
+const GIT_THAT_ASKS_HOW_TO_JOIN = '2.33';
+/** The settings that a newer Git looks at before it refuses to choose between a merge and a rebase. */
+async function saysHowToJoin(repository: Repository, branch: string): Promise<boolean> {
+	const isSet = await Promise.all(
+		['pull.rebase', 'pull.ff', `branch.${branch}.rebase`].map(key =>
+			repository.exec(['config', '--get', key]).then(
+				() => true,
+				() => false,
+			),
+		),
+	);
+	return isSet.includes(true);
 }
 
 /** Corresponds to `checkIfMaybeRebased` from VS Code: the server has the same changes as here, but in different commits. */
@@ -236,10 +256,37 @@ export async function push(repository: Repository, overwriteBranch: string | und
 		// Someone changed the branch after the question, e.g. in the terminal, and the approval concerned the previous one.
 		throw new Error('The current branch has changed. Try again.');
 	}
-	// A "lease" alone would allow overwriting other people's commits that `fetch` downloaded but nobody included here.
-	// eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- VS Code stores values of this type as ordinary numbers.
-	const mode: ForcePushMode | undefined = isForced ? ForcePushMode.ForceWithLeaseIfIncludes : undefined;
-	await repository.push(upstream.remote, `refs/heads/${name}:refs/heads/${upstream.name}`, false, false, mode);
+	const refs = `refs/heads/${name}:refs/heads/${upstream.name}`;
+	if (isForced) {
+		const lease = { branch: upstream.name, expectedSha: await replaceableCommit(repository, name) };
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment -- VS Code stores values of this type as ordinary numbers.
+		const mode: ForcePushMode = ForcePushMode.ForceWithLease;
+		await repository.push(upstream.remote, refs, false, false, mode, false, lease);
+	} else {
+		await repository.push(upstream.remote, refs);
+	}
+}
+
+/** Enough for years of work on one branch. An older entry only means that the program refuses to replace the branch. */
+const MAX_REFLOG_ENTRIES = 10_000;
+/**
+ * The commit that the branch on the server may be replaced from: the last one known here, if this branch has ever contained it. Otherwise
+ * it is someone else's, downloaded by `fetch`, and a "lease" alone would delete it. `--force-if-includes` does the same, but Git older
+ * than 2.30 does not have it, and the commit could change between the check and the push.
+ */
+async function replaceableCommit(repository: Repository, branch: string): Promise<string> {
+	const local = `refs/heads/${branch}`,
+		read = async (args: string[], input?: string): Promise<string> => (await repository.exec(args, { input })).stdout.trim();
+	const commit = await read(['rev-parse', '--verify', `${branch}@{upstream}`]),
+		included = await read(['log', '--walk-reflogs', `--max-count=${MAX_REFLOG_ENTRIES}`, '--format=%H', local, '--']);
+	const revisions = [commit, `^${local}`, ...included.split('\n').flatMap(id => (id ? [`^${id}`] : []))];
+	if (await read(['rev-list', '--max-count=1', '--stdin'], `${revisions.join('\n')}\n`)) {
+		throw new GitError({
+			message: 'The branch on the server has commits that were never part of this branch',
+			gitErrorCode: GitErrorCodes.ForcePushWithLeaseIfIncludesRejected,
+		});
+	}
+	return commit;
 }
 
 export async function publish(repository: Repository, remote: string): Promise<void> {

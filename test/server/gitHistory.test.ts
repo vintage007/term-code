@@ -305,6 +305,17 @@ describe('commit history', () => {
 		});
 	});
 
+	it('does not open an editor when the settings demand a message for every tag', async () => {
+		const editor = createScript('editor', 'sleep 60');
+		try {
+			work.repository.git('config', 'core.editor', editor.file);
+			work.repository.git('config', 'tag.gpgSign', 'true');
+			await assert.rejects(work.run('createTag', { name: 'v1', message: undefined, commit: undefined }), /a signed tag needs a message/);
+		} finally {
+			editor.remove();
+		}
+	});
+
 	it('creates a tag with and without a message, and a branch and checkout work from the chosen commit', async () => {
 		const first = id();
 		work.commit('n.txt', 'n\n');

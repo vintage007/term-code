@@ -106,12 +106,13 @@ A classic terminal sends `Ctrl+[` and `Ctrl+Shift+[` the same way as `Escape`, a
 | Git: the list of branches | the last commit in the same line, and an exactly typed name is selected right away | a list item has one line; in VS Code a branch with a similar name may come first |
 | Git: a switch that would overwrite changes | also asks about files that Git does not track; `Force Checkout` discards only what is in the way | VS Code then shows a Git error, and `Force Checkout` discards all changes in the repository |
 | Git: stashing changes when switching | without asking for a message; if switching fails, the changes come back right away | fewer steps; in VS Code they would stay stashed |
+| Git: a tag without a message when `tag.gpgSign` is on | the program says that a message is needed | VS Code opens the message in an editor tab and waits until it is closed |
 | Git: commits on both sides | the program asks whether to merge or rebase | VS Code shows a Git error that tells you to change the settings |
 | Git: tags on `pull` | only those that concern the pulled commits, as in Git itself | VS Code pulls all of them and stops if one was moved on the server |
 | Git: the "…" menu in the view | none; the commands are in the palette (`F1`) | not done yet |
 | Git: refreshing the list | right after a change in an expanded folder, an open file or the `.git` folder, and the rest every few seconds, less often in a large repository; only when the list or a comparison is visible | VS Code watches all folders, which takes a lot of system resources on a server |
 | Git: approving a connection to a new SSH server | "no" is selected at the start, and the question contains the whole text from SSH | the question appears while you work, so an accidental `Enter` must not mean approval |
-| Git: the password of a GPG key | Git does not ask for it; a commit signed with such a key succeeds when the agent remembers the password | GPG asks with its own program on a screen occupied by the editor |
+| Git: the password of a GPG key | Git does not ask for it; a commit signed with such a key succeeds when the agent remembers the password, and otherwise the program says [what to do](keymap.md#signed-commits-and-tags) | GPG asks with its own program on a screen occupied by the editor |
 | Git: file names with a backslash | actions on such a file are rejected | VS Code turns this character into `/` and would change a different file |
 | Git: unstaging a renamed file | also unstages the deletion of the old one | in VS Code the old name stays on the list as deleted |
 | Git: reverting a commit and reset | "Revert Commit" and "Reset to Commit..." in the commit menu and in the palette | the author's preference; VS Code does not have them |
