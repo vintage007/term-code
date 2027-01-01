@@ -7,7 +7,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { PROGRAM, type Fixture } from '../e2e/harness.js';
+import { createNumberedFolder, PROGRAM, type Fixture } from '../e2e/harness.js';
 import { EDITING_ACTIONS } from './actions/editing.js';
 import { FILE_ACTIONS } from './actions/files.js';
 import { GIT_ACTIONS, TRUST } from './actions/git.js';
@@ -128,7 +128,7 @@ class Soak {
 		this.log = new ProgramLog(path.join(this.folder, 'term-code'));
 		fs.mkdirSync(work, { recursive: true });
 		// The harness of the end-to-end tests expects such folders. The home folder of the program is `root`.
-		const root = fs.realpathSync(fs.mkdtempSync(path.join(work, 'soak-')));
+		const root = createNumberedFolder(work, 'soak-');
 		this.fixture = { root, work: root, data: path.join(root, 'data'), file: name => path.join(root, name), remove: () => undefined };
 		for (const name of ['.bashrc', '.bash_profile']) {
 			fs.writeFileSync(path.join(root, name), PROMPT);
