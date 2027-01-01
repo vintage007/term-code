@@ -80,6 +80,7 @@ A classic terminal sends `Ctrl+[` and `Ctrl+Shift+[` the same way as `Escape`, a
 | Deleting a folder | right away, in place | VS Code moves it to `/tmp` and deletes it in the background: on a shared server the content would be visible there, and after quitting the program it would stay on the disk |
 | Changing the folder | terminals keep running, and new ones start in the new folder | closing them would stop the programs running in them |
 | Renaming or moving an open file | keeps unsaved changes but clears the undo history | VS Code ties that history to the file's location |
+| Opening a closed file again | starts with an empty undo history | not done yet; VS Code can still undo the changes from before the file was closed |
 | Typing a name in the Explorer | going to another place cancels the change | VS Code then confirms the name, and it is easy to leave the field by accident with a keyboard shortcut |
 | `↑` from the first item of the Explorer | selects the whole folder, like clicking an empty area | in VS Code only a click works |
 | The tab of an untitled file | always "Untitled-1" | VS Code shows the start of the content on it; not done yet |

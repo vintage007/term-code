@@ -4,7 +4,7 @@ import {
 	Emitter,
 	EndOfLinePreference,
 	PLAINTEXT_LANGUAGE_ID,
-	TextModel,
+	type TextModel,
 	URI,
 	type IEditorOptions,
 	type Range,
@@ -14,7 +14,7 @@ import { TerminalCodeEditor } from './codeEditor.js';
 import type { Languages } from './languages.js';
 import { optionsForTerminal } from './configuration.js';
 import { prepareForSaving } from './saveParticipants.js';
-import type { EditorServices } from './services.js';
+import { createModel, type EditorServices } from './services.js';
 
 /** The file on disk is newer than the version that was opened. */
 export class SaveConflictError extends Error {}
@@ -72,7 +72,7 @@ export class TextDocument extends Disposable {
 		const language = services.languages.createByFilepathOrFirstLine(uri, firstLine(text));
 		await languages.prepare(language.languageId);
 		const options = services.modelOptions.get(language.languageId, uri),
-			model = services.instantiation.createInstance(TextModel, text, language, options, uri);
+			model = createModel(services, text, language, options, uri);
 		return new TextDocument(uri, model, version, files, services);
 	}
 
@@ -80,7 +80,7 @@ export class TextDocument extends Disposable {
 	static createUntitled(name: string, files: IFileService, services: EditorServices): TextDocument {
 		const uri = URI.from({ scheme: Schemas.untitled, path: name });
 		const options = services.modelOptions.get(PLAINTEXT_LANGUAGE_ID, uri),
-			model = services.instantiation.createInstance(TextModel, '', PLAINTEXT_LANGUAGE_ID, options, uri);
+			model = createModel(services, '', PLAINTEXT_LANGUAGE_ID, options, uri);
 		return new TextDocument(uri, model, undefined, files, services);
 	}
 
@@ -92,7 +92,7 @@ export class TextDocument extends Disposable {
 		const language = this.services.languages.createByFilepathOrFirstLine(uri, firstLine(this.text));
 		await languages.prepare(language.languageId);
 		const options = this.services.modelOptions.get(language.languageId, uri),
-			model = this.services.instantiation.createInstance(TextModel, this.text, language, options, uri);
+			model = createModel(this.services, this.text, language, options, uri);
 		model.updateOptions(this.model.getOptions());
 		const document = new TextDocument(uri, model, written ? written.version : this.version, this.files, this.services);
 		if (written ? written.contentVersion !== this.model.getAlternativeVersionId() : this.isDirty) {

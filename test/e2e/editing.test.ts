@@ -70,6 +70,19 @@ describe('editing', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
+	it('a file opened again starts with an empty undo history', () =>
+		withApp({ 'a.txt': 'raz\n', 'b.txt': 'dwa\n' }, async (app, { file }) => {
+			await app.press(KEY.ctrl('p') + 'a.txt' + KEY.enter, /1 {2}raz/);
+			await app.press('X', () => app.tabs.includes('●'), 'changed file');
+			// The program learns about the save a moment after the file is on the disk, and until then closing would ask about the changes.
+			await app.press(KEY.ctrl('s'), () => !app.tabs.includes('●'), 'saved file');
+			assert.equal(read(file('a.txt')), 'Xraz\n');
+			await app.press(KEY.ctrl('w'), 'Show All Commands');
+			await app.press(KEY.ctrl('p') + 'a.txt' + KEY.enter, /1 {2}Xraz/);
+			await app.press(KEY.ctrl('z') + 'Y', /1 {2}YXraz/, 'there is nothing to undo, and the program keeps working');
+			await app.press(KEY.ctrl('z'), /1 {2}Xraz/);
+		}));
+
 	it('undo restores the selection and cursors from before the change, and redo those from after it', () =>
 		withApp(
 			{ 'a.txt': 'raz dwa\nraz dwa' },

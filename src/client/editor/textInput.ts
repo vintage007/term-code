@@ -11,7 +11,7 @@ import { fit, withTarget, type Row, type Span } from '../terminal/screen.js';
 import { ellipsize, sanitize } from '../terminal/text.js';
 import { TerminalCodeEditor, type EditorSettings } from './codeEditor.js';
 import type { RenderedView } from './renderer.js';
-import type { EditorServices } from './services.js';
+import { createModel, type EditorServices } from './services.js';
 
 const BACKGROUND = 'input.background';
 /** A field is meant to be just a field: no line number, sticky scroll or closing of brackets. */
@@ -52,7 +52,7 @@ class EditorInput extends Disposable {
 		settings: EditorSettings,
 	) {
 		super();
-		this.model = services.instantiation.createInstance(TextModel, '', PLAINTEXT_LANGUAGE_ID, MODEL_OPTIONS, null);
+		this.model = createModel(services, '', PLAINTEXT_LANGUAGE_ID, MODEL_OPTIONS, null);
 		// Disposal follows the order of registration: the editor must detach from the model before the model goes away.
 		this.editor = this._register(
 			new TerminalCodeEditor(this.model, services, {

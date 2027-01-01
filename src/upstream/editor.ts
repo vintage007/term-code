@@ -38,6 +38,7 @@ export {
 	type IIdentifiedSingleEditOperation,
 	type ICursorStateComputer,
 	type IModelDecorationsChangeAccessor,
+	type ITextModelCreationOptions,
 } from 'vs/editor/common/model.js';
 export { TextModel } from 'vs/editor/common/model/textModel.js';
 export { ILanguageFeaturesService } from 'vs/editor/common/services/languageFeatures.js';

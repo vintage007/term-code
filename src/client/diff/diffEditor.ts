@@ -4,7 +4,7 @@ import {
 	Position,
 	Range,
 	ScrollType,
-	TextModel,
+	type TextModel,
 	toDisposable,
 	type Selection,
 	type IEditorOptions,
@@ -16,7 +16,7 @@ import { carryFind } from '../editor/find.js';
 import type { Languages } from '../editor/languages.js';
 import type { RenderedView } from '../editor/renderer.js';
 import { optionsForTerminal } from '../editor/configuration.js';
-import type { EditorServices } from '../editor/services.js';
+import { createModel, type EditorServices } from '../editor/services.js';
 import type { Row, Span } from '../terminal/screen.js';
 import { breadcrumbs } from '../workbench/views.js';
 import { decorate, findDifferences, findGaps, type Difference, type Gap } from './differences.js';
@@ -111,7 +111,7 @@ export class DiffEditor extends Disposable {
 	private createModel(version: ReadOnlyVersion): TextModel {
 		const language = languageOf(version, this.services);
 		const options = this.services.modelOptions.get(language.languageId, version.uri);
-		return this.services.instantiation.createInstance(TextModel, version.text, language, options, version.uri);
+		return createModel(this.services, version.text, language, options, version.uri);
 	}
 
 	private createEditor(side: Side, model: TextModel, { readOnly } = { readOnly: true }): TerminalCodeEditor {
