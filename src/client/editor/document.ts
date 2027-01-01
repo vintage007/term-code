@@ -43,6 +43,7 @@ export class TextDocument extends Disposable {
 	readonly onDidChangeState = this.didChangeState.event;
 	private savedVersion: number;
 	private saving: Promise<void> = Promise.resolve();
+	private savesInProgress = 0;
 	private saveFailed = false;
 
 	private constructor(
@@ -130,9 +131,13 @@ export class TextDocument extends Disposable {
 
 	/** Saves run one after another, so that older content does not overwrite newer. */
 	save(options: SaveOptions = {}): Promise<void> {
-		const save = this.saving.then(() => this.write(options));
+		this.savesInProgress++;
+		const save = this.saving.then(() => this.write(options)).finally(() => this.savesInProgress--);
 		this.saving = save.catch(() => undefined);
 		return save;
+	}
+	get isSaving(): boolean {
+		return this.savesInProgress > 0;
 	}
 
 	/** Finishes when no save is in progress. */

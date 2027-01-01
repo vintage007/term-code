@@ -39,6 +39,30 @@ describe('window', { concurrency: 4 }, () => {
 			{ target: 'a.txt' },
 		));
 
+	it('closes a file whose saving is in progress without asking', () =>
+		withApp(
+			{ 'a.txt': 'raz' },
+			async (app, { file }) => {
+				await app.until('Ln 1, Col 1');
+				await app.press('X' + KEY.ctrl('s') + KEY.ctrl('w'), 'Show All Commands');
+				assert.equal(read(file('a.txt')), 'Xraz');
+				assert.doesNotMatch(app.output, /Do you want to save/);
+			},
+			{ target: 'a.txt' },
+		));
+
+	it('asks when something was typed after the saving started', () =>
+		withApp(
+			{ 'a.txt': 'raz' },
+			async (app, { file }) => {
+				await app.until('Ln 1, Col 1');
+				await app.press('X' + KEY.ctrl('s') + 'Y' + KEY.ctrl('w'), 'Do you want to save the changes you made to a.txt?');
+				await app.press(KEY.enter, 'Show All Commands');
+				assert.equal(read(file('a.txt')), 'XYraz');
+			},
+			{ target: 'a.txt' },
+		));
+
 	it('saves on exit and leaves the terminal and the system in order', () =>
 		withApp(
 			{ 'a.txt': 'raz' },
@@ -189,6 +213,10 @@ describe('window', { concurrency: 4 }, () => {
 				await app.press('X' + KEY.ctrl('s'), "Failed to save 'a.txt'");
 				await app.press(KEY.escape, () => !app.screen.join('').includes('Failed to save'));
 				assert.match(app.tabs, /●/, 'the changes stay in the editor');
+				await app.press(KEY.ctrl('s') + KEY.ctrl('w'), "Failed to save 'a.txt'", 'closing does not hide the reason');
+				await app.press(KEY.escape, () => !app.screen.join('').includes('Failed to save'));
+				assert.match(app.tabs, /●/, 'the file stays open');
+				assert.doesNotMatch(app.output, /Do you want to save/);
 			},
 			{ target: 'a.txt' },
 		),

@@ -15,7 +15,7 @@ import {
 	type IDialogService,
 	type IDisposable,
 } from '../../upstream/editor.js';
-import { QuickInputHideReason, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
+import { QuickInputHideReason, raceTimeout, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
 import { FileChangeType, FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
 import type { ILogService } from '../../upstream/log.js';
@@ -634,6 +634,19 @@ export class Workbench extends Disposable {
 			return true;
 		}
 		const document = documentOf(tab);
+		// As in VS Code, there is nothing to ask about when the changes are just being saved.
+		if (document?.isSaving) {
+			// Without an answer, e.g. after the server is killed, the question below lets the user close the file anyway.
+			const saved = document.whenSaved().then(() => true),
+				isFinished = await this.navigate(raceTimeout(saved, NAVIGATION_WAIT_MS));
+			if (isFinished && document.hasSaveFailed) {
+				// The user already sees the reason, or a question about the newer content on disk.
+				return false;
+			}
+			if (!this.tabs.includes(tab)) {
+				return true;
+			}
+		}
 		// A file that is also open on another tab stays in the program together with its changes, so there is nothing to ask about.
 		if (document?.isDirty && this.tabsOf(document).length === 1) {
 			// The question itself would take the focus from the file, so it would be saved anyway.
