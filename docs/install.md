@@ -32,7 +32,7 @@ Linux needs the glibc library 2.28 or newer, which means Debian 10, Ubuntu 20.04
 1. Copy the package and the checksums to the server:
 
    ```sh
-   scp term-code-0.1.0-linux-x64.tar.gz SHA256SUMS server:
+   scp term-code-0.2.0-linux-x64.tar.gz SHA256SUMS server:
    ```
 
 2. On the server, check that the file is intact. `OK` should appear next to the package name:
@@ -45,13 +45,13 @@ Linux needs the glibc library 2.28 or newer, which means Debian 10, Ubuntu 20.04
 
    ```sh
    mkdir -p ~/.local/opt ~/.local/bin
-   tar -xzf term-code-0.1.0-linux-x64.tar.gz -C ~/.local/opt
+   tar -xzf term-code-0.2.0-linux-x64.tar.gz -C ~/.local/opt
    ```
 
 4. Create a link to the program:
 
    ```sh
-   ln -sfn ~/.local/opt/term-code-0.1.0-linux-x64/bin/term-code ~/.local/bin/term-code
+   ln -sfn ~/.local/opt/term-code-0.2.0-linux-x64/bin/term-code ~/.local/bin/term-code
    ```
 
 5. Run it:
@@ -71,24 +71,24 @@ Linux needs the glibc library 2.28 or newer, which means Debian 10, Ubuntu 20.04
 Unpack the package with `tar`, as above. A package downloaded with a browser may be blocked, because macOS does not know its author. To remove the block, before unpacking:
 
 ```sh
-xattr -d com.apple.quarantine term-code-0.1.0-darwin-arm64.tar.gz
+xattr -d com.apple.quarantine term-code-0.2.0-darwin-arm64.tar.gz
 ```
 
 ## Docker image
 
-You can pull the image of a released version from the project's registry; then replace the name `term-code:0.1.0` in the commands below with the full one:
+You can pull the image of a released version from the project's registry; then replace the name `term-code:0.2.0` in the commands below with the full one:
 
 ```sh
-docker pull ghcr.io/vintage007/term-code:0.1.0
+docker pull ghcr.io/vintage007/term-code:0.2.0
 ```
 
 You can also build it yourself from the packages in `dist/`:
 
 ```sh
-make image      # creates term-code:0.1.0
+make image      # creates term-code:0.2.0
 ```
 
-To move it to a server without access to the registry, send it as a file: `docker save term-code:0.1.0 | ssh server docker load`. The image must match the server's architecture. `make image PLATFORMS=linux/amd64,linux/arm64` builds both at once.
+To move it to a server without access to the registry, send it as a file: `docker save term-code:0.2.0 | ssh server docker load`. The image must match the server's architecture. `make image PLATFORMS=linux/amd64,linux/arm64` builds both at once.
 
 Open the current folder:
 
@@ -98,7 +98,7 @@ docker run -it --rm \
   -e TERM -e COLORTERM \
   -v "$PWD":/work \
   -v term-code:/data \
-  term-code:0.1.0
+  term-code:0.2.0
 ```
 
 | Part of the command | What it is for |
@@ -108,7 +108,7 @@ docker run -it --rm \
 | `-v "$PWD":/work` | the folder you open; the program can access nothing else |
 | `-v term-code:/data` | settings, copies of unsaved files and [logs](logs.md), if you turn them on, are kept for next time |
 
-To open a file right away, add its name at the end, for example `term-code:0.1.0 README.md`.
+To open a file right away, add its name at the end, for example `term-code:0.2.0 README.md`.
 
 The `term-code` volume belongs to the user who ran the program first. Another person on the same server should use a different name, for example `-v term-code-anna:/data`.
 
