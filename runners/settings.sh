@@ -47,6 +47,7 @@ fail() {
 	exit 1
 }
 
+# Not with `tart get`: every command of Tart except `clone` and `pull` deletes an interrupted download, which could be continued.
 has_machine() {
-	tart get "$MACHINE_PREFIX$1" > /dev/null 2>&1
+	[ -d "$TART_HOME/vms/$MACHINE_PREFIX$1" ]
 }
