@@ -19,7 +19,7 @@ A permanent installation, a server without internet, updating, removing and Git 
 For Apple Silicon (M1 or newer) and macOS 13.5 or newer. Download the package, check that it is intact, unpack it and run it:
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 PACKAGE=term-code-$VERSION-darwin-arm64
 curl -fLO "https://github.com/vintage007/term-code/releases/download/v$VERSION/{$PACKAGE.tar.gz,SHA256SUMS}"
 shasum -a 256 --check --ignore-missing SHA256SUMS
@@ -34,7 +34,7 @@ macOS may block a package downloaded with a browser instead of `curl`: [how to u
 For x64 and arm64 with glibc 2.28 or newer, which means Debian 10, Ubuntu 20.04, RHEL 8 or newer. On an ARM processor (`uname -m` prints `aarch64`) replace `linux-x64` with `linux-arm64`.
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 PACKAGE=term-code-$VERSION-linux-x64
 curl -fLO "https://github.com/vintage007/term-code/releases/download/v$VERSION/{$PACKAGE.tar.gz,SHA256SUMS}"
 sha256sum --check --ignore-missing SHA256SUMS
@@ -52,7 +52,7 @@ docker run -it --rm \
   -e TERM -e COLORTERM \
   -v ~/project:/work \
   -v term-code:/data \
-  ghcr.io/vintage007/term-code:0.1.0
+  ghcr.io/vintage007/term-code:0.2.0
 ```
 
 The program sees only the folder given before `:/work`. Settings and copies of unsaved files stay in the `term-code` volume for next time. What each option does: [docs/install.md](docs/install.md#docker-image).
