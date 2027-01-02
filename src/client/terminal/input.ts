@@ -119,6 +119,17 @@ export class InputDecoder {
 		return this.buffer.length > 0 && !this.pasting;
 	}
 
+	/** What we hold is this whole chunk, so nothing came together with it. */
+	holdsOnly(chunk: string): boolean {
+		return this.buffer === chunk;
+	}
+
+	/** Together with this chunk, what we hold becomes a complete sequence. */
+	isCompletedBy(chunk: string): boolean {
+		const input = this.buffer + chunk;
+		return [CSI, SS3, LEGACY_MOUSE, STRING_SEQUENCE].some(sequence => sequence.test(input));
+	}
+
 	feed(data: string): InputEvent[] {
 		this.buffer += data;
 		return this.drain(false);
