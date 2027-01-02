@@ -129,6 +129,7 @@ The client (the interface) and the server (files, search, terminal, Git) are two
 | `licenses` | licenses of bundled programs whose packages do not include them |
 | `scripts` | installing Node, building the packages and testing them |
 | `.github` | GitHub Actions jobs |
+| `runners` | GitLab runners on a Mac: installation, configuration and [instructions](runners/README.md) |
 
 A package is the program from `out/`, Node, the native parts for one platform, and the licenses. The packages for all platforms come from one build, and the Docker image from the same packages.
 

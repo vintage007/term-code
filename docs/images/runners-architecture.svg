@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" font-family="Helvetica, Arial, sans-serif">
+<title>Architecture of the runners</title>
+<rect width="1120" height="760" fill="#ffffff"/>
+<text x="40" y="46" font-size="22" font-weight="700" fill="#1f2933" text-anchor="start">Runners of term-code: where the jobs run</text>
+<text x="40" y="70" font-size="13.5" font-weight="400" fill="#5b6770" text-anchor="start">The Mac asks GitLab for jobs. GitLab never connects to the Mac, so no port is open.</text>
+<rect x="40" y="100" width="300" height="400" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="60" y="128" font-size="17" font-weight="700" fill="#1f2933" text-anchor="start">GitLab</text>
+<text x="60" y="147" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">vintage-group/term-code, private</text>
+<rect x="60" y="164" width="260" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="190.0" y="192.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Repository</text>
+<text x="190.0" y="208.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">branches, merge requests, main</text>
+<rect x="60" y="240" width="260" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="190.0" y="268.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Pipeline</text>
+<text x="190.0" y="284.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">the tag of a job chooses the runner</text>
+<rect x="60" y="316" width="260" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="190.0" y="344.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Releases and image registry</text>
+<text x="190.0" y="360.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">candidates (rc) and final versions</text>
+<rect x="60" y="392" width="260" height="90" rx="8" fill="#fdebd9" stroke="#c2641c" stroke-width="1.4"/>
+<text x="190.0" y="419.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Machines of GitLab</text>
+<text x="190.0" y="435.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">tests on a real x64 processor</text>
+<text x="190.0" y="450.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">jobs that need Docker</text>
+<text x="190.0" y="465.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">400 free minutes a month</text>
+<rect x="450" y="100" width="630" height="530" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="470" y="128" font-size="17" font-weight="700" fill="#1f2933" text-anchor="start">MacBook Pro, Apple Silicon</text>
+<text x="470" y="147" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">macOS 27, 24 GB of memory, at most two jobs at a time</text>
+<rect x="470" y="164" width="590" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="765.0" y="192.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">GitLab Runner</text>
+<text x="765.0" y="208.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">one program, started by launchd after login; the tokens stay here</text>
+<path d="M563 226 L563 262" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="563,262 558,252 568,252" fill="#5b6770"/>
+<rect x="470" y="264" width="186" height="52" rx="8" fill="#e3effb" stroke="#2f6fb0" stroke-width="1.4"/>
+<text x="563.0" y="287.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">macos-27</text>
+<text x="563.0" y="303.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">one job at a time</text>
+<path d="M563 316 L563 350" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="563,350 558,340 568,340" fill="#5b6770"/>
+<text x="573" y="338" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">Tart</text>
+<rect x="470" y="352" width="186" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="563.0" y="380.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">term-code-macos-27</text>
+<text x="563.0" y="396.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">macOS 27 Golden Gate</text>
+<path d="M563 414 L563 456" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="563,456 558,446 568,446" fill="#5b6770"/>
+<text x="573" y="439" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">copy for one job</text>
+<rect x="470" y="458" width="186" height="78" rx="8" fill="#e3effb" stroke="#2f6fb0" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="563.0" y="486.5" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Job</text>
+<text x="563.0" y="502.5" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">make setup, make test</text>
+<text x="563.0" y="517.5" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">deleted afterwards</text>
+<path d="M765 226 L765 262" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="765,262 760,252 770,252" fill="#5b6770"/>
+<rect x="672" y="264" width="186" height="52" rx="8" fill="#e3effb" stroke="#2f6fb0" stroke-width="1.4"/>
+<text x="765.0" y="287.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">macos-15</text>
+<text x="765.0" y="303.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">one job at a time</text>
+<path d="M765 316 L765 350" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="765,350 760,340 770,340" fill="#5b6770"/>
+<text x="775" y="338" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">Tart</text>
+<rect x="672" y="352" width="186" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="765.0" y="380.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">term-code-macos-15</text>
+<text x="765.0" y="396.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">macOS 15 Sequoia</text>
+<path d="M765 414 L765 456" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="765,456 760,446 770,446" fill="#5b6770"/>
+<text x="775" y="439" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">copy for one job</text>
+<rect x="672" y="458" width="186" height="78" rx="8" fill="#e3effb" stroke="#2f6fb0" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="765.0" y="486.5" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Job</text>
+<text x="765.0" y="502.5" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">make setup, make test</text>
+<text x="765.0" y="517.5" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">deleted afterwards</text>
+<path d="M967 226 L967 262" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="967,262 962,252 972,252" fill="#5b6770"/>
+<rect x="874" y="264" width="186" height="52" rx="8" fill="#e2f3e7" stroke="#2e7d4f" stroke-width="1.4"/>
+<text x="967.0" y="287.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">linux-arm64</text>
+<text x="967.0" y="303.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">one job at a time</text>
+<path d="M967 316 L967 350" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="967,350 962,340 972,340" fill="#5b6770"/>
+<text x="977" y="338" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">Docker Desktop</text>
+<rect x="874" y="352" width="186" height="62" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="967.0" y="380.0" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">debian:trixie</text>
+<text x="967.0" y="396.0" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">image chosen by the job</text>
+<path d="M967 414 L967 456" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="967,456 962,446 972,446" fill="#5b6770"/>
+<text x="977" y="439" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">new container</text>
+<rect x="874" y="458" width="186" height="78" rx="8" fill="#e2f3e7" stroke="#2e7d4f" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="967.0" y="486.5" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Job</text>
+<text x="967.0" y="502.5" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">make setup, make test</text>
+<text x="967.0" y="517.5" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="middle">deleted afterwards</text>
+<text x="470" y="566" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">macOS jobs: commands go through “tart exec”, without a network between the Mac and the machine.</text>
+<text x="470" y="585" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">Linux jobs: no access to the Docker socket and to the files of the Mac.</text>
+<text x="470" y="604" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">Apple allows two virtual machines with macOS at a time, so these two are the limit.</text>
+<path d="M470 195 L400 195 L400 271 L322 271" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="322,271 332,276 332,266" fill="#5b6770"/>
+<polygon points="470,195 460,190 460,200" fill="#5b6770"/>
+<text x="349" y="176" font-size="11.5" font-weight="600" fill="#5b6770" text-anchor="start">HTTPS:</text>
+<text x="349" y="190" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">jobs,</text>
+<text x="349" y="204" font-size="11.5" font-weight="400" fill="#5b6770" text-anchor="start">results</text>
+<rect x="40" y="560" width="300" height="150" rx="8" fill="#ece8f5" stroke="#67549c" stroke-width="1.4"/>
+<text x="60" y="588" font-size="17" font-weight="700" fill="#1f2933" text-anchor="start">GitHub</text>
+<text x="60" y="607" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">vintage007/term-code, public</text>
+<text x="60" y="636" font-size="13" font-weight="400" fill="#1f2933" text-anchor="start">main, the same commits as on GitLab</text>
+<text x="60" y="657" font-size="13" font-weight="400" fill="#1f2933" text-anchor="start">final releases with packages</text>
+<text x="60" y="678" font-size="13" font-weight="400" fill="#1f2933" text-anchor="start">no candidates</text>
+<path d="M190 500 L190 558" fill="none" stroke="#5b6770" stroke-width="1.6"/>
+<polygon points="190,558 185,548 195,548" fill="#5b6770"/>
+<text x="202" y="534" font-size="12" font-weight="400" fill="#5b6770" text-anchor="start">main and final versions only</text>
+<rect x="450" y="676" width="18" height="18" rx="4" fill="#e3effb" stroke="#2f6fb0" stroke-width="1.4"/>
+<text x="476" y="690" font-size="12.5" font-weight="400" fill="#1f2933" text-anchor="start">macOS on the Mac</text>
+<rect x="610" y="676" width="18" height="18" rx="4" fill="#e2f3e7" stroke="#2e7d4f" stroke-width="1.4"/>
+<text x="636" y="690" font-size="12.5" font-weight="400" fill="#1f2933" text-anchor="start">Linux on the Mac</text>
+<rect x="764" y="676" width="18" height="18" rx="4" fill="#fdebd9" stroke="#c2641c" stroke-width="1.4"/>
+<text x="790" y="690" font-size="12.5" font-weight="400" fill="#1f2933" text-anchor="start">machine of GitLab</text>
+<rect x="924" y="676" width="18" height="18" rx="4" fill="#ece8f5" stroke="#67549c" stroke-width="1.4"/>
+<text x="950" y="690" font-size="12.5" font-weight="400" fill="#1f2933" text-anchor="start">GitHub</text>
+</svg>
