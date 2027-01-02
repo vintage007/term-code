@@ -41,7 +41,7 @@ Then look inside everything that the table does not settle. In scratch folders s
 
 - A volume without a name can belong to any project. Look with `docker run --rm --network none --volume <name>:/volume:ro <image> ls -A /volume`, using an image that is already here.
 
-Some things are never part of a clean-up: `~/.term-code` (settings and recovered files), local branches, tags, published versions, and the images, volumes and scratch folders of other projects. The Docker build cache is shared by all projects, so only give its size and the command `docker builder prune`.
+Some things are never part of a clean-up: `~/.term-code` (settings and recovered files), local branches, tags, published versions, and the images, volumes and scratch folders of other projects. The Docker build cache is shared by all projects, so only give its size and the command `! docker builder prune --force`, and say that it slows down the next build in every project. Without `--force` the command waits for an answer that cannot be typed after `!`, and removes nothing.
 
 ## 2. Ask
 
