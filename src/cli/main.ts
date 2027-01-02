@@ -1,6 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
+import { ActionLog } from '../client/actionLog.js';
 import { connect, type ServerConnection } from '../client/connection.js';
 import { Terminal } from '../client/terminal/terminal.js';
 import { Workbench } from '../client/workbench/workbench.js';
@@ -73,7 +74,8 @@ async function main(): Promise<void> {
 		log.error(error);
 		throw error;
 	});
-	const terminal = new Terminal(process.stdin, process.stdout, process.env);
+	const terminal = new Terminal(process.stdin, process.stdout, process.env),
+		actionLog = new ActionLog(log);
 	const state: { connection?: ServerConnection; workbench?: Workbench; isStopping: boolean } = { isStopping: false };
 
 	const stop = async (code: number, error?: Error): Promise<void> => {
@@ -91,6 +93,7 @@ async function main(): Promise<void> {
 		if (code) {
 			await state.workbench?.preserveUnsaved().catch(() => undefined);
 		}
+		actionLog.quitting();
 		// Otherwise the client would take the end of the server for a lost connection, and its log would show an error after every exit.
 		state.connection?.dispose();
 		await server.stop();
@@ -120,7 +123,7 @@ async function main(): Promise<void> {
 	try {
 		const connection = (state.connection = await connect({ ...server, pathCaseSensitive: process.platform === 'linux' }, log));
 		const userFiles = { settings: settingsFile(dataDirectory), keybindings: keybindingsFile(dataDirectory) };
-		const workbench = (state.workbench = await Workbench.create(terminal, connection, userFiles, log, () => void stop(0)));
+		const workbench = (state.workbench = await Workbench.create(terminal, connection, userFiles, actionLog, () => void stop(0)));
 		void server.exited.then(exit => {
 			if (!state.isStopping) {
 				log.error(logEntry('server exited', exit));

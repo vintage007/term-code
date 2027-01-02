@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { ActionLog } from '../../src/client/actionLog.js';
 import { LOG_RETENTION_MS, MAX_LOG_ENTRY_LENGTH, MAX_LOG_FILE_BYTES, MAX_LOG_FOLDER_BYTES } from '../../src/shared/limits.js';
 import { logEntry, LogFile } from '../../src/shared/log.js';
 import { FileLogService, LogLevel } from '../../src/upstream/log.js';
@@ -132,5 +133,44 @@ describe('log file', () => {
 		log.close();
 		assert.equal(log.failure, undefined);
 		assert.match(read(names()[0]!), /zapisany/);
+	});
+});
+
+describe('action log', () => {
+	let folder: string, log: ActionLog;
+	const entries = (): string[] =>
+		fs
+			.readFileSync(path.join(folder, fs.readdirSync(folder)[0]!), 'utf8')
+			.trim()
+			.split('\n')
+			.map(line => line.replace(/^\S+ /, '').replace(/"ms":\d+/, '"ms":0'));
+	const fail = (): Promise<never> => Promise.reject(new Error('Unable to read file (Canceled: Canceled)'));
+
+	beforeEach(() => {
+		folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-log-'));
+		log = new ActionLog(new FileLogService(folder, 'client', LogLevel.Info));
+	});
+	afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+	it('contains failures as warnings and errors while the program works', async () => {
+		await assert.rejects(log.command('save', undefined, fail));
+		log.notification('error', 'Unable to read a.txt');
+		assert.deepEqual(entries(), [
+			'[info] command {"id":"save"}',
+			'[warn] command failed {"id":"save","ms":0,"error":"Unable to read file (Canceled: Canceled)"}',
+			'[error] notification {"message":"Unable to read a.txt"}',
+		]);
+	});
+
+	it('does not call an error what quitting interrupted', async () => {
+		const command = assert.rejects(log.command('save', undefined, fail));
+		log.quitting();
+		await command;
+		log.notification('error', 'Unable to read a.txt');
+		assert.deepEqual(entries(), [
+			'[info] command {"id":"save"}',
+			'[info] command cancelled {"id":"save","ms":0}',
+			'[info] interrupted by quitting {"message":"Unable to read a.txt"}',
+		]);
 	});
 });

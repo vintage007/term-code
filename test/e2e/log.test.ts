@@ -139,6 +139,29 @@ describe('log', () => {
 			{ command: withLog('info'), envFor: ({ file }) => ({ TERM_CODE_LOG_DIR: file('a.txt') }) },
 		));
 
+	it('has no error after quitting while a file is still being read', () =>
+		withApp(
+			{ 'a.txt': 'raz\n' },
+			async (app, fixture) => {
+				await app.until('a.txt');
+				const server = app.serverPid,
+					client = (): string => readLogs(logs(fixture), 'client');
+				// A stopped server does not answer, so the file is certainly still being read.
+				process.kill(server, 'SIGSTOP');
+				try {
+					app.send(KEY.enter + KEY.ctrl('q'));
+					await app.until(() => client().includes('client stopping'), 'start of quitting');
+				} finally {
+					process.kill(server, 'SIGCONT');
+				}
+				await app.exited();
+				assert.equal(app.exitCode, 0);
+				assert.match(client(), /\[info\] interrupted by quitting \{"message":"Unable to open 'a\.txt'/);
+				assert.doesNotMatch(client(), /\[(warn|error)\]/);
+			},
+			{ command: withLog('info') },
+		));
+
 	it('contains the reason when the server disappears, and the program keeps running', () =>
 		withApp(
 			{ 'a.txt': 'raz\n' },
