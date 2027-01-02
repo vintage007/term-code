@@ -29,6 +29,8 @@ Run the commands in the folder of the project, in a terminal on the Mac itself, 
 
 This downloads 25 to 32 GB for each machine. The script stops before the download if there is too little space. It can be run again at any time and does only what is missing.
 
+`The request timed out., attempting to re-try...` is not a failure: Tart repeats that part by itself. If the whole download stops with an error, run the script again: it keeps the parts that are complete and downloads the rest. Do not use other `tart` commands in between, because they delete an unfinished download.
+
 ### 2. A trial without GitLab
 
 ```sh
