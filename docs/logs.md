@@ -38,6 +38,8 @@ In Docker, add `--log info` after the name of the image. The logs are then in th
 
 In order: the time, the level, the name of the event and its details as JSON. `ms` is the duration in milliseconds. A command that has `command` but neither `command done`, `command failed` nor `command cancelled` was still running when the log ended.
 
+`interrupted by quitting` is not an error: it says what the program was still doing, for example reading a file, when you quit.
+
 Errors and warnings from all the logs:
 
 ```sh

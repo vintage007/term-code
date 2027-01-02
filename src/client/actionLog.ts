@@ -12,7 +12,17 @@ const ROUTINE_COMMAND = /^(cursor|scroll|delete(Left|Right|Word)|list\.(focus|se
  * contain secrets; a password for Git or SSH is not even there. File operations and Git are in the log of the server.
  */
 export class ActionLog {
+	private isQuitting = false;
+
 	constructor(private readonly log: ILogService) {}
+
+	/**
+	 * Call before closing the connection. That cancels what is still being read, and a file service wraps it in an ordinary error. From now on
+	 * failures are not errors: the log only says what quitting interrupted.
+	 */
+	quitting(): void {
+		this.isQuitting = true;
+	}
 
 	/** Something happened in the window. */
 	event(name: string, details?: object): void {
@@ -29,7 +39,7 @@ export class ActionLog {
 			await run();
 			this.log[level](end('command done'));
 		} catch (error) {
-			if (isCancellationError(error)) {
+			if (this.isQuitting || isCancellationError(error)) {
 				this.log[level](end('command cancelled'));
 			} else {
 				this.log.warn(end('command failed', { error: error.message }));
@@ -38,9 +48,13 @@ export class ActionLog {
 		}
 	}
 
-	/** A message that the user sees. */
+	/** A message that the user sees, unless the window is already gone. */
 	notification(severity: Severity, message: string): void {
-		this.log[severity](logEntry('notification', { message }));
+		if (this.isQuitting) {
+			this.event('interrupted by quitting', { message });
+		} else {
+			this.log[severity](logEntry('notification', { message }));
+		}
 	}
 
 	/** A key, text or the mouse. */

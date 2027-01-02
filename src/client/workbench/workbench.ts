@@ -18,9 +18,8 @@ import {
 import { QuickInputHideReason, raceTimeout, type ICommandService, type IRange, type QuickPickFocus } from '../../upstream/quickInput.js';
 import type { KeybindingsEditingService } from '../../upstream/keybindings.js';
 import { FileChangeType, FileSystemProviderCapabilities, Schemas, type FileChangesEvent } from '../../upstream/remote.js';
-import type { ILogService } from '../../upstream/log.js';
 import { parseExcludeExpression } from '../../upstream/settings.js';
-import { ActionLog } from '../actionLog.js';
+import type { ActionLog } from '../actionLog.js';
 import { serverUri, type ServerConnection } from '../connection.js';
 import { DiffEditor, type DiffSource } from '../diff/diffEditor.js';
 import type { TerminalCodeEditor } from '../editor/codeEditor.js';
@@ -345,7 +344,7 @@ export class Workbench extends Disposable {
 		terminal: Terminal,
 		connection: ServerConnection,
 		userFiles: UserFiles,
-		log: ILogService,
+		log: ActionLog,
 		exit: () => void,
 	): Promise<Workbench> {
 		const theme = await Theme.load();
@@ -353,7 +352,7 @@ export class Workbench extends Disposable {
 			theme.entries.map(({ id }) => id),
 			DEFAULT_THEME,
 		);
-		const workbench = new Workbench(terminal, connection, theme, userFiles, new ActionLog(log), exit);
+		const workbench = new Workbench(terminal, connection, theme, userFiles, log, exit);
 		const { languages, languageConfigurations } = workbench.services;
 		workbench.languages = workbench._register(
 			await Languages.register(languages, languageConfigurations, theme, message => workbench.notify('error', message)),
