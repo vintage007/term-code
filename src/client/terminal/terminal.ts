@@ -7,6 +7,11 @@ import { Screen } from './screen.js';
 
 /** How long we wait before treating a lone ESC character as the Escape key. */
 const ESCAPE_TIMEOUT_MS = 50;
+/**
+ * The same when ESC came at the end of a longer chunk. Then it is probably the beginning of a key cut in half: macOS passes on at most
+ * 1022 bytes at a time, and a slow connection cuts anywhere. Taken for Escape, it would leave the rest, such as `[B`, in the document.
+ */
+const CUT_SEQUENCE_TIMEOUT_MS = 500;
 
 /**
  * Buttons, movement with a pressed button and the notation without a column limit. Mouse movement alone would only load the SSH connection.
@@ -55,6 +60,8 @@ export class Terminal {
 	private readonly clickCounter = new ClickCounter();
 	private escapeTimer: NodeJS.Timeout | undefined;
 	private escapeFlush: NodeJS.Immediate | undefined;
+	/** When the decoder began to wait for the rest of a sequence. */
+	private heldSince = 0;
 	private leaveKeys = '';
 	private reportsHover = false;
 	private reportsFocus = false;
@@ -150,12 +157,20 @@ export class Terminal {
 	private receive(data: string): void {
 		clearTimeout(this.escapeTimer);
 		clearImmediate(this.escapeFlush);
+		// After the short limit only the missing rest may join what we hold. Any other key would become a shortcut with Alt.
+		if (this.decoder.isIncomplete && Date.now() - this.heldSince >= ESCAPE_TIMEOUT_MS && !this.decoder.isCompletedBy(data)) {
+			this.dispatch(this.decoder.flush());
+		}
 		this.dispatch(this.decoder.feed(data));
 		if (this.decoder.isIncomplete) {
+			this.heldSince = Date.now();
 			// Long drawing may delay reading past the limit. `setImmediate` lets us first receive the data that is already waiting.
-			this.escapeTimer = setTimeout(() => {
-				this.escapeFlush = setImmediate(() => this.dispatch(this.decoder.flush()));
-			}, ESCAPE_TIMEOUT_MS);
+			this.escapeTimer = setTimeout(
+				() => {
+					this.escapeFlush = setImmediate(() => this.dispatch(this.decoder.flush()));
+				},
+				this.decoder.holdsOnly(data) ? ESCAPE_TIMEOUT_MS : CUT_SEQUENCE_TIMEOUT_MS,
+			);
 		}
 	}
 
