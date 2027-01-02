@@ -134,6 +134,8 @@ After the approval a new run starts for the tag `v0.2.0`: `gh run list --workflo
 
 `git grep -nF 0.1.0 -- README.md docs` finds the old number. Change it in the commands that install or run the program. Leave the examples of tags in "New release" and the sentence about the `rc` suffix. Run the changed download commands from `README.md` in a temporary folder, then propose a PR through `open-pr`, titled `docs: …`. It makes no new candidate, because the version is already released. Now the user can also merge the PRs that waited in step 5.
 
+At the end offer the `clean-up` skill: a release leaves images, packages and logs of its candidates on the computer.
+
 ## When something fails
 
 | What happened | What to do |

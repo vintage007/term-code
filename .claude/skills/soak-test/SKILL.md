@@ -88,4 +88,4 @@ If a conclusion changes how the next test should be done, change this skill or `
 
 Tell the user, in plain words: how long it ran, how many actions failed and why, what was wrong in the program, and whether a release is needed. Open the PRs with the `open-pr` skill once the user agrees; the report may go together with the last of them or alone as `docs:`. During a release go back to step 5 of the `release` skill: it says what the result means for the candidate and when these PRs may be merged.
 
-Images and folders in `logs/` take up space. Offer to remove the ones you created; the newest run stays, because the next one is compared with it.
+Images and folders in `logs/` take up space. Offer the `clean-up` skill, during a release only after the final version is published.
